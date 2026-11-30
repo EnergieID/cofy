@@ -22,6 +22,11 @@ from .integration import EvoIntegration, EvoIntegrationSettings
 EAN_PATTERN = r"^\d{18}$"
 
 
+def kwh(amount: str | float | None) -> float | None:
+    """An amount EvO gives, in kWh, or None when it gives none."""
+    return None if amount is None else float(amount)
+
+
 class EvoConnectionSourceSettings(EnergyBalanceSourceSettings):
     # Not registered itself: the shared fields of the EvO connection sources.
     type: Literal["evo_connection"] = "evo_connection"
@@ -58,8 +63,8 @@ class EvoConnectionSource(EnergyBalanceSource):
         self.ean = ean
         self.client = integration.client
 
-    def _balance(self, record: dict) -> tuple[float, float]:
-        """The consumption and injection of a record, in kWh."""
+    def _balance(self, record: dict) -> tuple[float | None, float | None]:
+        """The consumption and injection of a record, in kWh; None where it has no amount."""
         raise NotImplementedError
 
     async def _fetch_timeseries(
@@ -84,6 +89,12 @@ class EvoConnectionSource(EnergyBalanceSource):
             },
             schema={"timestamp": pl.String, CONSUMPTION: pl.Float64, INJECTION: pl.Float64},
         ).with_columns(pl.col("timestamp").str.to_datetime(time_zone="UTC"))
+        # a quarter-hour without an amount is unknown, not zero; one given twice, as where parts meet, is counted once
+        frame = (
+            frame.drop_nulls()
+            .filter((pl.col("timestamp") >= start) & (pl.col("timestamp") < end))
+            .unique(subset="timestamp", keep="first", maintain_order=True)
+        )
         return Timeseries(frame=frame, metadata={"unit": "kWh"})
 
     @property

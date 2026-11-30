@@ -21,26 +21,29 @@ export class CofyNewSourcePage extends CofySourceTrailPage {
   ];
 
   @property({ type: String }) public type = "";
+  /** The integration whose page it was opened from, which it reads from; empty when opened from the calculations. */
+  @property({ type: String }) public integration = "";
 
   protected override crumbs(): Crumb[] {
-    return this.sourceTrail(this.integration(), { label: this.t("newSource.crumb", { type: this.type }) });
+    return this.sourceTrail(this.trailIntegration(), { label: this.t("newSource.crumb", { type: this.type }) });
   }
 
   protected override content(): TemplateResult {
-    const back = (): void => this.back(this.integration());
+    const back = (): void => this.back(this.trailIntegration());
     return html`<section>
       <cofy-resource-create
         .slug=${this.slug}
         kind="source"
         .held=${this.type}
+        .integration=${this.integration}
         @resource-created=${back}
         @create-cancelled=${back}
       ></cofy-resource-create>
     </section>`;
   }
 
-  private integration(): string | undefined {
-    return sourceIntegration(this.cofy, this.slug, this.type);
+  private trailIntegration(): string | undefined {
+    return this.integration || sourceIntegration(this.cofy, this.slug, this.type);
   }
 }
 

@@ -11,9 +11,10 @@ build your own console instead (route 3 in the [root README](../../README.md)). 
 
 - **Schema-driven forms** (`components/form/*`) - `CofyAnyForm` dispatches a JSON Schema node to
   the right field component (string, number, boolean, enum, object, list, dict, union, a
-  secret, a raw YAML fallback) via a `FieldRegistry`. The registry is overridable per subtree
-  (provide your own ahead of the built-ins through `fieldRegistryContext`), so a deployment can
-  add a field for its own module types without forking the package.
+  secret, a reference to an integration, a raw YAML fallback) via a `FieldRegistry`. The
+  registry is overridable per subtree (provide your own ahead of the built-ins through
+  `fieldRegistryContext`), so a deployment can add a field for its own module types without
+  forking the package.
 - **Community and module management** (`components/community/*`, `components/module/*`) -
   `CofyCommunityList`, `CofyModuleList`, `CofyModuleEditor`, `CofyModuleCreate`: the pieces a
   console needs to list, create and edit communities and their modules against

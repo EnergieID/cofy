@@ -145,6 +145,13 @@ export const routes = {
     render: ({ slug, type }) => html`<cofy-new-source-page .slug=${slug} .type=${type}></cofy-new-source-page>`,
     allows: may("create", "resources"),
   },
+  /** A source added from the page of the integration it reads from. */
+  newIntegrationSource: {
+    path: "/communities/:slug/integrations/:integration/sources/new/:type",
+    render: ({ slug, integration, type }) =>
+      html`<cofy-new-source-page .slug=${slug} .integration=${integration} .type=${type}></cofy-new-source-page>`,
+    allows: may("create", "resources"),
+  },
   source: {
     path: "/communities/:slug/sources/:name",
     render: ({ slug, name }) => html`<cofy-source-page .slug=${slug} .name=${name}></cofy-source-page>`,

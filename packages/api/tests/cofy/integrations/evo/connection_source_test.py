@@ -140,6 +140,42 @@ def test_with_an_ean_requests_pass_none(id_token):
 
 
 @pytest.mark.asyncio
+async def test_a_quarter_hour_given_twice_or_outside_the_range_is_left_out(id_token):
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
+    page = {
+        "data": [
+            {"delivery_start": "2025-12-31T23:45:00Z", "amount_kwh": "9"},
+            {"delivery_start": "2026-01-01T00:00:00Z", "amount_kwh": "1"},
+            {"delivery_start": "2026-01-01T00:00:00Z", "amount_kwh": "1"},
+            {"delivery_start": "2026-01-01T00:45:00Z", "amount_kwh": "9"},
+        ],
+        "next": None,
+    }
+
+    with patch(f"{CLIENT}.requests.get", return_value=response(200, page)):
+        result = await source.fetch_timeseries(START, END, QUARTER)
+
+    assert result.to_arr() == [{"timestamp": START, "consumption.total": 1.0, "injection.total": 0.0}]
+
+
+@pytest.mark.asyncio
+async def test_a_quarter_hour_without_an_amount_is_left_out(id_token):
+    source = EvoAllocationSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
+    page = {
+        "data": [
+            {"delivery_start": "2026-01-01T00:00:00Z", "amount_take_kwh": None, "amount_feed_kwh": "0.5"},
+            {"delivery_start": "2026-01-01T00:15:00Z", "amount_take_kwh": "0.4", "amount_feed_kwh": "0"},
+        ],
+        "next": None,
+    }
+
+    with patch(f"{CLIENT}.requests.get", return_value=response(200, page)):
+        result = await source.fetch_timeseries(START, END, QUARTER)
+
+    assert [row["timestamp"] for row in result.to_arr()] == [START + QUARTER]
+
+
+@pytest.mark.asyncio
 async def test_empty_response_gives_empty_timeseries(id_token):
     source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 

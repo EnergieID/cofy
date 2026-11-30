@@ -15,7 +15,9 @@ need this directly if you're building a custom console with
   [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document the API returned - a
   wrong path, a missing parameter, or a mistyped body is a compile error, not a runtime one.
 - `CofyStore` - every store of the API against one client: `communities`, `status`, `modules`,
-  `allowedModules`, `resources`, `allowedResources`, `secrets`, `grants` and `session`. It also
+  `moduleCatalog`, `resources`, `resourceCatalog`, `integrations`, `integrationCatalog`,
+  `integrationStatus`, `typeAvailability`, `communityTypeAvailability`, `tokens`, `grants` and
+  `session`. It also
   decides what a write to one store makes out of date in another - a saved module invalidates
   its community's status, say.
 - `Cache`, `ReadonlyCollection`, `Collection` - the abstract, cached, reactive state those

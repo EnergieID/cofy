@@ -49,7 +49,7 @@ export class CofyIntegrationPage extends CofyCommunityPage {
   }
 
   private createResource({ kind, type }: { kind: string; type: string }): void {
-    if (kind === "source") this.routes.navigate("newSource", { slug: this.slug, type });
+    if (kind === "source") this.routes.navigate("newIntegrationSource", { slug: this.slug, integration: this.name, type });
     else if (type === "") this.routes.navigate("newResource", { slug: this.slug, kind });
     else this.routes.navigate("newHeldResource", { slug: this.slug, kind, type });
   }

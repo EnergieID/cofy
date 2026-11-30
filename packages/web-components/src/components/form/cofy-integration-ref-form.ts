@@ -37,12 +37,14 @@ export class CofyIntegrationRefForm extends CofyFormField {
   public override render(): TemplateResult {
     const type = integrationTypeOf(this.schema) ?? "";
     const options = this.slug === "" ? [] : (this.cofy?.integrations.ofType(this.slug, type) ?? []);
+    // Disabled only when there is nothing else to pick, so a default that doesn't exist can still be changed.
+    const chosen = this.chosen(type);
     return html`<wa-select
       class="wa-visually-hidden-label"
       label=${this.label}
       placeholder=${this.t("form.noIntegration", { type })}
-      .value=${this.chosen(type)}
-      ?disabled=${options.length <= 1}
+      .value=${chosen}
+      ?disabled=${options.every((integration) => integrationName(integration) === chosen)}
       lang=${this.i18n?.resolvedLanguage ?? "en"}
       @change=${(event: Event): void => this.emit(type, (event.target as HTMLElement & { value?: string }).value ?? "")}
     >

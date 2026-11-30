@@ -25,7 +25,7 @@ npm run dev
 
 Serves the console at http://127.0.0.1:5173, proxying `/management` requests to the API so the
 browser only ever talks to one origin - no CORS, no base URL to configure. Its pages are under `/console`, such as
-`/console/communities/demo/secrets`, apart from the communities' APIs a deployment serves at `/communities/` on the
+`/console/communities/demo/integrations`, apart from the communities' APIs a deployment serves at `/communities/` on the
 same site; the management API answers every path under `/console` with the console's page. Point it at a
 different API with `COFY_MANAGEMENT_API=http://host:port npm run dev`.
 
@@ -84,15 +84,15 @@ once its client id and site are listed (see [its README](../../packages/manageme
 - `community` - the community shown, by slug. Without one, every page is, by its whole path, as in the console's
   own shell.
 - `base-path` - where the app shows the console: a page of the community lies under it by its path within the
-  community, so `/communities/demo/secrets` is `/w/1/cofy/secrets`.
+  community, so `/communities/demo/integrations` is `/w/1/cofy/integrations`.
 - `api-path` - where COFY's API is, such as `https://app.cofy.example`; the page's own site when left out.
 - `accessToken` - a property, not an attribute: a function giving the app's access token, or a promise of it.
-- `path` - the page shown, within the community, such as `/secrets`. An app that routes itself sets it.
+- `path` - the page shown, within the community, such as `/integrations`. An app that routes itself sets it.
 - `lang` - the language to show; the page's when left out. What isn't translated falls back to English, string by
   string.
 - `translations` - a property, not an attribute: strings replacing the console's own, by language, namespace
   (`console`, or `components` for those of the components it is built from) and key, such as
-  `{ nl: { console: { menu: { items: { secrets: "Sleutels" } } } } }`.
+  `{ nl: { console: { menu: { items: { integrations: "Koppelingen" } } } } }`.
 
 The app routes: `cofy-navigate` asks to show another of the console's pages, with its `path` and `href`. Cancel it
 and navigate yourself, then set `path`; left alone, the console pushes the page onto the history itself.

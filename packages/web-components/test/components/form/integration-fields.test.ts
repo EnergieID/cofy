@@ -72,6 +72,20 @@ describe("cofy-integration-ref-form", () => {
     expect(select.disabled).toBe(true);
   });
 
+  it("can pick the only integration of its type when it isn't named after the type", async () => {
+    const element = Object.assign(new CofyIntegrationRefForm(), { schema, value: {} });
+    element.cofy = storeWith([{ type: "evo", name: "prod" }]);
+    await mount(element);
+    const seen = changes(element);
+    const select = element.shadowRoot!.querySelector("wa-select") as HTMLElement & { value: string; disabled: boolean };
+
+    expect(select.disabled).toBe(false);
+    select.value = "prod";
+    select.dispatchEvent(new Event("change"));
+
+    expect(seen).toEqual([{ type: "integration", name: "prod" }]);
+  });
+
   it("names another integration of its type when one is picked, and none for the default", async () => {
     const element = Object.assign(new CofyIntegrationRefForm(), { schema, value: {} });
     element.cofy = storeWith([{ type: "evo" }, { type: "evo", name: "other" }, { type: "entsoe" }]);

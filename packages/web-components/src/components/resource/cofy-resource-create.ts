@@ -2,7 +2,7 @@ import { provide } from "@lit/context";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { EditableValue, type CatalogEntry, type ProblemError, type ResourceSettings } from "@cofy/frontend-sdk";
+import { EditableValue, type CatalogEntry, type IntegrationRef, type ProblemError, type ResourceSettings } from "@cofy/frontend-sdk";
 
 import "@awesome.me/webawesome/dist/components/badge/badge.js";
 import "@awesome.me/webawesome/dist/components/button/button.js";
@@ -44,6 +44,8 @@ export class CofyResourceCreate extends CofyElement {
   @property({ type: String }) public kind = "";
   /** For a kind holding several types, the type it holds. */
   @property({ type: String }) public held = "";
+  /** The integration what it holds reads from; empty for the one named after its type. */
+  @property({ type: String }) public integration = "";
 
   @state() private draft: EditableValue<ResourceSettings> | null = null;
   @state() private saving = false;
@@ -51,7 +53,7 @@ export class CofyResourceCreate extends CofyElement {
   @state() private mode: ModuleFormMode = "form";
 
   public override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has("slug") || changed.has("kind") || changed.has("held")) this.draft = null;
+    if (changed.has("slug") || changed.has("kind") || changed.has("held") || changed.has("integration")) this.draft = null;
     // Rendering without a draft reads the catalog it waits for, so its arrival comes back here.
     if (this.draft === null) this.start();
   }
@@ -112,10 +114,20 @@ export class CofyResourceCreate extends CofyElement {
     const uses = fittingResourceExists(this.cofy, this.slug);
     const seeded = seedFromSchema(entry.schema, entry.schema, uses) as Record<string, unknown>;
     const held = heldTypesOf(entry).find((type) => type.type === this.held);
-    const value = held === undefined ? seeded["value"] : { ...(seedFromSchema(held.schema, held.schema, uses) as object), type: held.type };
+    const value =
+      held === undefined
+        ? seeded["value"]
+        : { ...(seedFromSchema(held.schema, held.schema, uses) as object), type: held.type, ...this.integrationRef(held.integration) };
     const draft = new EditableValue<ResourceSettings>({ ...seeded, type: this.kind, name: "", value });
     draft.check(entry.schema);
     this.draft = draft;
+  }
+
+  /** The reference to the integration it was asked to read from, left out for the default, named after its type. */
+  private integrationRef(type: string | undefined): { integration?: IntegrationRef } {
+    return type === undefined || this.integration === "" || this.integration === type
+      ? {}
+      : { integration: { type: "integration", name: this.integration } };
   }
 
   private onFormChange(event: CustomEvent<{ value: ResourceSettings }>): void {

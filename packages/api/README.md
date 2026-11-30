@@ -116,9 +116,7 @@ Any source can cache what it fetches, in memory and in aligned chunks of time, b
 
 ```yaml
 source:
-  type: acc_forecast
-  ean: "541448800000000000"
-  credentials: { type: secret, name: evo_credentials }
+  type: entsoe_day_ahead
   cache:
     max_age: PT15M  # defaults to how long the source says its data stays valid
 ```
@@ -152,51 +150,74 @@ To answer an exception class your own way, pass a handler for it to the app, as 
 app = CofyAPI(exception_handlers={SourceError: my_source_error_handler})
 ```
 
-## Secrets
+## Integrations and secrets
 
-Credentials live in a community's `secrets`, and every field needing one references a secret with
-`{type: secret, name: ...}` instead of holding it. A secret's value is never sent back by the management API.
+An integration is a connection to an outside system - an ENTSO-E account, EvO's service - configured once in a
+community's `integrations`, with the credentials it needs. A source reads from the integration of its type named after
+that type, unless its `integration` names another. One needing no settings, such as `elia`, is listed all the same.
 
 ```yaml
-secrets:
-  - name: entsoe_key
-    value: my-entsoe-api-key
+integrations:
+  - type: entsoe
+    api_key: { value: my-entsoe-api-key }
+  - type: entsoe
+    name: entsoe-test
+    description: The key of our test account.
+    api_key: { value: another-entsoe-api-key }
+  - type: elia
 
 modules:
   - type: tariff
     name: prices
-    source:
-      type: entsoe_day_ahead
-      integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
+    source: { type: entsoe_day_ahead }
+  - type: tariff
+    name: test-prices
+    source: { type: entsoe_day_ahead, integration: { name: entsoe-test } }
+  - type: timeseries
+    name: solar
+    source: { type: elia_solar_forecast }
 ```
 
-A secret can be given `encrypted` instead of as its `value`, encrypted with `encrypt_secret(value, public_key)` for a key
-pair from `generate_keypair()`. It is decrypted while the API is built, with the private key given in the validation
-context: `CofyAPI.create(settings, context={DECRYPTION_KEY: private_key})`. The management API stores every secret this
-way.
+A credential is a secret, given as its `value` or `encrypted` with `encrypt_secret(value, public_key)` for a key pair
+from `generate_keypair()`. It is decrypted while the API is built, with the private key given in the validation context:
+`CofyAPI.create(settings, context={DECRYPTION_KEY: private_key})`. The management API stores every secret encrypted, and
+reports it only by its id, as `{stored: <id>}`, which keeps it when sent back.
 
-A settings field of your own holding a credential is typed `Secret`; its object is built with the secret's value. Built
-from Python, objects take the value itself, as before.
+An integration of your own subclasses `Integration`, and a source reads from it through an `integration` field. A field
+typed `Secret` is built with the secret's value:
+
+```python
+class MyIntegrationSettings(IntegrationSettings):
+    type: Literal["my"] = "my"
+    api_key: Secret = Field(description="An API key for my service.")
+
+
+class MyIntegration(Integration, settings=MyIntegrationSettings):
+    def __init__(self, api_key: str): ...
+
+
+class MyPriceSourceSettings(PriceSourceSettings):
+    type: Literal["my_price"] = "my_price"
+    integration: IntegrationRef[MyIntegrationSettings] = integration_field("The integration to read prices with.")
+
+
+class MyPriceSource(PriceSource, settings=MyPriceSourceSettings):
+    def __init__(self, integration: MyIntegration, cache: CacheSettings | None = None): ...
+```
+
+The management API checks whether an integration works with its `check()`, which raises a `SourceError` when it can't
+be used with its settings.
 
 ## Resources
 
-A value used in several places - an integration, a source, a tariff - can be configured once as a named resource and
-referenced by name wherever one of its kind fits. A referenced source is built once, so every module referencing it
-shares its cache; a referenced integration is built once, so every source reading from it shares its connection.
+A value used in several places - a source, a tariff - can be configured once as a named resource and referenced by name
+wherever one of its kind fits. A referenced source is built once, so every module referencing it shares its cache.
 
 ```yaml
 resources:
-  - type: integration
-    name: entsoe
-    value:
-      type: entsoe
-      api_key: { type: secret, name: entsoe_key }
   - type: source
     name: day_ahead
-    value:
-      type: entsoe_day_ahead
-      integration: { type: resource, name: entsoe }
-      cache: {}
+    value: { type: entsoe_day_ahead, cache: {} }
 
 modules:
   - type: tariff

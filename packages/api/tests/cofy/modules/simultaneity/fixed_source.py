@@ -9,18 +9,28 @@ QUARTER = dt.timedelta(minutes=15)
 
 
 class FixedSource(EnergyBalanceSource):
-    """Returns the given balances at consecutive quarter-hours from START: a net volume, or consumption and injection."""
+    """Returns the given balances at consecutive quarter-hours from START, or at *timestamps*: a net volume, consumption
+    and injection, or None for a missing one."""
 
     def __init__(
         self,
-        values: list[float | tuple[float, float]],
+        values: list[float | tuple[float, float] | None],
         *,
+        timestamps: list[dt.datetime] | None = None,
         metadata: dict | None = None,
         resolutions: list[str] | None = None,
         max_age: dt.timedelta | None = None,
     ):
         super().__init__()
-        self.values = [value if isinstance(value, tuple) else (max(0.0, value), max(0.0, -value)) for value in values]
+        self.values = [
+            value
+            if isinstance(value, tuple)
+            else (None, None)
+            if value is None
+            else (max(0.0, value), max(0.0, -value))
+            for value in values
+        ]
+        self.timestamps = timestamps or [START + i * QUARTER for i in range(len(values))]
         self.metadata = metadata or {}
         self.resolutions = resolutions or []
         self._max_age = max_age
@@ -29,7 +39,7 @@ class FixedSource(EnergyBalanceSource):
         self, start: dt.datetime, end: dt.datetime, resolution: ISODuration, **kwargs
     ) -> Timeseries:
         data = {
-            "timestamp": [START + i * QUARTER for i in range(len(self.values))],
+            "timestamp": self.timestamps,
             CONSUMPTION: [consumption for consumption, _ in self.values],
             INJECTION: [injection for _, injection in self.values],
         }

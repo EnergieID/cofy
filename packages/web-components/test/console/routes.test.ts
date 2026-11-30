@@ -39,6 +39,7 @@ describe("routes", () => {
     ["sources", { slug: "foo" }, "read", "resources", "foo"],
     ["source", { slug: "foo", name: "day_ahead" }, "read", "resources", "foo"],
     ["newSource", { slug: "foo", type: "evo_forecast" }, "create", "resources", "foo"],
+    ["newIntegrationSource", { slug: "foo", integration: "prod", type: "evo_forecast" }, "create", "resources", "foo"],
     ["resource", { slug: "foo", name: "contract" }, "read", "resources", "foo"],
     ["newResource", { slug: "foo", kind: "tariff" }, "create", "resources", "foo"],
     ["newHeldResource", { slug: "foo", kind: "member_source", type: "demo_members" }, "create", "resources", "foo"],

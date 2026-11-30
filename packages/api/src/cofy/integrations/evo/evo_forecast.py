@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Literal
 
-from .connection_source import EvoConnectionSource, EvoConnectionSourceSettings
+from .connection_source import EvoConnectionSource, EvoConnectionSourceSettings, kwh
 
 
 class EvoForecastSourceSettings(EvoConnectionSourceSettings):
@@ -16,9 +16,9 @@ class EvoForecastSource(EvoConnectionSource, settings=EvoForecastSourceSettings)
 
     kind = "forecasts"
 
-    def _balance(self, record: dict) -> tuple[float, float]:
-        net = float(record["amount_kwh"])
-        return max(0.0, net), max(0.0, -net)
+    def _balance(self, record: dict) -> tuple[float | None, float | None]:
+        net = kwh(record["amount_kwh"])
+        return (None, None) if net is None else (max(0.0, net), max(0.0, -net))
 
     @property
     def max_age(self) -> dt.timedelta:

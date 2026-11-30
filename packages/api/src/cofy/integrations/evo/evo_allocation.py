@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Literal
 
-from .connection_source import EvoConnectionSource, EvoConnectionSourceSettings
+from .connection_source import EvoConnectionSource, EvoConnectionSourceSettings, kwh
 
 
 class EvoAllocationSourceSettings(EvoConnectionSourceSettings):
@@ -13,8 +13,8 @@ class EvoAllocationSource(EvoConnectionSource, settings=EvoAllocationSourceSetti
 
     kind = "allocations"
 
-    def _balance(self, record: dict) -> tuple[float, float]:
-        return float(record["amount_take_kwh"]), float(record["amount_feed_kwh"])
+    def _balance(self, record: dict) -> tuple[float | None, float | None]:
+        return kwh(record["amount_take_kwh"]), kwh(record["amount_feed_kwh"])
 
     @property
     def max_age(self) -> dt.timedelta:
