@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from pydantic import ValidationError
 
@@ -109,6 +111,16 @@ def test_what_is_left_unnamed_is_named_after_its_type():
         EntsoeDayAheadTariffSourceSettings(integration=IntegrationRef[EntsoeIntegrationSettings]()).integration.name
         == "entsoe"
     )
+
+
+def test_what_the_published_schema_holds_a_name_to_accepts_one_left_empty():
+    """An empty name is named after its type before the pattern is checked, so what the console
+    validates against has to accept it too."""
+    schema = EntsoeIntegrationSettings.model_json_schema()["properties"]["name"]
+
+    assert re.search(schema["pattern"], "") is not None
+    assert re.search(schema["pattern"], "other") is not None
+    assert re.search(schema["pattern"], "has space") is None
 
 
 @pytest.mark.asyncio
