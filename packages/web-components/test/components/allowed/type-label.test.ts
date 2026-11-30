@@ -4,7 +4,6 @@ import { CofyTypeLabel } from "../../../src/components/allowed/cofy-type-label.j
 
 async function label(description: string): Promise<CofyTypeLabel> {
   const element = new CofyTypeLabel();
-  element.group = "source";
   element.type = "entsoe_day_ahead";
   element.description = description;
   document.body.append(element);
@@ -17,11 +16,10 @@ describe("cofy-type-label", () => {
     document.body.replaceChildren();
   });
 
-  it("shows a type's group and name, and what it is for", async () => {
+  it("shows a type's name, title-cased, and what it is for", async () => {
     const element = await label("Day-ahead prices.");
 
-    const tags = Array.from(element.shadowRoot!.querySelectorAll("wa-tag"), (tag) => tag.textContent);
-    expect(tags).toEqual(["source", "entsoe_day_ahead"]);
+    expect(element.shadowRoot!.querySelector(".name")!.textContent).toBe("Entsoe Day Ahead");
     expect(element.shadowRoot!.querySelector(".description")!.textContent).toBe("Day-ahead prices.");
   });
 

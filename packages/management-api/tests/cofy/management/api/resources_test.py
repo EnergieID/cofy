@@ -28,19 +28,19 @@ def _stored_resource(tmp_data: Path, name: str) -> dict:
     return next(resource for resource in stored(tmp_data)["resources"] if resource["name"] == name)
 
 
-def entsoe(api_key: str = "entsoe_key") -> dict:
-    return {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": api_key}}
+def entsoe(integration: str = "entsoe") -> dict:
+    return {"type": "entsoe_day_ahead", "integration": {"type": "integration", "name": integration}}
 
 
 # ── reads ─────────────────────────────────────────────────────────────────
 
 
-def test_all_lists_the_resources_with_secrets_by_name(client: TestClient):
+def test_all_lists_the_resources_without_the_secrets_of_their_integrations(client: TestClient):
     r = client.get(RESOURCES)
 
     assert r.status_code == 200
     assert [resource["name"] for resource in r.json()] == ["day_ahead", "unused"]
-    assert r.json()[0]["value"]["api_key"] == {"type": "secret", "name": "entsoe_key"}
+    assert r.json()[0]["value"] == {"type": "entsoe_day_ahead", "country_code": "BE"}
     assert "secret-key" not in r.text
 
 
@@ -62,11 +62,11 @@ def test_create_with_a_taken_name_returns_409(client: TestClient):
     assert client.post(RESOURCES, json={"type": "source", "name": "unused", "value": entsoe()}).status_code == 409
 
 
-def test_create_naming_an_unknown_secret_is_rejected(client: TestClient):
+def test_create_naming_an_unknown_integration_is_rejected(client: TestClient):
     r = client.post(RESOURCES, json={"type": "source", "name": "nl", "value": entsoe("missing")})
 
     assert r.status_code == 422
-    assert "unknown secret 'missing'" in r.json()["detail"]
+    assert "unknown integration 'missing'" in r.json()["detail"]
 
 
 def test_put_replaces_the_resource(client: TestClient, tmp_data: Path):
@@ -99,12 +99,15 @@ def test_put_that_breaks_a_reference_is_rejected_and_stores_nothing(client: Test
 
 def test_a_put_refused_by_the_whole_configuration_quotes_none_of_its_secrets(client: TestClient, tmp_data: Path):
     """Fine on its own, but the tariff module referencing `day_ahead` takes prices, not production."""
-    production = {"type": "energyid_production", "api_key": {"type": "secret", "name": "entsoe_key"}, "record_id": "r"}
+    production = {
+        "type": "energyid_production",
+        "record_id": "r",
+    }
 
     r = client.put(f"{RESOURCES}/day_ahead", json={"type": "source", "name": "day_ahead", "value": production})
 
     assert r.status_code == 422
-    assert "holds a energyid_production source" in r.json()["detail"]
+    assert "holds an energyid_production source" in r.json()["detail"]
     for value in ("secret-key", "spare-secret"):
         assert value not in r.text
 

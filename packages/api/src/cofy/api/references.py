@@ -1,8 +1,8 @@
-"""References to the named resources and secrets of a configuration, and how they are checked and resolved."""
+"""References to the named resources and integrations of a configuration, and how they are checked and resolved."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -23,6 +23,13 @@ class NamedRef(BaseSettingsModel):
     def convert(self) -> Any:
         return current_resolver(f"Reference to {self.type} {self.name!r}").resolve(self)
 
+    def check(self, items: Items) -> None:
+        """Check that the item it refers to, which exists, fits where it is used."""
+
+
+Items = Mapping[str, Mapping[str, Any]]
+"""A configuration's named items, by collection - `resource`, `integration` - and name."""
+
 
 class RefSettings(NamedRef):
     """A reference to a named resource."""
@@ -31,6 +38,10 @@ class RefSettings(NamedRef):
 
     # Stamped by the field it was validated for, which knows what it accepts.
     _field: Referable | None = PrivateAttr(default=None)
+
+    def check(self, items: Items) -> None:
+        if self._field is not None:
+            self._field.check(self, items)
 
 
 def _is_ref(value: Any) -> bool:
@@ -50,6 +61,22 @@ class Referable:
     def types(self) -> list[str] | None:
         """The types of value a resource must hold to fit, or None if any does."""
         return sorted(self.family.registry()) if self.family is not None else None
+
+    def check(self, ref: RefSettings, items: Items) -> None:
+        """Check that the resource *ref* refers to fits this field."""
+        resources = items["resource"]
+        resource = resources[ref.name]
+        if resource.type != self.kind:
+            raise ValueError(f"Resource {ref.name!r} is {_a(resource.type)}, where {_a(self.kind)} is expected")
+        # A resource can itself just reference another one, so what it holds is at the end of that chain.
+        while isinstance(resource.value, RefSettings):
+            resource = resources[resource.value.name]
+        held = getattr(resource.value, "type", None)
+        types = self.types()
+        if types is not None and held not in types:
+            raise ValueError(
+                f"Resource {ref.name!r} holds {_a(f'{held} {self.kind}')}, where one of {', '.join(types)} is expected"
+            )
 
     def __get_pydantic_core_schema__(self, source: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
         def stamp(ref: RefSettings) -> RefSettings:
@@ -72,16 +99,20 @@ class Referable:
         return json_schema
 
 
+def _by_name(resources: Sequence[Any], integrations: Sequence[Any]) -> dict[str, list[Any]]:
+    return {"resource": list(resources), "integration": list(integrations)}
+
+
 class Resolver:
     """Resolves each named item once, the first time it is referenced, so every reference shares it.
 
-    An item resolves itself, through its `resolve()`: a resource builds its value, a secret reveals it.
+    An item resolves itself, through its `resolve()`: a resource builds its value, an integration itself.
     """
 
-    def __init__(self, resources: Sequence[Any], secrets: Sequence[Any] = ()):
+    def __init__(self, resources: Sequence[Any], integrations: Sequence[Any] = ()):
         self._items = {
-            "resource": {resource.name: resource for resource in resources},
-            "secret": {secret.name: secret for secret in secrets},
+            collection: {item.name: item for item in items}
+            for collection, items in _by_name(resources, integrations).items()
         }
         self._resolved: dict[tuple[str, str], Any] = {}
         self._resolving: list[tuple[str, str]] = []
@@ -111,9 +142,9 @@ def current_resolver(what: str) -> Resolver:
 
 
 @contextmanager
-def resolving(resources: Sequence[Any], secrets: Sequence[Any] = ()) -> Iterator[None]:
-    """Resolve references to `resources` and `secrets` while the block builds a configuration."""
-    token = _resolver.set(Resolver(resources, secrets))
+def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Iterator[None]:
+    """Resolve references to `resources` and `integrations` while the block builds a configuration."""
+    token = _resolver.set(Resolver(resources, integrations))
     try:
         yield
     finally:
@@ -139,47 +170,31 @@ def references_in(value: Any, collection: str = "resource") -> list[NamedRef]:
     return [model for model in iter_models(value) if isinstance(model, NamedRef) and model.type == collection]
 
 
-def check_references(resources: Sequence[Any], secrets: Sequence[Any], *configured: Any) -> None:
-    """Check that resources and secrets have unique names, and every reference fits one of them."""
-    collections = {"resource": resources, "secret": secrets}
-    for collection, items in collections.items():
-        names: set[str] = set()
-        for item in items:
-            if item.name in names:
-                raise ValueError(f"{collection.capitalize()} name {item.name!r} is used more than once")
-            names.add(item.name)
+def check_references(resources: Sequence[Any], integrations: Sequence[Any], *configured: Any) -> None:
+    """Check that resources and integrations have unique names, and every reference fits one of them."""
+    items: dict[str, dict[str, Any]] = {}
+    for collection, listed in _by_name(resources, integrations).items():
+        names = [item.name for item in listed]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError(f"{collection.capitalize()} name {duplicates[0]!r} is used more than once")
+        items[collection] = {item.name: item for item in listed}
 
-    everything = [*configured, *resources]
-    for collection, items in collections.items():
-        names = {item.name for item in items}
-        for ref in references_in(everything, collection):
-            if ref.name not in names:
-                raise ValueError(f"Reference to unknown {collection} {ref.name!r}")
+    refs = [model for model in iter_models([*configured, *resources, *integrations]) if isinstance(model, NamedRef)]
+    for ref in refs:
+        if ref.name not in items[ref.type]:
+            raise ValueError(f"Reference to unknown {ref.type} {ref.name!r}")
 
     uses = {resource.name: {ref.name for ref in references_in(resource.value)} for resource in resources}
     for name in uses:
         _check_acyclic(name, uses, [])
 
-    by_name = {resource.name: resource for resource in resources}
-    for ref in references_in(everything):
-        assert isinstance(ref, RefSettings)
-        _check_fits(ref, by_name)
+    for ref in refs:
+        ref.check(items)
 
 
-def _check_fits(ref: RefSettings, by_name: dict[str, Any]) -> None:
-    field = ref._field
-    if field is None:
-        return
-    resource = by_name[ref.name]
-    if resource.type != field.kind:
-        raise ValueError(f"Resource {ref.name!r} is a {resource.type}, where a {field.kind} is expected")
-    # A resource can itself just reference another one, so what it holds is at the end of that chain.
-    while isinstance(resource.value, RefSettings):
-        resource = by_name[resource.value.name]
-    held = getattr(resource.value, "type", None)
-    types = field.types()
-    if types is not None and held not in types:
-        raise ValueError(f"Resource {ref.name!r} holds a {held} source, where one of {', '.join(types)} is expected")
+def _a(noun: str) -> str:
+    return f"{'an' if noun[0] in 'aeiou' else 'a'} {noun}"
 
 
 def _check_acyclic(name: str, uses: dict[str, set[str]], path: list[str]) -> None:

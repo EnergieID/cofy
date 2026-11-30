@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 
 from cofy.modules.timeseries import CacheSettings, ISODuration, ISOTimedelta, Timeseries, TimeseriesSource
 
+from .integration import DemoIntegration, DemoIntegrationReference, demo_integration_field
+
 T = TypeVar("T")
 
 DAY = dt.timedelta(days=1)
@@ -40,6 +42,7 @@ def period_field() -> Any:
 class DemoSeriesSettings(BaseModel):
     """The settings of every demo series."""
 
+    integration: DemoIntegrationReference = demo_integration_field()
     period: ISOTimedelta = period_field()
     noise: float = Field(0.0, ge=0, le=1, description="Random variation of each value, as a fraction of it.")
 
@@ -55,6 +58,7 @@ class DemoSeries(TimeseriesSource):
         pattern: list[float] | None = None,
         period: dt.timedelta = DAY,
         noise: float = 0.0,
+        integration: DemoIntegration | None = None,
         cache: CacheSettings | None = None,
     ):
         super().__init__(cache=cache)

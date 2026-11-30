@@ -22,7 +22,7 @@ const EDITOR: Me = {
         { action: "read", subject: "modules" },
         { action: "update", subject: "modules" },
         { action: "read", subject: "resources" },
-        { action: "read", subject: "secrets" },
+        { action: "read", subject: "integrations" },
       ],
     },
   ],
@@ -85,9 +85,9 @@ describe("cofy-console", () => {
     const element = await embedded();
 
     expect(menu(element).map((item) => [item.name, item.label, item.path, item.href, item.current])).toEqual([
+      ["integrations", "Integrations", "/integrations", "/w/1/cofy/integrations", false],
+      ["sources", "Calculations", "/sources", "/w/1/cofy/sources", false],
       ["modules", "Modules", "/modules", "/w/1/cofy/modules", true],
-      ["resources", "Resources", "/resources", "/w/1/cofy/resources", false],
-      ["secrets", "Secrets", "/secrets", "/w/1/cofy/secrets", false],
     ]);
   });
 
@@ -96,10 +96,10 @@ describe("cofy-console", () => {
     const seen: string[] = [];
     element.state!.subscribe(() => seen.push(menu(element).find((item) => item.current)!.name));
 
-    element.path = "/secrets";
+    element.path = "/integrations";
     await settled(element);
 
-    expect(seen).toContain("secrets");
+    expect(seen).toContain("integrations");
   });
 
   it("stops telling a host that unsubscribed", async () => {
@@ -108,23 +108,23 @@ describe("cofy-console", () => {
     const stop = element.state!.subscribe(() => told++);
     stop();
 
-    element.path = "/secrets";
+    element.path = "/integrations";
     await settled(element);
 
     expect(told).toBe(0);
   });
 
   it("has a trail in its state, for a host to draw", async () => {
-    const element = await embedded(EDITOR, { path: "/secrets" });
+    const element = await embedded(EDITOR, { path: "/integrations" });
 
-    expect(element.state!.crumbs.crumbs.map((crumb) => crumb.label)).toEqual(["Klimaan", "Secrets"]);
+    expect(element.state!.crumbs.crumbs.map((crumb) => crumb.label)).toEqual(["Klimaan", "Integrations"]);
   });
 
   it("shows the page the host sets", async () => {
-    const element = await embedded(EDITOR, { path: "/secrets" });
+    const element = await embedded(EDITOR, { path: "/integrations" });
 
-    expect(element.shadowRoot!.querySelector("cofy-secrets-page")).not.toBeNull();
-    expect(menu(element).find((item) => item.current)?.name).toBe("secrets");
+    expect(element.shadowRoot!.querySelector("cofy-integrations-page")).not.toBeNull();
+    expect(menu(element).find((item) => item.current)?.name).toBe("integrations");
   });
 
   it("asks the host to follow a link to one of its pages", async () => {
@@ -164,7 +164,7 @@ describe("cofy-console", () => {
   });
 
   it("shows the page the host sets again, after going elsewhere itself", async () => {
-    const element = await embedded(EDITOR, { path: "/secrets" });
+    const element = await embedded(EDITOR, { path: "/integrations" });
     element.addEventListener("cofy-navigate", (event) => event.preventDefault());
     const link = Object.assign(document.createElement("a"), { href: "/w/1/cofy/resources" });
     element.shadowRoot!.append(link);
@@ -172,10 +172,10 @@ describe("cofy-console", () => {
     element.path = "/resources";
     await settled(element);
 
-    element.path = "/secrets";
+    element.path = "/integrations";
     await settled(element);
 
-    expect(element.shadowRoot!.querySelector("cofy-secrets-page")).not.toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-integrations-page")).not.toBeNull();
   });
 
   it("follows the back button again once put back on the page", async () => {
@@ -183,11 +183,11 @@ describe("cofy-console", () => {
     element.remove();
     document.body.append(element);
 
-    window.history.pushState(null, "", "/w/1/cofy/secrets");
+    window.history.pushState(null, "", "/w/1/cofy/integrations");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await settled(element);
 
-    expect(element.shadowRoot!.querySelector("cofy-secrets-page")).not.toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-integrations-page")).not.toBeNull();
   });
 
   it("shows from a state the host hands in after it made its own, leaving its own behind", async () => {
@@ -199,11 +199,11 @@ describe("cofy-console", () => {
 
     element.state = handed;
     await element.updateComplete;
-    window.history.pushState(null, "", "/w/1/cofy/secrets");
+    window.history.pushState(null, "", "/w/1/cofy/integrations");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await settled(element);
 
-    expect(element.shadowRoot!.querySelector("cofy-secrets-page")).not.toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-integrations-page")).not.toBeNull();
     expect(own.location.path).toBe("/communities/foo");
     handed.stop();
   });
@@ -214,26 +214,26 @@ describe("cofy-console", () => {
     element.lang = "nl";
     await settled(element);
 
-    expect(menu(element).map((item) => item.label)).toEqual(["Modules", "Bronnen", "Geheimen"]);
+    expect(menu(element).map((item) => item.label)).toEqual(["Integraties", "Berekeningen", "Modules"]);
   });
 
   it("shows the strings a host replaces later", async () => {
     const element = await embedded();
 
-    element.translations = { en: { console: { menu: { items: { secrets: "Keys" } } } } };
+    element.translations = { en: { console: { menu: { items: { integrations: "Connections" } } } } };
     await settled(element);
 
-    expect(menu(element).find((item) => item.name === "secrets")?.label).toBe("Keys");
+    expect(menu(element).find((item) => item.name === "integrations")?.label).toBe("Connections");
   });
 
   it("hands its pages the translations a host replaces in its state", async () => {
-    const element = await embedded(EDITOR, { path: "/secrets" });
+    const element = await embedded(EDITOR, { path: "/integrations" });
     const dutch = createI18n({ language: "nl", storage: null });
 
     element.state!.i18n = dutch;
     await settled(element);
 
-    expect(element.shadowRoot!.querySelector<CofyElement>("cofy-secrets-page")!.i18n).toBe(dutch);
+    expect(element.shadowRoot!.querySelector<CofyElement>("cofy-integrations-page")!.i18n).toBe(dutch);
   });
 
   it("sends the host's access token with every request", async () => {
@@ -280,7 +280,7 @@ describe("cofy-console", () => {
   describe("without a community", () => {
     /** May read everything in the communities *slugs*. */
     function member(...slugs: string[]): Me {
-      const subjects = ["community", "modules", "resources", "secrets", "tokens", "grants"] as const;
+      const subjects = ["community", "modules", "resources", "integrations", "tokens", "grants"] as const;
       const permissions = subjects.map((subject) => ({ action: "read" as const, subject }));
       return { ...EDITOR, permissions: slugs.map((slug) => ({ slug, permissions })) };
     }
@@ -297,13 +297,13 @@ describe("cofy-console", () => {
     });
 
     it("lists a community's pages inside it, by their whole path", async () => {
-      const element = await at("/communities/foo/secrets", member("foo", "bar"));
+      const element = await at("/communities/foo/integrations", member("foo", "bar"));
 
       expect(menu(element).map((item) => [item.name, item.path, item.current])).toEqual([
         ["communities", "/communities", false],
+        ["integrations", "/communities/foo/integrations", true],
+        ["sources", "/communities/foo/sources", false],
         ["modules", "/communities/foo/modules", false],
-        ["resources", "/communities/foo/resources", false],
-        ["secrets", "/communities/foo/secrets", true],
         ["tokens", "/communities/foo/tokens", false],
         ["grants", "/communities/foo/grants", false],
       ]);

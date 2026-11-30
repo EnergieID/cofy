@@ -1,6 +1,7 @@
 export { asProblem, ProblemError, type ProblemDetails, type ProblemErrorEntry } from "./errors.js";
 export { ApiClient, type ApiClientOptions } from "./api-client.js";
 export {
+  integrationName,
   moduleKey,
   type Action,
   type Availability,
@@ -10,6 +11,10 @@ export {
   type CommunityInfo,
   type CommunityState,
   type CommunityStatus,
+  type IntegrationRef,
+  type IntegrationSettings,
+  type IntegrationStatus,
+  type Offer,
   type CommunityTypeAvailability,
   type CommunityPermissions,
   type GrantBody,
@@ -21,10 +26,8 @@ export {
   type ModuleSettings,
   type Referable,
   type ResourceRef,
-  type SecretRef,
   type ResourceSettings,
-  type SecretBody,
-  type SecretInfo,
+  type SecretValue,
   type Subject,
   type CreatedToken,
   type TokenBody,
@@ -38,16 +41,18 @@ export { Collection, ReadonlyCollection, type Change } from "./core/collection.j
 export { CofyStore } from "./core/cofy-store.js";
 export { CommunityStore } from "./stores/community-store.js";
 export { CommunityStatusStore } from "./stores/community-status-store.js";
+export { IntegrationStatusStore } from "./stores/integration-status-store.js";
 export { ModuleStore } from "./stores/module-store.js";
 export { CatalogStore, type CatalogFamily } from "./stores/catalog-store.js";
 export { TypeAvailabilityStore } from "./stores/type-availability-store.js";
 export { CommunityTypeAvailabilityStore } from "./stores/community-type-availability-store.js";
 export { ResourceStore } from "./stores/resource-store.js";
-export { SecretStore } from "./stores/secret-store.js";
+export { IntegrationStore } from "./stores/integration-store.js";
 export { TokenStore } from "./stores/token-store.js";
 export { GrantStore } from "./stores/grant-store.js";
 export { SessionStore } from "./stores/session-store.js";
 export { EditableValue } from "./drafts/editable-value.js";
 export { ModuleDraft } from "./drafts/module-draft.js";
 export { ResourceDraft } from "./drafts/resource-draft.js";
+export { IntegrationDraft } from "./drafts/integration-draft.js";
 export type { components, operations, paths } from "./generated/api.js";

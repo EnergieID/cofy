@@ -36,7 +36,12 @@ is in the log of what serves it, not in the answer.
 
 `COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY` must be set to the public key of a key pair made with `task keypair`, which
 prints it and the runner's private key as the lines to put in a `.env`. Every secret written through this API is stored encrypted with it, so only what holds the private key - the
-[runner](../runner) - can read it. The API won't start without it.
+[runner](../runner), and this API when given it below - can read it. The API won't start without it.
+
+`COFY_MANAGEMENT_SECRETS_DECRYPTION_KEY`, optional, is that private key, which
+`/management/communities/{slug}/integrations/{name}/status` decrypts an integration's secrets with to check whether its
+outside system accepts them. Without it, an integration with an encrypted secret can't be checked. The status is
+`connected`, `unchecked` when the integration has nothing to check, or `failing` with why.
 
 ## Logging in
 
@@ -108,7 +113,7 @@ users:
 - **Community admins** may manage the communities they are granted, including who else has
   access to them, through `/management/communities/{slug}/grants`. Deleting a community takes
   away every role in it.
-- **Community editors** may manage the modules, resources and secrets of the communities they
+- **Community editors** may manage the modules, resources and integrations of the communities they
   are granted. Their tokens and who has access are
   out of their reach.
 
@@ -121,7 +126,7 @@ access nor hands it to whoever gets the address next. Logging in with a changed,
 brings along anything granted to the new address meanwhile - unless another account has that address.
 
 A permission is an action - `read` or `write` - on a subject of a community: its own settings,
-its modules, resources, secrets, grants, or the types it may use (`cofy/management/auth/access.py`). A role is a
+its modules, resources, integrations, grants, or the types it may use (`cofy/management/auth/access.py`). A role is a
 set of permissions, so adding one - a viewer, say - is a matter of listing what it may do.
 
 Every route is registered with the rule of `cofy/management/policies/` guarding it, and a router
@@ -165,8 +170,8 @@ doesn't manage is left as they are and reported back as `skipped`. People see a 
 
 System admins restrict which types each community may use. A type belongs to a group: a module type (`module`), a
 kind of resource holding one type of value (`resource`, such as `tariff`), or a member of the family a kind of
-resource holds (named after that kind: `source`, such as `entsoe_day_ahead`, or `member_source`, such as
-`demo_members`). Each type is available by default or
+resource holds (named after that kind: `integration`, such as `entsoe`, `source`, such as `entsoe_day_ahead`, or
+`member_source`, such as `demo_members`). Each type is available by default or
 not, and its exceptions are the communities for which the opposite holds; a type that isn't listed is available
 everywhere. They are kept in `access/allowed.yaml` in the data directory, apart from the community configs, as they
 are not the community's to change:

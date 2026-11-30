@@ -19,6 +19,7 @@ Fits: [`tariff`](/docs/modules/tariff/), [`directive`](/docs/modules/directive/)
 | `tariff` | The [tariff](/docs/energy-cost/tariffs/): a list of versions, or a [resource](#sharing-a-tariff) holding one. Required. |
 | `cost_group` | Which prices to serve: `consumption`, `injection`, `capacity` or `fixed`. If left out, each request picks one with a `cost_group` parameter, `consumption` by default. |
 | `cache` | How to [cache](/docs/sources/#caching) prices. Optional; give it a `max_age`. |
+| `integration` | The `energy_cost` [integration](/docs/sources/#integrations-and-credentials). It has no settings, so it can be left out. |
 
 ## What you get
 

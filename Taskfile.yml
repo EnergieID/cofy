@@ -121,7 +121,8 @@ tasks:
         from cofy.api import generate_keypair
         private_key, public_key = generate_keypair()
         print(f"COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY={public_key}")
-        print(f"COFY_RUNNER_SECRETS_DECRYPTION_KEY={private_key}")'
+        print(f"COFY_RUNNER_SECRETS_DECRYPTION_KEY={private_key}")
+        print(f"COFY_MANAGEMENT_SECRETS_DECRYPTION_KEY={private_key}")'
 
   dev-idp:
     desc: Run a local identity provider to log into the management console with (users admin, demo-admin, demo-editor, nobody; password pwd)

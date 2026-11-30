@@ -17,11 +17,16 @@ secrets:
     value: ${ENTSOE_API_KEY}
 
 resources:
+  - type: integration
+    name: entsoe
+    value:
+      type: entsoe
+      api_key: { type: secret, name: entsoe_key }
   - type: source
     name: day_ahead
     value:
       type: entsoe_day_ahead
-      api_key: { type: secret, name: entsoe_key }
+      integration: { type: resource, name: entsoe }
 
 modules:
   - type: tariff
@@ -50,12 +55,12 @@ auth:
 | `title` | The API's name, shown in its API docs. `COFY API` if left out. |
 | `description` | What the API is for, shown in its API docs |
 | `modules` | The [modules](/docs/modules/) it serves |
-| `resources` | Values used in several places; see [resources](#resources) |
+| `resources` | Integrations, and values used in several places; see [resources](#resources) |
 | `secrets` | Credentials; see [secrets](#secrets) |
 | `auth` | Who may call it; see [tokens](#tokens). Anyone may, if left out. |
 | `revision` | A number that goes up with every change. The API reports it at `/health`, and in its version, such as `0.9.0+12`. In a hosted COFY, the console keeps it for you. |
 
-Every module, resource and source has a `type`, which says what it is and which other fields it takes. Each module's and source's page lists them. The examples on those pages show a single module: add it to the `modules` list as one entry, starting with `- type:`.
+Every module, resource, integration and source has a `type`, which says what it is and which other fields it takes. Each module's and source's page lists them. The examples on those pages show a single module: add it to the `modules` list as one entry, starting with `- type:`.
 
 ## Secrets
 
@@ -93,11 +98,14 @@ A [resource](/docs/concepts/#resource) is a value configured once, under a name,
 
 | `type` | What `value` holds | Fits wherever |
 | --- | --- | --- |
+| `integration` | An [integration](/docs/concepts/#integration), such as `entsoe` | a source takes its `integration` |
 | `source` | A time series source | a source of the same kind fits |
 | `member_source` | Where the members list comes from | the [members module](/docs/modules/members/) takes its source |
 | `tariff` | A tariff, in [energy-cost's format](/docs/energy-cost/tariffs/) | a tariff fits, as in the [energy-cost source](/docs/sources/energy-cost/#sharing-a-tariff) |
 
-A source used as a resource is built once: every module using it shares one connection and one cache.
+A source used as a resource is built once: every module using it shares one connection and one cache. An integration used as a resource is built once too, so every source reading from it shares it.
+
+A source can also hold its integration itself, instead of referring to one: `integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }`. An integration without settings, such as `elia`, can be left out.
 
 ## Tokens
 

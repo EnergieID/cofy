@@ -1,16 +1,15 @@
 from cofy.api.module import Module
 from cofy.modules.production import ProductionModule
-from tests.cofy.secrets import with_secrets
+from tests.cofy.integrations_context import with_integrations
 
 
 def test_can_create_from_settings():
-    with with_secrets(energyid_key="dummy-key"):
+    with with_integrations({"type": "energyid", "api_key": {"value": "dummy-key"}}):
         module = Module.create(
             {
                 "type": "production",
                 "source": {
                     "type": "energyid_production",
-                    "api_key": {"type": "secret", "name": "energyid_key"},
                     "record_id": "dummy-record",
                 },
             }

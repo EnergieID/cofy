@@ -7,6 +7,7 @@ from cofy.integrations.demo.demo_price import PRICES
 from cofy.modules.production import ProductionSource
 from cofy.modules.simultaneity import RatioSource
 from cofy.modules.tariff import PriceSource
+from tests.cofy.integrations_context import with_integrations
 
 START = dt.datetime(2026, 3, 2, tzinfo=dt.UTC)
 HOUR = dt.timedelta(hours=1)
@@ -54,7 +55,8 @@ async def test_reports_its_unit():
 )
 @pytest.mark.asyncio
 async def test_each_family_has_one_with_example_values(family, type_):
-    source = family.create({"type": type_})
+    with with_integrations({"type": "demo"}):
+        source = family.create({"type": type_})
     assert len(await values(source)) == 24
 
 

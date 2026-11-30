@@ -7,6 +7,8 @@ export {
 } from "./context.js";
 export { CofyElement } from "./cofy-element.js";
 export { seedFromSchema } from "./components/form/schema/defaults.js";
+export { sourceIntegration } from "./components/resource/source-integration.js";
+export { heldType } from "./components/resource/cofy-source-cards.js";
 export { toYaml, withoutNulls } from "./yaml.js";
 
 export {
@@ -42,20 +44,25 @@ export { CofyLocalePicker } from "./components/settings/cofy-locale-picker.js";
 export { CofyModuleCreate } from "./components/module/cofy-module-create.js";
 export { CofyModuleEditor } from "./components/module/cofy-module-editor.js";
 export { CofyModuleForm } from "./components/module/cofy-module-form.js";
-export { CofyModuleList } from "./components/module/cofy-module-list.js";
+export { CofyModuleCards } from "./components/module/cofy-module-cards.js";
 export { CofyProblemDetails } from "./components/cofy-problem-details.js";
 export { CofyReferableForm } from "./components/form/cofy-referable-form.js";
 export { CofyActionMenu, type MenuAction } from "./components/form/cofy-action-menu.js";
 export { CofySaveResourceDialog } from "./components/resource/cofy-save-resource-dialog.js";
-export { CofySecretDialog } from "./components/secret/cofy-secret-dialog.js";
-export { CofySecretList } from "./components/secret/cofy-secret-list.js";
 export { CofyTokenDialog } from "./components/token/cofy-token-dialog.js";
 export { CofyTokenList } from "./components/token/cofy-token-list.js";
 export { CofyGrantDialog } from "./components/grant/cofy-grant-dialog.js";
 export { CofyGrantList } from "./components/grant/cofy-grant-list.js";
+export { CofyTypeCard, type CardItem, type CardType } from "./components/cards/cofy-type-card.js";
+export { CofyTypeCards } from "./components/cards/cofy-type-cards.js";
+export { CofyIntegrationCards } from "./components/integration/cofy-integration-cards.js";
+export { CofyIntegrationCreate } from "./components/integration/cofy-integration-create.js";
+export { CofyIntegrationEditor } from "./components/integration/cofy-integration-editor.js";
+export { CofyIntegrationOffers } from "./components/integration/cofy-integration-offers.js";
+export { CofyIntegrationStatus } from "./components/integration/cofy-integration-status.js";
 export { CofyResourceCreate } from "./components/resource/cofy-resource-create.js";
 export { CofyResourceEditor } from "./components/resource/cofy-resource-editor.js";
-export { CofyResourceList } from "./components/resource/cofy-resource-list.js";
+export { CofySourceCards } from "./components/resource/cofy-source-cards.js";
 export { CofyThemePicker } from "./components/settings/cofy-theme-picker.js";
 export { cofyEditorTheme } from "./components/editor/yaml-highlight.js";
 export {

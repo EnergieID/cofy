@@ -23,9 +23,18 @@ Both sources take the same settings.
 
 | Field | What it is |
 | --- | --- |
+| `integration` | The `evo` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
 | `ean` | The connection's 18-digit EAN. Optional: without one, each request gives it as the `ean` parameter. |
-| `credentials` | A [secret](/docs/sources/#credentials-secrets) holding the service account key, in JSON, that EvO provided. Put the JSON on a single line. Required. |
 | `cache` | How to [cache](/docs/sources/#caching) the volumes. Optional. |
+
+### Integration
+
+The `evo` integration connects to EvO with your service account:
+
+| Field | What it is |
+| --- | --- |
+| `credentials` | A [secret](/docs/concepts/#secret) holding the service account key, in JSON, that EvO provided. Put the JSON on a single line. Required. |
+| `base_url` | The address of EvO's service. Only change it to use another environment. An advanced option. |
 
 ## What you get
 
@@ -43,12 +52,12 @@ Simultaneity across two connections:
 type: simultaneity
 sources:
   - type: evo_forecast
+    integration: { type: resource, name: evo }
     ean: "541234567890123456"
-    credentials: { type: secret, name: evo_credentials }
     cache: {}
   - type: evo_forecast
+    integration: { type: resource, name: evo }
     ean: "541234567890123457"
-    credentials: { type: secret, name: evo_credentials }
     cache: {}
 ```
 
@@ -59,6 +68,6 @@ type: timeseries
 name: measured
 source:
   type: evo_allocation
-  credentials: { type: secret, name: evo_credentials }
+  integration: { type: resource, name: evo }
   cache: {}
 ```

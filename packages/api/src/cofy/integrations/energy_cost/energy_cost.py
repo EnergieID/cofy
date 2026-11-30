@@ -7,14 +7,19 @@ from fastapi import Query
 from isodate import Duration
 from pydantic import Field
 
-from cofy.api import Referable, ValidationFailedError
+from cofy.api import IntegrationRef, Referable, ValidationFailedError, integration_field
 from cofy.modules.tariff import PriceSource, PriceSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
 from energy_cost import CostGroup, Tariff
 
+from .integration import EnergyCostIntegration, EnergyCostIntegrationSettings
+
 
 class EnergyCostTariffSourceSettings(PriceSourceSettings):
     type: Literal["energy_cost"] = "energy_cost"
+    integration: IntegrationRef[EnergyCostIntegrationSettings] = integration_field(
+        "The energy-cost integration computing the prices."
+    )
     tariff: Annotated[Tariff, Referable("tariff")] = Field(description="The tariff to compute prices from.")
     cost_group: CostGroup | None = Field(
         None,
@@ -25,7 +30,13 @@ class EnergyCostTariffSourceSettings(PriceSourceSettings):
 class EnergyCostTariffSource(PriceSource, settings=EnergyCostTariffSourceSettings):
     """Energy prices, computed from a tariff."""
 
-    def __init__(self, tariff: Tariff, cost_group: CostGroup | None = None, cache: CacheSettings | None = None):
+    def __init__(
+        self,
+        tariff: Tariff,
+        cost_group: CostGroup | None = None,
+        integration: EnergyCostIntegration | None = None,
+        cache: CacheSettings | None = None,
+    ):
         super().__init__(cache=cache)
         self.tariff = tariff
         self.cost_group = cost_group

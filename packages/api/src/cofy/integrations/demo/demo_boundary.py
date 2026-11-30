@@ -6,6 +6,7 @@ import polars as pl
 from cofy.modules.directive import BoundarySource, BoundarySourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, ISOTimedelta, Timeseries
 
+from .integration import DemoIntegration, DemoIntegrationReference, demo_integration_field
 from .series import DAY, pattern_at, pattern_field, period_field, timestamps
 
 # Four sets over a day, in UTC.
@@ -21,6 +22,7 @@ class DemoBoundarySourceSettings(BoundarySourceSettings):
     type: Literal["demo_boundary"] = "demo_boundary"
     pattern: list[tuple[float, float, float, float]] = pattern_field(BOUNDARIES)
     period: ISOTimedelta = period_field()
+    integration: DemoIntegrationReference = demo_integration_field()
 
 
 class DemoBoundarySource(BoundarySource, settings=DemoBoundarySourceSettings):
@@ -30,6 +32,7 @@ class DemoBoundarySource(BoundarySource, settings=DemoBoundarySourceSettings):
         self,
         pattern: list[tuple[float, float, float, float]] = BOUNDARIES,
         period: dt.timedelta = DAY,
+        integration: DemoIntegration | None = None,
         cache: CacheSettings | None = None,
     ):
         super().__init__(cache=cache)

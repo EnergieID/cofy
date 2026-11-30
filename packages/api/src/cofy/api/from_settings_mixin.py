@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic.fields import FieldInfo
 
 from .json_schema import Nothing
+from .secret import Secret
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,8 @@ def _resolve(value: Any) -> Any:
     """Recursively convert any BaseSettingsModel instances to their actual objects."""
     if isinstance(value, BaseSettingsModel):
         return value.convert()
+    if isinstance(value, Secret):
+        return value.reveal()
     if isinstance(value, SecretStr):
         # A `Secret` field masks itself on every dump; the object being built needs the real
         # value, so unwrap it here rather than making every runtime constructor accept

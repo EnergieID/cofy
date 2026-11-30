@@ -44,6 +44,18 @@ async def test_a_timestamp_missing_from_a_source_is_left_out():
 
 
 @pytest.mark.asyncio
+async def test_a_value_missing_from_a_source_is_left_out():
+    assert await fetch_values(FixedSource([10.0, None]), FixedSource([-5.0, -5.0])) == [50.0]
+
+
+@pytest.mark.asyncio
+async def test_a_timestamp_a_source_gives_twice_is_left_out():
+    # counted by rows, the duplicate would stand in for the producer missing at START
+    twice = FixedSource([10.0, 10.0, 10.0], timestamps=[START, START, START + QUARTER])
+    assert await fetch_values(twice, FixedSource([-5.0], timestamps=[START + QUARTER])) == [50.0]
+
+
+@pytest.mark.asyncio
 async def test_no_consumption_is_infinite():
     assert await fetch_values(FixedSource([-10.0]), FixedSource([0.0])) == [math.inf]
 

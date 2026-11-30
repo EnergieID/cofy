@@ -47,40 +47,24 @@ communityStatus:
     label: Unavailable
     description: The API is not running.
 
-moduleList:
-  title: Modules
-  description: What this community collects, computes and serves.
-  add: Add module
-  delete: Delete
-  deleting: Deleting…
-  empty: No modules are configured for this community.
-  deleteConfirm: "Delete {{name}}? Its configuration cannot be recovered."
-  columns:
-    module: Module
-    type: Type
-    # Names the delete column for a screen reader; the header itself is visually empty.
-    actions: Actions
-
 allowedTypeList:
   title: Allowed types
-  description: The module types, and types of resource, this community may use - as a module, as a resource, or directly in one. What it already has of a type it may no longer use keeps working, but can only be deleted.
+  description: The integrations, calculations and module types this community may use. Switching an integration off switches off all it offers; opened, what it offers can be switched one by one. What the community already has of a type it may no longer use keeps working, but can only be deleted.
   allow: "Allow {{type}}"
-  columns:
-    type: Type
-    allowed: Allowed
+  others: Calculations
+  modules: Modules
 
 availabilityList:
   title: Allowed types
-  description: Which communities may use each module type, and each type of resource.
+  description: Which communities may use each integration, and what it offers, and each calculation and module type.
   exceptIn_zero: Everywhere
   exceptIn_one: "Everywhere but {{count}} community"
   exceptIn_other: "Everywhere but {{count}} communities"
   onlyIn_zero: Nowhere
   onlyIn_one: "Only in {{count}} community"
   onlyIn_other: "Only in {{count}} communities"
-  columns:
-    type: Type
-    availability: Available
+  others: Calculations
+  modules: Modules
 
 availabilityDialog:
   title: "Where {{type}} is available"
@@ -89,46 +73,6 @@ availabilityDialog:
   notIn: Except in
   onlyIn: Only in
   noCommunities: No communities
-  save: Save
-  saving: Saving…
-  cancel: Cancel
-
-resourceList:
-  title: Resources
-  description: Values configured once, and referenced by name from modules and other resources.
-  add: Add resource
-  delete: Delete
-  deleting: Deleting…
-  empty: No resources are configured for this community.
-  deleteConfirm: "Delete {{name}}? Its value cannot be recovered."
-  columns:
-    resource: Resource
-    kind: Kind
-    description: Description
-    # Names the delete column for a screen reader; the header itself is visually empty.
-    actions: Actions
-
-secretList:
-  title: Secrets
-  description: Credentials, given once and referenced by name. A secret's value is never shown again.
-  add: Add secret
-  delete: Delete
-  deleting: Deleting…
-  empty: No secrets are configured for this community.
-  deleteConfirm: "Delete {{name}}? Its value cannot be recovered."
-  columns:
-    secret: Secret
-    description: Description
-    actions: Actions
-
-secretDialog:
-  title: New secret
-  changeTitle: "Change {{name}}"
-  name: Name
-  nameHint: How the secret is referenced. No spaces, no special characters.
-  description: Description
-  value: Value
-  valueHint: The current value is never shown; this replaces it.
   save: Save
   saving: Saving…
   cancel: Cancel
@@ -201,7 +145,7 @@ roles:
   community_editor: Community editor
 
 resourceCreate:
-  title: Add resource
+  title: "Add {{type}}"
   submit: Create resource
   creating: Creating…
   cancel: Cancel
@@ -230,7 +174,7 @@ editor:
   renamed: A module's type and name are its identity and cannot be changed here — create a new module instead.
 
 create:
-  title: Add module
+  title: "Add a {{type}} module"
   submit: Create module
   creating: Creating…
   cancel: Cancel
@@ -251,9 +195,10 @@ form:
   useResource: Use a resource
   saveAsResource: Save as resource
   specifyValue: Specify a value
-  chooseSecret: Choose a secret…
-  newSecret: New secret
-  noSecrets: No secrets are configured yet
+  secretNew: Enter it once; it is never shown again
+  secretKept: Kept as it is; type a new one to replace it
+  integrationType: Integration type
+  noIntegration: "No {{type}} integration yet"
   chooseType: Choose a type…
   viewAsYaml: View as YAML
   viewAsForm: View as form
@@ -329,3 +274,48 @@ errors:
     union_tag_invalid: This type is not one of the allowed types.
     string_pattern_mismatch: This is not in the expected format.
     value_error: This value could not be accepted.
+
+integrationStatus:
+  checking: Checking…
+  check: Check again
+  connected:
+    label: Connected
+    description: The outside system accepted this integration's settings.
+  unchecked:
+    label: Nothing to check
+    description: This integration needs no account, or can't be checked from here.
+  failing:
+    label: Failing
+    description: The integration can't be used with its settings.
+
+typeCards:
+  unavailable: Needs an integration this community doesn't have.
+  add: Add
+  delete: Delete
+  empty: Nothing can be configured here for this community yet.
+  deleteConfirm: "Delete {{name}}? Its configuration cannot be recovered."
+
+moduleCards:
+  title: Modules
+  description: What this community serves through its API, built from its sources.
+
+sourceCards:
+  title: Calculations
+  description: Data computed from what the community has, configured once and used by modules. What an integration offers, including what is computed from it, is on that integration's page.
+
+integrationCards:
+  title: Integrations
+  description: The outside systems this community reads from, each set up once with its credentials.
+
+integrationOffers:
+  title: What it offers
+  description: The sources and community data this integration offers, and what reads from it.
+
+integrationCreate:
+  title: "Add a {{type}} integration"
+  submit: Create integration
+  creating: Creating…
+  cancel: Cancel
+
+integrationEditor:
+  renamed: An integration's name is how sources refer to it, and cannot be changed here.

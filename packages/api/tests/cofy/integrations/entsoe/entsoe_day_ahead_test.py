@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from entsoe.exceptions import NoMatchingDataError
 
-from cofy.integrations.entsoe import EntsoeDayAheadTariffSource
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
 from cofy.modules.timeseries import Timeseries
 
 EXAMPLE_CSV_NAME = "entsoe_day_ahead_example.csv"
@@ -15,18 +15,18 @@ EXAMPLE_CSV_PATH = resources.files("tests.cofy.integrations.entsoe").joinpath(EX
 
 
 def test_init_valid():
-    src = EntsoeDayAheadTariffSource("key", "DE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "DE")
     assert src.country_code == "DE"
     assert hasattr(src, "client")
 
 
 def test_supported_resolutions():
-    src = EntsoeDayAheadTariffSource("key", "DE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "DE")
     assert src.supported_resolutions == ["PT15M"]
 
 
 def test_extra_args_empty_when_country_code_set():
-    src = EntsoeDayAheadTariffSource("key", "DE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "DE")
     assert src.extra_args == {}
 
 
@@ -39,12 +39,12 @@ def test_extra_args_empty_when_country_code_set():
 )
 def test_init_invalid(api_key, country_code, error_msg):
     with pytest.raises(ValueError, match=error_msg):
-        EntsoeDayAheadTariffSource(api_key, country_code)
+        EntsoeIntegration(api_key)
 
 
 @pytest.mark.asyncio
 async def test_fetch_timeseries_no_country_code():
-    src = EntsoeDayAheadTariffSource("key")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"))
     with pytest.raises(ValueError, match="country_code must be provided"):
         await src.fetch_timeseries(
             start=dt.datetime(2026, 1, 21),
@@ -55,7 +55,7 @@ async def test_fetch_timeseries_no_country_code():
 
 @pytest.mark.asyncio
 async def test_resolution_should_be_15_minutes():
-    src = EntsoeDayAheadTariffSource("key", "DE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "DE")
     with pytest.raises(ValueError):
         await src.fetch_timeseries(
             start=dt.datetime(2026, 1, 21),
@@ -66,7 +66,7 @@ async def test_resolution_should_be_15_minutes():
 
 @pytest.mark.asyncio
 async def test_fetch_timeseries():
-    src = EntsoeDayAheadTariffSource("key", "BE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
     src.client = MagicMock()
     src.client.query_day_ahead_prices.return_value = (
         pd.read_csv(
@@ -97,7 +97,7 @@ async def test_fetch_timeseries():
 
 @pytest.mark.asyncio
 async def test_returns_empty_when_no_data():
-    src = EntsoeDayAheadTariffSource("key", "BE")
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
     src.client = MagicMock()
     src.client.query_day_ahead_prices.side_effect = NoMatchingDataError("No data")
 
@@ -109,4 +109,4 @@ async def test_returns_empty_when_no_data():
 
 
 def test_max_age():
-    assert EntsoeDayAheadTariffSource(api_key="key").max_age == dt.timedelta(hours=1)
+    assert EntsoeDayAheadTariffSource(EntsoeIntegration("key")).max_age == dt.timedelta(hours=1)

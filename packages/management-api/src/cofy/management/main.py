@@ -1,7 +1,7 @@
 import os
 
 import httpx
-from cofy.api import ModuleSettings, ResourceSettings, encrypt_secret
+from cofy.api import IntegrationSettings, ModuleSettings, ResourceSettings, encrypt_secret
 from fastapi import FastAPI
 from pydantic import ValidationError
 
@@ -9,11 +9,12 @@ from .api.allowed import AllowedTypesRouter
 from .api.catalog import CatalogRouter
 from .api.communities import CommunitiesRouter
 from .api.community_allowed_types import CommunityAllowedTypesRouter
+from .api.community_status import StatusRouter
 from .api.grants import GrantsRouter, ManagedGrantsRouter
+from .api.integration_status import IntegrationStatusRouter
+from .api.integrations import IntegrationsRouter
 from .api.modules import ModulesRouter
 from .api.resources import ResourcesRouter
-from .api.secrets import SecretsRouter
-from .api.status import StatusRouter
 from .api.tokens import TokensRouter
 from .auth.access import Subject
 from .auth.config import OidcConfig
@@ -30,15 +31,16 @@ from .persitance.file.allowed import FileAllowedPersistence
 from .persitance.file.base import data_dir
 from .persitance.file.communities import FileCommunitiesPersistence
 from .persitance.file.grants import FileGrantsPersistence
+from .persitance.file.integrations import FileIntegrationsPersistence
 from .persitance.file.modules import FileModulesPersistence
 from .persitance.file.resources import FileResourcesPersistence
-from .persitance.file.secrets import FileSecretsPersistence
 from .persitance.file.tokens import FileTokensPersistence
 from .persitance.file.users import FileUsersPersistence
 
 STATIC_DIR_ENV_VAR = "COFY_MANAGEMENT_STATIC_DIR"
 COMMUNITIES_URL_ENV_VAR = "COFY_MANAGEMENT_COMMUNITIES_URL"
 ENCRYPTION_KEY_ENV_VAR = "COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY"
+DECRYPTION_KEY_ENV_VAR = "COFY_MANAGEMENT_SECRETS_DECRYPTION_KEY"
 CORS_ORIGINS_ENV_VAR = "COFY_MANAGEMENT_CORS_ORIGINS"
 
 #: Each `OidcConfig` field, and the environment variable it is read from.
@@ -87,6 +89,12 @@ def encryption_key_from_env() -> str:
     return key
 
 
+def decryption_key_from_env() -> str | None:
+    """The private key to the public one, to check integrations with the secrets they hold; without it, an integration
+    with an encrypted secret can't be checked."""
+    return os.environ.get(DECRYPTION_KEY_ENV_VAR) or None
+
+
 def _comma_separated(var: str) -> list[str]:
     return [value.strip() for value in os.environ.get(var, "").split(",") if value.strip()]
 
@@ -121,18 +129,28 @@ install_cors(app, cors_origins_from_env())
 app.include_router(AuthRouter(oidc_config, users, FileCommunitiesPersistence()).router)
 app.include_router(CommunitiesRouter(FileCommunitiesPersistence(), grants, allowed_types, community_api).router)
 app.include_router(ModulesRouter(FileModulesPersistence(), allowed).router)
-app.include_router(
-    CatalogRouter(allowed, ModuleSettings, subject=Subject.modules, path="modules", tag="Module catalog").router
-)
-app.include_router(
-    CatalogRouter(allowed, ResourceSettings, subject=Subject.resources, path="resources", tag="Resource catalog").router
-)
+for family, subject, path, tag in (
+    (ModuleSettings, Subject.modules, "modules", "Module catalog"),
+    (ResourceSettings, Subject.resources, "resources", "Resource catalog"),
+    (IntegrationSettings, Subject.integrations, "integrations", "Integration catalog"),
+):
+    app.include_router(
+        CatalogRouter(allowed, FileIntegrationsPersistence(), family, subject=subject, path=path, tag=tag).router
+    )
 app.include_router(AllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)
 app.include_router(CommunityAllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)
 app.include_router(ResourcesRouter(FileResourcesPersistence(), FileModulesPersistence(), allowed).router)
 app.include_router(
-    SecretsRouter(FileSecretsPersistence(), FileModulesPersistence(), FileResourcesPersistence(), encryption_key).router
+    ResourcesRouter(
+        FileResourcesPersistence(), FileModulesPersistence(), allowed, kind="source", path="sources", tag="Sources"
+    ).router
 )
+app.include_router(
+    IntegrationsRouter(
+        FileIntegrationsPersistence(), FileModulesPersistence(), FileResourcesPersistence(), allowed, encryption_key
+    ).router
+)
+app.include_router(IntegrationStatusRouter(FileIntegrationsPersistence(), decryption_key_from_env()).router)
 app.include_router(TokensRouter(FileTokensPersistence()).router)
 app.include_router(GrantsRouter(grants, FileCommunitiesPersistence()).router)
 app.include_router(ManagedGrantsRouter(grants, FileCommunitiesPersistence()).router)

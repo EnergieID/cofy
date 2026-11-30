@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from cofy.api import SourceError
-from cofy.integrations.energyid import EnergyIDProduction
+from cofy.integrations.energyid import EnergyIDIntegration, EnergyIDProduction
 
 EXAMPLE_JSON_NAME = "energyID_production_example.json"
 EXAMPLE_JSON_PATH = resources.files("tests.cofy.integrations.energyid").joinpath(EXAMPLE_JSON_NAME)
@@ -19,16 +19,16 @@ with open(str(EXAMPLE_JSON_PATH)) as f:
 
 def test_api_key_is_required():
     with pytest.raises(ValueError):
-        EnergyIDProduction(api_key="", record_id="dummy_record")
+        EnergyIDIntegration(api_key="")
 
 
 def test_record_id_is_required():
     with pytest.raises(ValueError):
-        EnergyIDProduction(api_key="dummy_key", record_id="")
+        EnergyIDProduction(EnergyIDIntegration("dummy_key"), record_id="")
 
 
 def test_supported_resolutions(mock_requests_get):
-    source = EnergyIDProduction("dummy_key", "dummy_record")
+    source = EnergyIDProduction(EnergyIDIntegration("dummy_key"), "dummy_record")
     assert source.supported_resolutions == EnergyIDProduction.SUPPORTED_RESOLUTIONS
 
 
@@ -59,7 +59,7 @@ def mock_requests_get():
 async def test_fetch_timeseries_success(mock_requests_get):
     api_key = "dummy_key"
     record_id = "dummy_record"
-    source = EnergyIDProduction(api_key, record_id)
+    source = EnergyIDProduction(EnergyIDIntegration(api_key), record_id)
     start = dt.datetime(2026, 2, 9, 0, 0)
     end = dt.datetime(2026, 2, 10, 0, 0)
     resolution = dt.timedelta(hours=1)
@@ -81,7 +81,7 @@ async def test_fetch_timeseries_success(mock_requests_get):
 async def test_fetch_timeseries_api_error(mock_requests_get):
     api_key = "dummy_key"
     record_id = "dummy_record"
-    source = EnergyIDProduction(api_key, record_id)
+    source = EnergyIDProduction(EnergyIDIntegration(api_key), record_id)
     start = dt.datetime(2026, 2, 9, 0, 0)
     end = dt.datetime(2026, 2, 10, 0, 0)
     resolution = dt.timedelta(hours=1)
@@ -106,7 +106,7 @@ async def test_fetch_timeseries_api_error(mock_requests_get):
 async def test_fetch_timeseries_invalid_resolution(mock_requests_get):
     api_key = "dummy_key"
     record_id = "dummy_record"
-    source = EnergyIDProduction(api_key, record_id)
+    source = EnergyIDProduction(EnergyIDIntegration(api_key), record_id)
     start = dt.datetime(2026, 2, 9, 0, 0)
     end = dt.datetime(2026, 2, 10, 0, 0)
     bad_resolution = dt.timedelta(hours=2)

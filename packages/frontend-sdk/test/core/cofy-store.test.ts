@@ -49,7 +49,7 @@ describe("CofyStore", () => {
       "a resource",
       (store: CofyStore): Promise<unknown> => store.resources.create("test", { type: "source", name: "s", value: {} }),
     ],
-    ["a secret", (store: CofyStore): Promise<unknown> => store.secrets.delete("test", "key")],
+    ["an integration", (store: CofyStore): Promise<unknown> => store.integrations.delete("test", "entsoe")],
     ["a token", (store: CofyStore): Promise<unknown> => store.tokens.delete("test", "app")],
     ["its settings", (store: CofyStore): Promise<unknown> => store.communities.replace("test", { title: "Renamed" })],
   ])("makes a community's status out of date on a write to %s", async (_, write) => {
@@ -109,18 +109,18 @@ describe("CofyStore", () => {
 
   it("makes everything about a community out of date when a grant to it is revoked, which may be their own", async () => {
     const { store, calls } = cofy();
-    await Promise.all([store.modules.fetch("test"), store.secrets.fetch("test"), store.modules.fetch("other")]);
+    await Promise.all([store.modules.fetch("test"), store.integrations.fetch("test"), store.modules.fetch("other")]);
 
     await store.grants.delete("test", "bob@example.com");
     const from = calls.length;
     store.modules.all("test");
-    store.secrets.all("test");
+    store.integrations.all("test");
     store.modules.all("other");
     await flush();
 
     expect(requestsSince(calls, from)).toEqual([
       "GET /management/communities/test/modules",
-      "GET /management/communities/test/secrets",
+      "GET /management/communities/test/integrations",
     ]);
   });
 

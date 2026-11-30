@@ -7,10 +7,10 @@ import requests
 from google.auth.exceptions import RefreshError
 
 from cofy.api import SourceError, SourceUnauthorizedError
-from cofy.integrations.acc import AccForecastSource
+from cofy.integrations.acc import AccForecastSource, AccIntegration
 from cofy.integrations.acc.acc_forecast import ACC_TIMEOUT
 from cofy.modules.timeseries import TimeseriesSource
-from tests.cofy.secrets import with_secrets
+from tests.cofy.integrations_context import with_integrations
 
 MODULE = "cofy.integrations.acc.acc_forecast"
 BASE_URL = "https://acc.example"
@@ -52,11 +52,11 @@ def id_token():
 
 def test_ean_is_required(id_token):
     with pytest.raises(ValueError):
-        AccForecastSource(ean="", credentials=CREDENTIALS)
+        AccForecastSource(ean="", integration=AccIntegration(CREDENTIALS))
 
 
 def test_requests_id_token_for_connection_usage_service(id_token):
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
     id_token.from_service_account_info.assert_not_called()
 
     assert source.credentials is id_token.from_service_account_info.return_value
@@ -67,7 +67,7 @@ def test_requests_id_token_for_connection_usage_service(id_token):
 
 @pytest.mark.asyncio
 async def test_fetches_all_pages(id_token):
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS, base_url=BASE_URL)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS, BASE_URL))
 
     with patch(f"{MODULE}.requests.get", side_effect=[response(200, FIRST_PAGE), response(200, LAST_PAGE)]) as get:
         result = await source.fetch_timeseries(START, END, dt.timedelta(minutes=15))
@@ -91,7 +91,7 @@ async def test_fetches_all_pages(id_token):
 
 @pytest.mark.asyncio
 async def test_empty_response_gives_empty_timeseries(id_token):
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
 
     with patch(f"{MODULE}.requests.get", return_value=response(200, {"data": [], "next": None})):
         result = await source.fetch_timeseries(START, END, dt.timedelta(minutes=15))
@@ -101,7 +101,7 @@ async def test_empty_response_gives_empty_timeseries(id_token):
 
 @pytest.mark.asyncio
 async def test_rejected_credentials_raise(id_token):
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
 
     with (
         patch(f"{MODULE}.requests.get", return_value=response(403)),
@@ -113,7 +113,7 @@ async def test_rejected_credentials_raise(id_token):
 @pytest.mark.asyncio
 async def test_a_refused_key_raises(id_token):
     id_token.from_service_account_info.return_value.refresh.side_effect = RefreshError("invalid_grant")
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
 
     with pytest.raises(SourceUnauthorizedError):
         await source.fetch_timeseries(START, END, dt.timedelta(minutes=15))
@@ -122,7 +122,7 @@ async def test_a_refused_key_raises(id_token):
 @pytest.mark.asyncio
 async def test_an_unreachable_token_service_is_a_source_failure(id_token):
     id_token.from_service_account_info.return_value.refresh.side_effect = RefreshError("unavailable", retryable=True)
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
 
     with pytest.raises(SourceError) as error:
         await source.fetch_timeseries(START, END, dt.timedelta(minutes=15))
@@ -132,28 +132,21 @@ async def test_an_unreachable_token_service_is_a_source_failure(id_token):
 
 @pytest.mark.asyncio
 async def test_an_unreadable_key_raises():
-    source = AccForecastSource(ean="541234567890123456", credentials="not json")
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration("not json"))
 
     with pytest.raises(SourceUnauthorizedError):
         await source.fetch_timeseries(START, END, dt.timedelta(minutes=15))
 
 
 def test_supported_resolutions(id_token):
-    source = AccForecastSource(ean="541234567890123456", credentials=CREDENTIALS)
+    source = AccForecastSource(ean="541234567890123456", integration=AccIntegration(CREDENTIALS))
 
     assert source.supported_resolutions == ["PT15M"]
 
 
 def test_create_from_settings(id_token):
-    with with_secrets(acc_credentials=CREDENTIALS):
-        source = TimeseriesSource.create(
-            {
-                "type": "acc_forecast",
-                "ean": "541234567890123456",
-                "credentials": {"type": "secret", "name": "acc_credentials"},
-                "base_url": BASE_URL,
-            }
-        )
+    with with_integrations({"type": "acc", "credentials": {"value": CREDENTIALS}, "base_url": BASE_URL}):
+        source = TimeseriesSource.create({"type": "acc_forecast", "ean": "541234567890123456"})
 
     assert isinstance(source, AccForecastSource)
     assert source.ean == "541234567890123456"

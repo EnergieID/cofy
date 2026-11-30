@@ -19,15 +19,14 @@ import { nativeStyles } from "../../theme/native-styles.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
 import "../cofy-problem-details.js";
 import "../layout/cofy-heading.js";
+import { fittingResourceExists, seedFromSchema } from "../form/schema/defaults.js";
 import "./cofy-module-form.js";
 import type { ModuleFormMode } from "./cofy-module-form.js";
 
 /**
- * Creates a module, starting from a skeleton derived from the chosen type's schema.
+ * Creates a module of one type, starting from a skeleton derived from that type's schema.
  *
- * The type list comes from what the community is allowed to configure, so a build that has
- * never heard of a module type still offers it as soon as the server does. Picking a type is
- * itself part of the form `cofy-module-form` renders, not a separate step before it.
+ * Where the community already has a resource fitting a field, such as a source, the skeleton starts by picking one.
  */
 @customElement("cofy-module-create")
 export class CofyModuleCreate extends CofyElement {
@@ -46,14 +45,23 @@ export class CofyModuleCreate extends CofyElement {
   @property({ type: String })
   public slug = "";
 
+  /** The type of module it creates. */
+  @property({ type: String }) public type = "";
+
   @state() private draft: EditableValue<ModuleSettings> | null = null;
   @state() private saving = false;
   @state() private error: ProblemError | null = null;
   @state() private mode: ModuleFormMode = "form";
 
+  public override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("slug") || changed.has("type")) this.draft = null;
+    // Rendering without a draft reads the catalog it waits for, so its arrival comes back here.
+    if (this.draft === null) this.start();
+  }
+
   public override render(): TemplateResult {
     const catalog = this.slug === "" ? undefined : this.cofy?.moduleCatalog.all(this.slug);
-    if (catalog === undefined) {
+    if (catalog === undefined || this.draft === null) {
       return html`<div class="wa-stack">
         ${Array.from({ length: 4 }, () => html`<wa-skeleton></wa-skeleton>`)}
       </div>`;
@@ -66,7 +74,7 @@ export class CofyModuleCreate extends CofyElement {
     return html`
       <div class="wa-stack">
         <cofy-heading>
-          <span slot="title">${this.t("create.title")}</span>
+          <span slot="title">${this.t("create.title", { type: this.type })}</span>
           ${hasSchema
             ? html`<wa-button slot="actions" appearance="plain" @click=${(): void => this.toggleMode()}>
                 ${this.mode === "form" ? this.t("form.viewAsYaml") : this.t("form.viewAsForm")}
@@ -81,6 +89,7 @@ export class CofyModuleCreate extends CofyElement {
           .value=${draft?.current ?? null}
           .issues=${draft?.issues ?? []}
           .mode=${this.mode}
+          locked
           @module-form-change=${(e: CustomEvent<{ value: ModuleSettings }>): void => this.onFormChange(e)}
         ></cofy-module-form>
 
@@ -103,6 +112,16 @@ export class CofyModuleCreate extends CofyElement {
             `}
       </div>
     `;
+  }
+
+  /** Start from a skeleton of the type, once the community's catalog is loaded. */
+  private start(): void {
+    const schema = this.catalog().find((option) => option.type === this.type)?.schema;
+    if (schema === undefined) return;
+    const seeded = seedFromSchema(schema, schema, fittingResourceExists(this.cofy, this.slug)) as Record<string, unknown>;
+    const draft = new EditableValue<ModuleSettings>({ ...seeded, type: this.type, name: "" });
+    draft.check(schema);
+    this.draft = draft;
   }
 
   private onFormChange(event: CustomEvent<{ value: ModuleSettings }>): void {

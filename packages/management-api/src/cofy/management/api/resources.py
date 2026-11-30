@@ -9,6 +9,7 @@ from fastapi import Path
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
 from ..domain.in_use import check_unused
+from ..errors import ResourceNotFoundError
 from ..persitance.modules import ModulesPersistence
 from ..persitance.resources import ResourcesPersistence
 from ..policies.policy import Policy, PolicyRouter
@@ -19,12 +20,24 @@ AnyResourceSettings = ResourceSettings.union_type()
 
 
 class ResourcesRouter:
-    def __init__(self, persistence: ResourcesPersistence, modules: ModulesPersistence, allowed: AllowedTypes):
+    """A community's resources at `path`: every one of them, or those of one *kind*."""
+
+    def __init__(
+        self,
+        persistence: ResourcesPersistence,
+        modules: ModulesPersistence,
+        allowed: AllowedTypes,
+        *,
+        kind: str | None = None,
+        path: str = "resources",
+        tag: str = "Resources",
+    ):
         self.persistence = persistence
         self.allowed = allowed
         self.modules = modules
+        self.kind = kind
         self.router = PolicyRouter(
-            subject=Subject.resources, prefix="/management/communities/{slug}/resources", tags=["Resources"]
+            subject=Subject.resources, prefix=f"/management/communities/{{slug}}/{path}", tags=[tag]
         )
         self._register_routes()
 
@@ -45,23 +58,39 @@ class ResourcesRouter:
         self,
         slug: Annotated[str, Path(description="Community slug")],
     ) -> list[AnyResourceSettings]:
-        return self.persistence.all(slug)
+        return [resource for resource in self.persistence.all(slug) if self._of_kind(resource)]
 
     def get(self, slug: str, name: str) -> AnyResourceSettings:
-        return self.persistence.get(slug, name)
+        return self._get(slug, name)
 
     def create(self, slug: str, payload: AnyResourceSettings) -> AnyResourceSettings:
+        self._check_kind(payload)
         self.allowed.restrictions(slug).check(payload)
         return self.persistence.create(slug, payload)
 
     def put(self, slug: str, name: str, payload: AnyResourceSettings) -> AnyResourceSettings:
         if payload.name != name:
             raise ValueError(f"Resource name in body ({payload.name!r}) must match the URL path ({name!r})")
+        self._get(slug, name)
+        self._check_kind(payload)
         self.allowed.restrictions(slug).check(payload)
         return self.persistence.replace(slug, name, payload)
 
     def delete(self, slug: str, name: str) -> None:
-        self.persistence.get(slug, name)
+        self._get(slug, name)
         check_unused("resource", name, self.modules.all(slug), self.persistence.all(slug))
         self.persistence.delete(slug, name)
         return None
+
+    def _of_kind(self, resource: ResourceSettings) -> bool:
+        return self.kind is None or resource.type == self.kind
+
+    def _get(self, slug: str, name: str) -> ResourceSettings:
+        resource = self.persistence.get(slug, name)
+        if not self._of_kind(resource):
+            raise ResourceNotFoundError(f"Resource {name!r} not found")
+        return resource
+
+    def _check_kind(self, payload: ResourceSettings) -> None:
+        if not self._of_kind(payload):
+            raise ValueError(f"A {payload.type} resource doesn't belong here")

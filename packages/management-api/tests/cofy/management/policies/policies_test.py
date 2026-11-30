@@ -14,7 +14,7 @@ from ..access_fixture import identity, user
 
 RULES = ("all", "get", "create", "put", "delete")
 EVERYTHING = set(RULES)
-INSIDE_A_COMMUNITY = [Subject.modules, Subject.resources, Subject.secrets, Subject.tokens, Subject.grants]
+INSIDE_A_COMMUNITY = [Subject.modules, Subject.resources, Subject.integrations, Subject.tokens, Subject.grants]
 ALLOWED_TYPES = [Subject.allowed_types]
 
 
@@ -71,8 +71,8 @@ def test_a_community_admin_may_see_but_not_set_the_allowed_types(subject: Subjec
     assert allowed(users["admin_of_a"], subject) == {"all", "get"}
 
 
-@pytest.mark.parametrize("subject", [Subject.modules, Subject.resources, Subject.secrets])
-def test_a_community_editor_may_do_anything_to_the_modules_resources_and_secrets_of_their_community(
+@pytest.mark.parametrize("subject", [Subject.modules, Subject.resources, Subject.integrations])
+def test_a_community_editor_may_do_anything_to_the_modules_resources_and_integrations_of_their_community(
     subject: Subject, users: dict[str, User]
 ):
     assert allowed(users["editor_of_a"], subject) == EVERYTHING

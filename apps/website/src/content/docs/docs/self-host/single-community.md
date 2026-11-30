@@ -39,8 +39,8 @@ modules:
     name: day-ahead
     source:
       type: entsoe_day_ahead
+      integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
       country_code: BE
-      api_key: { type: secret, name: entsoe_key }
 
 auth:
   type: token
@@ -108,11 +108,12 @@ Instead of a settings file, you can build the same API in code, which also lets 
 
 ```python
 from cofy.api import CofyAPI
-from cofy.integrations.entsoe import EntsoeDayAheadTariffSource
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
 from cofy.modules.tariff import TariffModule
 
 app = CofyAPI()
-app.register_module(TariffModule(source=EntsoeDayAheadTariffSource(api_key="YOUR_ENTSOE_KEY"), name="day-ahead"))
+source = EntsoeDayAheadTariffSource(EntsoeIntegration("YOUR_ENTSOE_KEY"))
+app.register_module(TariffModule(source=source, name="day-ahead"))
 ```
 
 The repository has a worked example of each: [assembled in Python](https://github.com/EnergieID/cofy/tree/main/apps/demo_cofy_api) and [from a settings file](https://github.com/EnergieID/cofy/tree/main/apps/demo_cofy_api_settings).

@@ -16,6 +16,8 @@ from cofy.modules.members import (
     NamedIdentifier,
 )
 
+from .integration import DemoIntegration, DemoIntegrationReference, demo_integration_field
+
 SUPPLIER = NamedIdentifier(id="eb", name="Energie Belgie")
 FLANDERS = NamedIdentifier(id="be_flanders", name="Flanders")
 BRUSSELS = ZoneInfo("Europe/Brussels")
@@ -86,12 +88,13 @@ MEMBERS: list[Member] = [
 class DemoMembersSourceSettings(MemberSourceSettings):
     type: Literal["demo_members"] = "demo_members"
     members: list[Member] = Field(MEMBERS, description="The members.")
+    integration: DemoIntegrationReference = demo_integration_field()
 
 
 class DemoMembersSource(MemberSource[Member], settings=DemoMembersSourceSettings):
     """Example members, for demos."""
 
-    def __init__(self, members: builtins.list[Member] = MEMBERS):
+    def __init__(self, members: builtins.list[Member] = MEMBERS, integration: DemoIntegration | None = None):
         self.members = {member.id: member for member in members}
 
     def list(self) -> builtins.list[Member]:

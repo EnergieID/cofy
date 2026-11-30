@@ -4,9 +4,10 @@ import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
 import { CommunityTypeAvailabilityStore } from "../stores/community-type-availability-store.js";
 import { GrantStore } from "../stores/grant-store.js";
+import { IntegrationStatusStore } from "../stores/integration-status-store.js";
+import { IntegrationStore } from "../stores/integration-store.js";
 import { ModuleStore } from "../stores/module-store.js";
 import { ResourceStore } from "../stores/resource-store.js";
-import { SecretStore } from "../stores/secret-store.js";
 import { SessionStore } from "../stores/session-store.js";
 import { TokenStore } from "../stores/token-store.js";
 import { TypeAvailabilityStore } from "../stores/type-availability-store.js";
@@ -26,9 +27,11 @@ export class CofyStore {
   public readonly moduleCatalog: CatalogStore;
   public readonly resources: ResourceStore;
   public readonly resourceCatalog: CatalogStore;
+  public readonly integrations: IntegrationStore;
+  public readonly integrationCatalog: CatalogStore;
+  public readonly integrationStatus: IntegrationStatusStore;
   public readonly typeAvailability: TypeAvailabilityStore;
   public readonly communityTypeAvailability: CommunityTypeAvailabilityStore;
-  public readonly secrets: SecretStore;
   public readonly tokens: TokenStore;
   public readonly grants: GrantStore;
 
@@ -41,14 +44,17 @@ export class CofyStore {
     // across communities and from each one, so a change through either makes the other out of date.
     this.moduleCatalog = new CatalogStore(api, "modules");
     this.resourceCatalog = new CatalogStore(api, "resources");
+    this.integrationCatalog = new CatalogStore(api, "integrations");
     this.typeAvailability = new TypeAvailabilityStore(api, () => {
       this.moduleCatalog.invalidateAll();
       this.resourceCatalog.invalidateAll();
+      this.integrationCatalog.invalidateAll();
       this.communityTypeAvailability.invalidateAll();
     });
     this.communityTypeAvailability = new CommunityTypeAvailabilityStore(api, (slug) => {
       this.moduleCatalog.invalidate(slug);
       this.resourceCatalog.invalidate(slug);
+      this.integrationCatalog.invalidate(slug);
       this.typeAvailability.invalidate();
     });
 
@@ -70,8 +76,15 @@ export class CofyStore {
       // The listing counts each community's modules.
       if (action !== "replace") this.communities.invalidate();
     });
+    this.integrationStatus = new IntegrationStatusStore(api);
     this.resources = new ResourceStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
-    this.secrets = new SecretStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
+    this.integrations = new IntegrationStore(api, ({ scope: [slug], id }) => {
+      this.status.invalidate(slug);
+      this.integrationStatus.invalidate(slug, id);
+      // What a community can configure follows from the integrations it has.
+      this.moduleCatalog.invalidate(slug);
+      this.resourceCatalog.invalidate(slug);
+    });
     this.tokens = new TokenStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
 
     // A grant may be to the person logged in, which changes what they may do - and which
@@ -103,8 +116,9 @@ export class CofyStore {
       this.moduleCatalog,
       this.resources,
       this.resourceCatalog,
+      this.integrations,
+      this.integrationCatalog,
       this.communityTypeAvailability,
-      this.secrets,
       this.tokens,
       this.grants,
     ];

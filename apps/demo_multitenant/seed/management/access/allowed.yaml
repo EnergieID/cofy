@@ -1,3 +1,8 @@
+integration:
+  demo:
+    default: false
+    exceptions:
+    - demo
 member_source:
   demo_members:
     default: false

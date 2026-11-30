@@ -1,4 +1,4 @@
-import { provide } from "@lit/context";
+import { consume, provide } from "@lit/context";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -12,10 +12,10 @@ import "../form/cofy-field-shell.js";
 import "../form/cofy-any-form.js";
 
 import { CofyElement } from "../../cofy-element.js";
-import { formValueContext } from "../../context.js";
+import { communitySlugContext, formValueContext } from "../../context.js";
 import { toYaml } from "../../yaml.js";
 import type { YamlEditorChange } from "../editor/cofy-yaml-editor.js";
-import { seedFromSchema } from "../form/schema/defaults.js";
+import { fittingResourceExists, seedFromSchema } from "../form/schema/defaults.js";
 import { deref } from "../form/schema/ref.js";
 import { setAtPointer } from "../form/schema/pointer.js";
 import { isRecord } from "../form/schema/ref.js";
@@ -55,6 +55,11 @@ export class CofyModuleForm extends CofyElement {
       }
     `,
   ];
+
+  /** The community it edits, so a new document starts by picking from what it already has. */
+  @consume({ context: communitySlugContext, subscribe: true })
+  @state()
+  public slug = "";
 
   @property({ attribute: false }) public catalog: readonly CatalogEntry[] = [];
   @provide({ context: formValueContext })
@@ -163,7 +168,7 @@ export class CofyModuleForm extends CofyElement {
     const schema = this.schemaFor(type);
     if (schema === undefined) return;
 
-    const seeded = seedFromSchema(schema) as Record<string, unknown>;
+    const seeded = seedFromSchema(schema, schema, fittingResourceExists(this.cofy, this.slug)) as Record<string, unknown>;
     this.emit({ ...seeded, type, name: "" });
   }
 

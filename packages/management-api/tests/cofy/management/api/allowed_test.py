@@ -25,13 +25,16 @@ from ..allowed_fixture import allowed_in, include_catalogs
 from .community_fixture import ref, write_community
 
 COMMUNITY = "/management/communities/test"
-ENTSOE = {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}}
+ENTSOE = {
+    "type": "entsoe_day_ahead",
+}
 
 
 @pytest.fixture()
 def tmp_data(tmp_path: Path) -> Path:
     write_community(tmp_path)
-    (tmp_path / "other.yaml").write_text(yaml.safe_dump({"type": "cofy_api"}))
+    integrations = [{"type": "entsoe", "api_key": {"value": "k"}}, {"type": "energy_cost"}]
+    (tmp_path / "other.yaml").write_text(yaml.safe_dump({"type": "cofy_api", "integrations": integrations}))
     return tmp_path
 
 
@@ -41,7 +44,7 @@ def app_for(tmp_data: Path) -> FastAPI:
     modules, resources = FileModulesPersistence(tmp_data), FileResourcesPersistence(tmp_data)
     app.include_router(AllowedTypesRouter(allowed, FileCommunitiesPersistence(tmp_data)).router)
     app.include_router(CommunityAllowedTypesRouter(allowed, FileCommunitiesPersistence(tmp_data)).router)
-    include_catalogs(app, allowed)
+    include_catalogs(app, allowed, tmp_data)
     app.include_router(ModulesRouter(modules, allowed).router)
     app.include_router(ResourcesRouter(resources, modules, allowed).router)
     return app
@@ -93,6 +96,7 @@ def test_lists_every_module_type_with_its_availability(client: TestClient):
         "group": "module",
         "type": "billing",
         "description": billing["description"],
+        "integration": None,
         "default": True,
         "exceptions": [],
     }
@@ -143,6 +147,19 @@ def allowed_to(client: TestClient, slug: str = "test") -> dict[tuple[str, str], 
     return {(entry["group"], entry["type"]): entry["allowed"] for entry in entries}
 
 
+def test_each_type_says_which_integration_it_belongs_to(client: TestClient):
+    integrations = {
+        (entry["group"], entry["type"]): entry["integration"]
+        for entry in client.get("/management/allowed-types").json()
+    }
+
+    assert integrations[("integration", "entsoe")] == "entsoe"
+    assert integrations[("source", "entsoe_day_ahead")] == "entsoe"
+    assert integrations[("resource", "tariff")] == "energy_cost"
+    assert integrations[("source", "directive")] is None
+    assert integrations[("module", "billing")] is None
+
+
 def test_lists_every_type_with_whether_a_community_may_use_it(client: TestClient):
     disallow(client, "source", "entsoe_day_ahead")
 
@@ -174,6 +191,7 @@ def test_allowing_a_type_to_a_community_keeps_its_default(
         "group": "module",
         "type": "billing",
         "description": r.json()["description"],
+        "integration": None,
         "allowed": allowed,
     }
     assert stored(tmp_data).get("module", {}).get("billing") == stored_as
@@ -303,6 +321,17 @@ def test_the_schema_accepts_none_of_the_source_types_a_community_may_not_use(cli
     assert here["EntsoeDayAheadTariffSourceSettings"] == NEVER
     assert here["EnergyCostTariffSourceSettings"] != NEVER
     assert elsewhere["EntsoeDayAheadTariffSourceSettings"] != NEVER
+
+
+def test_an_integration_a_community_may_not_use_takes_all_it_offers_along(client: TestClient):
+    assert schema_of(client, "tariff")["$defs"]["EntsoeDayAheadTariffSourceSettings"] != NEVER
+
+    disallow(client, "integration", "entsoe")
+
+    here = schema_of(client, "tariff")["$defs"]
+
+    assert here["EntsoeDayAheadTariffSourceSettings"] == NEVER
+    assert here["EnergyCostTariffSourceSettings"] != NEVER
 
 
 def test_the_schema_accepts_no_value_of_a_kind_a_community_may_not_use(client: TestClient):

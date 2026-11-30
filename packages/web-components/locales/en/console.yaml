@@ -17,9 +17,9 @@ menu:
     administration: Administration
   items:
     communities: Communities
+    integrations: Integrations
+    sources: Calculations
     modules: Modules
-    resources: Resources
-    secrets: Secrets
     tokens: API tokens
     grants: Access
     allowedTypes: Allowed types
@@ -29,10 +29,16 @@ allowed:
   crumb: Allowed types
 
 newModule:
-  crumb: New module
+  crumb: "New {{type}} module"
   heading: Add module
 
+newIntegration:
+  crumb: "New {{type}} integration"
+
+newSource:
+  crumb: "New {{type}}"
+
 newResource:
-  crumb: New resource
+  crumb: "New {{type}}"
 
 notFound: No page for {{path}}.

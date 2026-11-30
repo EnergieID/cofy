@@ -2,8 +2,8 @@ import type { ApiClient } from "../api-client.js";
 import { ReadonlyCollection } from "../core/collection.js";
 import type { CatalogEntry } from "../types.js";
 
-/** What a catalog lists: the module types, or the resource kinds, a community may configure. */
-export type CatalogFamily = "modules" | "resources";
+/** What a catalog lists: the module types, resource kinds or integration types a community may configure. */
+export type CatalogFamily = "modules" | "resources" | "integrations";
 
 /**
  * What each community may configure of one family - module types or resource kinds - with their schemas, identified

@@ -1,7 +1,9 @@
-import { property } from "lit/decorators.js";
+import { consume } from "@lit/context";
+import { property, state } from "lit/decorators.js";
 import type { JsonSchema, ValidationIssue } from "@cofy/frontend-sdk";
 
 import { CofyElement } from "../../cofy-element.js";
+import { communitySlugContext } from "../../context.js";
 import type { MenuAction } from "./cofy-action-menu.js";
 
 /**
@@ -13,6 +15,11 @@ import type { MenuAction } from "./cofy-action-menu.js";
  */
 export abstract class CofyFormField extends CofyElement {
   /** This field's own (possibly still-`$ref`'d) schema node. */
+  /** The community the form edits, for fields offering what it has: its resources, its integrations. */
+  @consume({ context: communitySlugContext, subscribe: true })
+  @state()
+  public slug = "";
+
   @property({ attribute: false }) public schema: JsonSchema = {};
 
   /** The top-level schema, for resolving `$ref`s. */

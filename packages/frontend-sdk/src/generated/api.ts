@@ -12,10 +12,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Login
+         * Auth Login
          * @description Send the browser to the identity provider, to come back to *return_to* once logged in.
          */
-        get: operations["login_auth_login_get"];
+        get: operations["auth_login_auth_login_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -198,6 +198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/communities/{slug}/catalog/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All
+         * @description List what this community may configure.
+         */
+        get: operations["all_management_communities__slug__catalog_integrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/allowed-types": {
         parameters: {
             query?: never;
@@ -315,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/management/communities/{slug}/secrets": {
+    "/management/communities/{slug}/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -323,17 +343,17 @@ export interface paths {
             cookie?: never;
         };
         /** All */
-        get: operations["all_management_communities__slug__secrets_get"];
+        get: operations["all_management_communities__slug__sources_get"];
         put?: never;
         /** Create */
-        post: operations["create_management_communities__slug__secrets_post"];
+        post: operations["create_management_communities__slug__sources_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/management/communities/{slug}/secrets/{name}": {
+    "/management/communities/{slug}/sources/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -341,12 +361,66 @@ export interface paths {
             cookie?: never;
         };
         /** Get */
-        get: operations["get_management_communities__slug__secrets__name__get"];
+        get: operations["get_management_communities__slug__sources__name__get"];
         /** Put */
-        put: operations["put_management_communities__slug__secrets__name__put"];
+        put: operations["put_management_communities__slug__sources__name__put"];
         post?: never;
         /** Delete */
-        delete: operations["delete_management_communities__slug__secrets__name__delete"];
+        delete: operations["delete_management_communities__slug__sources__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All */
+        get: operations["all_management_communities__slug__integrations_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_management_communities__slug__integrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/integrations/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_management_communities__slug__integrations__name__get"];
+        /** Put */
+        put: operations["put_management_communities__slug__integrations__name__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_management_communities__slug__integrations__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/integrations/{name}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_management_communities__slug__integrations__name__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -487,14 +561,8 @@ export interface components {
              * @description The EAN code of the connection to forecast.
              */
             ean: string;
-            /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
-            /**
-             * Base Url
-             * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
-             * @default https://connection-usage-service-prd-730943142752.europe-west1.run.app
-             */
-            base_url?: string;
+            /** @description The ACC integration to read forecasts with. */
+            integration?: components["schemas"]["IntegrationRef_AccIntegrationSettings_"];
         };
         /**
          * AccForecastSettings
@@ -513,8 +581,32 @@ export interface components {
              * @description The EAN code of the connection to forecast.
              */
             ean: string;
+            /** @description The ACC integration to read forecasts with. */
+            integration?: components["schemas"]["IntegrationRef_AccIntegrationSettings_"];
+        };
+        /**
+         * AccIntegrationSettings
+         * @description The legacy ACC forecasts of EvO (Energie van Ons), until they are removed.
+         */
+        AccIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "acc";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
             /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
+            credentials: components["schemas"]["Secret"];
             /**
              * Base Url
              * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
@@ -673,6 +765,11 @@ export interface components {
              */
             description: string;
             /**
+             * Offers
+             * @description For a type of integration, what it offers to configure on top of it.
+             */
+            offers?: components["schemas"]["Offer"][] | null;
+            /**
              * Schema
              * @description Self-contained JSON Schema for a full payload of this type, as the community may configure it.
              */
@@ -811,6 +908,11 @@ export interface components {
              * @description What the type is for.
              */
             description: string;
+            /**
+             * Integration
+             * @description The type of integration it belongs to: itself for one, or the one it reads from.
+             */
+            integration?: string | null;
         };
         /**
          * ConnectionType
@@ -952,6 +1054,8 @@ export interface components {
              * @example P1D
              */
             period?: string;
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
         };
         /**
          * DemoBoundarySourceSettings
@@ -1009,12 +1113,16 @@ export interface components {
              * @example P1D
              */
             period?: string;
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
         };
         /**
          * DemoEnergyBalanceSourceSettings
          * @description A generated energy balance of a household with solar panels, for demos: it consumes or injects the pattern's net volume.
          */
         "DemoEnergyBalanceSourceSettings-Input": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * Format: duration
@@ -1074,6 +1182,8 @@ export interface components {
          * @description A generated energy balance of a household with solar panels, for demos: it consumes or injects the pattern's net volume.
          */
         "DemoEnergyBalanceSourceSettings-Output": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * @description How long it takes the pattern to repeat.
@@ -1126,6 +1236,28 @@ export interface components {
              *     ]
              */
             pattern?: number[];
+        };
+        /**
+         * DemoIntegrationSettings
+         * @description Made-up data, to try COFY out without an account anywhere.
+         */
+        DemoIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "demo";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
         };
         /**
          * DemoMembersSourceSettings
@@ -1235,12 +1367,16 @@ export interface components {
              *     ]
              */
             members?: components["schemas"]["Member"][];
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
         };
         /**
          * DemoPriceSourceSettings
          * @description Generated day-ahead prices, for demos.
          */
         "DemoPriceSourceSettings-Input": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * Format: duration
@@ -1300,6 +1436,8 @@ export interface components {
          * @description Generated day-ahead prices, for demos.
          */
         "DemoPriceSourceSettings-Output": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * @description How long it takes the pattern to repeat.
@@ -1358,6 +1496,8 @@ export interface components {
          * @description Generated solar production, for demos.
          */
         "DemoProductionSourceSettings-Input": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * Format: duration
@@ -1417,6 +1557,8 @@ export interface components {
          * @description Generated solar production, for demos.
          */
         "DemoProductionSourceSettings-Output": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * @description How long it takes the pattern to repeat.
@@ -1475,6 +1617,8 @@ export interface components {
          * @description Generated simultaneity ratios, for demos.
          */
         "DemoRatioSourceSettings-Input": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * Format: duration
@@ -1534,6 +1678,8 @@ export interface components {
          * @description Generated simultaneity ratios, for demos.
          */
         "DemoRatioSourceSettings-Output": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
             /**
              * Period
              * @description How long it takes the pattern to repeat.
@@ -1799,6 +1945,28 @@ export interface components {
             reverse?: boolean;
         };
         /**
+         * EliaIntegrationSettings
+         * @description Elia's open data, with forecasts for the Belgian grid. It needs no account.
+         */
+        EliaIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
+        };
+        /**
          * EliaSolarForecastSourceSettings
          * @description Elia's most recent solar production forecast of a Belgian region, as % of its monitored PV capacity.
          */
@@ -1810,6 +1978,8 @@ export interface components {
             type: "elia_solar_forecast";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The Elia integration to read the forecast from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
             /**
              * Region
              * @description The region the forecast is for.
@@ -1830,6 +2000,8 @@ export interface components {
             type: "elia_solar_forecast";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The Elia integration to read the forecast from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
             /**
              * Region
              * @description The region the forecast is for.
@@ -1837,6 +2009,28 @@ export interface components {
              * @enum {string}
              */
             region?: "Belgium" | "Brussel" | "Antwerpen" | "OostVlaanderen" | "VlaamsBrabant" | "Limburg" | "WestVlaanderen" | "Hainaut" | "Liege" | "Luxembourg" | "Namur" | "BrabantWallon";
+        };
+        /**
+         * EnergyCostIntegrationSettings
+         * @description Energy costs computed from tariffs, with the energy-cost library. It needs no account.
+         */
+        EnergyCostIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "energy_cost";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
         };
         /**
          * EnergyCostTariffSourceSettings
@@ -1850,6 +2044,8 @@ export interface components {
             type: "energy_cost";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The energy-cost integration computing the prices. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /**
              * Tariff
              * @description The tariff to compute prices from.
@@ -1870,6 +2066,8 @@ export interface components {
             type: "energy_cost";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The energy-cost integration computing the prices. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /**
              * Tariff
              * @description The tariff to compute prices from.
@@ -1877,6 +2075,30 @@ export interface components {
             tariff: components["schemas"]["Tariff-Output"] | components["schemas"]["RefSettings"];
             /** @description Which of the tariff's costs to price. When empty, each request picks one, consumption by default. */
             cost_group?: components["schemas"]["CostGroup"] | null;
+        };
+        /**
+         * EnergyIDIntegrationSettings
+         * @description EnergyID, with the meter data of its records.
+         */
+        EnergyIDIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "energyid";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
+            /** @description An EnergyID API key with access to the records to read. */
+            api_key: components["schemas"]["Secret"];
         };
         /**
          * EnergyIDProductionSettings
@@ -1890,8 +2112,8 @@ export interface components {
             type: "energyid_production";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Input"] | null;
-            /** @description An EnergyID API key with access to the record. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The EnergyID integration to read the record with. */
+            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
             /**
              * Record Id
              * @description The ID of the EnergyID record whose production to serve.
@@ -1910,8 +2132,8 @@ export interface components {
             type: "energyid_production";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Output"] | null;
-            /** @description An EnergyID API key with access to the record. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The EnergyID integration to read the record with. */
+            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
             /**
              * Record Id
              * @description The ID of the EnergyID record whose production to serve.
@@ -1930,8 +2152,8 @@ export interface components {
             type: "entsoe_day_ahead";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Input"] | null;
-            /** @description An ENTSO-E Transparency Platform API key. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The ENTSO-E integration to read prices with. */
+            integration?: components["schemas"]["IntegrationRef_EntsoeIntegrationSettings_"];
             /**
              * Country Code
              * @description The bidding zone, e.g. BE or NL. When empty, each request picks one, BE by default.
@@ -1950,13 +2172,37 @@ export interface components {
             type: "entsoe_day_ahead";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Output"] | null;
-            /** @description An ENTSO-E Transparency Platform API key. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The ENTSO-E integration to read prices with. */
+            integration?: components["schemas"]["IntegrationRef_EntsoeIntegrationSettings_"];
             /**
              * Country Code
              * @description The bidding zone, e.g. BE or NL. When empty, each request picks one, BE by default.
              */
             country_code?: string | null;
+        };
+        /**
+         * EntsoeIntegrationSettings
+         * @description ENTSO-E's Transparency Platform, with European electricity market data such as day-ahead prices.
+         */
+        EntsoeIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "entsoe";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
+            /** @description An ENTSO-E Transparency Platform API key. */
+            api_key: components["schemas"]["Secret"];
         };
         /**
          * EvoAllocationSourceSettings
@@ -1975,14 +2221,8 @@ export interface components {
              * @description The EAN code of the connection. When empty, each request picks one.
              */
             ean?: string | null;
-            /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
-            /**
-             * Base Url
-             * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
-             * @default https://connection-usage-service-prd-730943142752.europe-west1.run.app
-             */
-            base_url?: string;
+            /** @description The EvO integration to read the connection with. */
+            integration?: components["schemas"]["IntegrationRef_EvoIntegrationSettings_"];
         };
         /**
          * EvoAllocationSourceSettings
@@ -2001,14 +2241,8 @@ export interface components {
              * @description The EAN code of the connection. When empty, each request picks one.
              */
             ean?: string | null;
-            /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
-            /**
-             * Base Url
-             * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
-             * @default https://connection-usage-service-prd-730943142752.europe-west1.run.app
-             */
-            base_url?: string;
+            /** @description The EvO integration to read the connection with. */
+            integration?: components["schemas"]["IntegrationRef_EvoIntegrationSettings_"];
         };
         /**
          * EvoForecastSourceSettings
@@ -2029,14 +2263,8 @@ export interface components {
              * @description The EAN code of the connection. When empty, each request picks one.
              */
             ean?: string | null;
-            /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
-            /**
-             * Base Url
-             * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
-             * @default https://connection-usage-service-prd-730943142752.europe-west1.run.app
-             */
-            base_url?: string;
+            /** @description The EvO integration to read the connection with. */
+            integration?: components["schemas"]["IntegrationRef_EvoIntegrationSettings_"];
         };
         /**
          * EvoForecastSourceSettings
@@ -2057,8 +2285,32 @@ export interface components {
              * @description The EAN code of the connection. When empty, each request picks one.
              */
             ean?: string | null;
+            /** @description The EvO integration to read the connection with. */
+            integration?: components["schemas"]["IntegrationRef_EvoIntegrationSettings_"];
+        };
+        /**
+         * EvoIntegrationSettings
+         * @description EvO (Energie van Ons), with the measured and forecast energy of its connections.
+         */
+        EvoIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "evo";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
             /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
-            credentials: components["schemas"]["SecretRef"];
+            credentials: components["schemas"]["Secret"];
             /**
              * Base Url
              * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
@@ -2150,6 +2402,141 @@ export interface components {
              * @description Scaled index prices added to the constant cost.
              */
             variable_costs?: components["schemas"]["IndexAdder"][];
+        };
+        /** IntegrationRef[AccIntegrationSettings] */
+        IntegrationRef_AccIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[DemoIntegrationSettings] */
+        IntegrationRef_DemoIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[EliaIntegrationSettings] */
+        IntegrationRef_EliaIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[EnergyCostIntegrationSettings] */
+        IntegrationRef_EnergyCostIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[EnergyIDIntegrationSettings] */
+        IntegrationRef_EnergyIDIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[EntsoeIntegrationSettings] */
+        IntegrationRef_EntsoeIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[EvoIntegrationSettings] */
+        IntegrationRef_EvoIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[NedIntegrationSettings] */
+        IntegrationRef_NedIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /**
+         * IntegrationState
+         * @enum {string}
+         */
+        IntegrationState: "connected" | "unchecked" | "failing";
+        /** IntegrationStatus */
+        IntegrationStatus: {
+            /** @description `connected` when the outside system accepted the settings, `unchecked` when the integration has nothing to check, and `failing` when it can't be used. */
+            state: components["schemas"]["IntegrationState"];
+            /**
+             * Detail
+             * @description What went wrong, when it is failing.
+             */
+            detail?: string | null;
         };
         /**
          * JSONFormatSettings
@@ -2508,6 +2895,30 @@ export interface components {
             peak_power: number;
         };
         /**
+         * NedIntegrationSettings
+         * @description The Nationaal Energie Dashboard, with forecasts of Dutch production.
+         */
+        NedIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ned";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
+            /** @description A Nationaal Energie Dashboard API key. */
+            api_key: components["schemas"]["Secret"];
+        };
+        /**
          * NedProductionForecastSourceSettings
          * @description Forecast production of a set of Dutch installations, from the Nationaal Energie Dashboard.
          */
@@ -2519,8 +2930,8 @@ export interface components {
             type: "ned_production_forecast";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Input"] | null;
-            /** @description A Nationaal Energie Dashboard API key. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The NED integration to read forecasts with. */
+            integration?: components["schemas"]["IntegrationRef_NedIntegrationSettings_"];
             /**
              * Installations
              * @description The installations whose forecast production is summed, each scaled to its peak power.
@@ -2539,13 +2950,29 @@ export interface components {
             type: "ned_production_forecast";
             /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
             cache?: components["schemas"]["CacheSettings-Output"] | null;
-            /** @description A Nationaal Energie Dashboard API key. */
-            api_key: components["schemas"]["SecretRef"];
+            /** @description The NED integration to read forecasts with. */
+            integration?: components["schemas"]["IntegrationRef_NedIntegrationSettings_"];
             /**
              * Installations
              * @description The installations whose forecast production is summed, each scaled to its peak power.
              */
             installations: components["schemas"]["NedInstallation"][];
+        };
+        /**
+         * Offer
+         * @description A kind of resource an integration offers, or one type of what a kind holds - each type of source, say.
+         */
+        Offer: {
+            /**
+             * Kind
+             * @description The kind of resource.
+             */
+            kind: string;
+            /**
+             * Type
+             * @description The type it holds, for a kind holding several.
+             */
+            type?: string | null;
         };
         /**
          * PeriodicFormula
@@ -2777,48 +3204,28 @@ export interface components {
             schedule?: components["schemas"]["ScheduledFormula-Output"][];
         };
         /**
-         * SecretBody
-         * @description A secret as written: its value is replaced on every write, and only stored encrypted.
+         * Secret
+         * @description A credential, given as its value or encrypted with `encrypt_secret`.
+         *
+         *     Where secrets are stored - by the management API - the id of a stored one keeps it; a value given beside it replaces
+         *     it.
          */
-        SecretBody: {
-            /**
-             * Name
-             * @description The machine name of the secret, by which it is referenced.
-             */
-            name: string;
-            /**
-             * Description
-             * @description A short description of the secret.
-             */
-            description?: string | null;
+        Secret: {
             /**
              * Value
              * @description The secret itself.
              */
-            value: string;
-        };
-        /**
-         * SecretInfo
-         * @description A secret as reported: everything but its value.
-         */
-        SecretInfo: {
-            /** Name */
-            name: string;
-            /** Description */
-            description?: string | null;
-        };
-        SecretRef: {
+            value?: string | null;
             /**
-             * Type
-             * @default secret
-             * @constant
+             * Encrypted
+             * @description The secret, encrypted with `encrypt_secret`.
              */
-            type?: "secret";
+            encrypted?: string | null;
             /**
-             * Name
-             * @description The name of the referenced secret.
+             * Stored
+             * @description The id of the stored secret to keep, as it was reported.
              */
-            name: string;
+            stored?: string | null;
         };
         /**
          * SimultaneityModuleSettings
@@ -2981,7 +3388,7 @@ export interface components {
          * @description A part of a community that permissions are given on.
          * @enum {string}
          */
-        Subject: "community" | "modules" | "resources" | "secrets" | "tokens" | "grants" | "managed_grants" | "allowed_types";
+        Subject: "community" | "modules" | "resources" | "integrations" | "tokens" | "grants" | "managed_grants" | "allowed_types";
         /**
          * Tariff
          * @description A tariff over time, as a list of versions.
@@ -3086,6 +3493,8 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Input"];
         };
@@ -3109,6 +3518,8 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Output"];
         };
@@ -3437,6 +3848,11 @@ export interface components {
              * @description What the type is for.
              */
             description: string;
+            /**
+             * Integration
+             * @description The type of integration it belongs to: itself for one, or the one it reads from.
+             */
+            integration?: string | null;
         };
         /**
          * UnitPeriodicFormula
@@ -3515,7 +3931,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    login_auth_login_get: {
+    auth_login_auth_login_get: {
         parameters: {
             query?: {
                 return_to?: string | null;
@@ -3987,6 +4403,38 @@ export interface operations {
             };
         };
     };
+    all_management_communities__slug__catalog_integrations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     all_management_allowed_types_get: {
         parameters: {
             query?: never;
@@ -4277,7 +4725,7 @@ export interface operations {
             };
         };
     };
-    all_management_communities__slug__secrets_get: {
+    all_management_communities__slug__sources_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4295,7 +4743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretInfo"][];
+                    "application/json": (components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"])[];
                 };
             };
             /** @description Validation Error */
@@ -4309,7 +4757,7 @@ export interface operations {
             };
         };
     };
-    create_management_communities__slug__secrets_post: {
+    create_management_communities__slug__sources_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4320,7 +4768,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SecretBody"];
+                "application/json": components["schemas"]["SourceResourceSettings-Input"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Input"];
             };
         };
         responses: {
@@ -4330,7 +4778,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretInfo"];
+                    "application/json": components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"];
                 };
             };
             /** @description Validation Error */
@@ -4344,7 +4792,7 @@ export interface operations {
             };
         };
     };
-    get_management_communities__slug__secrets__name__get: {
+    get_management_communities__slug__sources__name__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4362,7 +4810,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretInfo"];
+                    "application/json": components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"];
                 };
             };
             /** @description Validation Error */
@@ -4376,7 +4824,7 @@ export interface operations {
             };
         };
     };
-    put_management_communities__slug__secrets__name__put: {
+    put_management_communities__slug__sources__name__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -4388,7 +4836,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SecretBody"];
+                "application/json": components["schemas"]["SourceResourceSettings-Input"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Input"];
             };
         };
         responses: {
@@ -4398,7 +4846,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretInfo"];
+                    "application/json": components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"];
                 };
             };
             /** @description Validation Error */
@@ -4412,7 +4860,7 @@ export interface operations {
             };
         };
     };
-    delete_management_communities__slug__secrets__name__delete: {
+    delete_management_communities__slug__sources__name__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -4430,6 +4878,207 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_management_communities__slug__integrations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"])[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_management_communities__slug__integrations_post: {
+        parameters: {
+            query?: {
+                name?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_management_communities__slug__integrations__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_management_communities__slug__integrations__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccIntegrationSettings"] | components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_management_communities__slug__integrations__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_management_communities__slug__integrations__name__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+                /** @description Integration name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationStatus"];
+                };
             };
             /** @description Validation Error */
             422: {

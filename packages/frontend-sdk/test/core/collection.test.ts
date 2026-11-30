@@ -13,8 +13,8 @@ interface Item {
 /** Items per slug, at paths that follow the API's conventions. */
 class Items extends Collection<[slug: string], Item, string, Item> {
   public readonly changes: Change<[slug: string], string>[];
-  protected readonly path = "/management/communities/{slug}/secrets";
-  protected readonly itemPath = "/management/communities/{slug}/secrets/{name}";
+  protected readonly path = "/management/communities/{slug}/integrations";
+  protected readonly itemPath = "/management/communities/{slug}/integrations/{name}";
 
   public constructor(api: ApiClient) {
     const changes: Change<[slug: string], string>[] = [];
@@ -48,10 +48,10 @@ describe("Collection", () => {
     await store.delete("a", "x");
 
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
-      "GET /management/communities/a/secrets",
-      "POST /management/communities/a/secrets",
-      "PUT /management/communities/a/secrets/x",
-      "DELETE /management/communities/a/secrets/x",
+      "GET /management/communities/a/integrations",
+      "POST /management/communities/a/integrations",
+      "PUT /management/communities/a/integrations/x",
+      "DELETE /management/communities/a/integrations/x",
     ]);
     expect(calls[1]!.body).toEqual({ name: "y", value: 2 });
     expect(calls[2]!.body).toEqual({ name: "x", value: 3 });

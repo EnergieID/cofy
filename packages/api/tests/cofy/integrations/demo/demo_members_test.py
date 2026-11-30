@@ -1,9 +1,11 @@
 from cofy.integrations.demo import DemoMembersSource
 from cofy.modules.members import Member, MemberSource
+from tests.cofy.integrations_context import with_integrations
 
 
 def test_has_example_members():
-    source = MemberSource.create({"type": "demo_members"})
+    with with_integrations({"type": "demo"}):
+        source = MemberSource.create({"type": "demo_members"})
     assert [member.id for member in source.list()] == ["M001", "M002"]
 
 

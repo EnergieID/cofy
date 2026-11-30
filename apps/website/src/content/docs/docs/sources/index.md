@@ -24,15 +24,39 @@ A [source](/docs/concepts/#source) is where a module gets its data from. Each so
 
 "Install" is the extra to add: `pip install "cofy-api[tariff,entsoe]"`, for example. Every source also fits the [`timeseries`](/docs/modules/timeseries/) module, which serves any series as it is.
 
-## Credentials: secrets
+## Integrations and credentials
 
-A source that needs an API key or other credential takes a [secret](/docs/concepts/#secret), referenced by name:
+Most sources read from an [integration](/docs/concepts/#integration): the outside system they connect to, with its credentials. Configure the integration once, as a resource, and refer to it from each source by name:
 
 ```yaml
-api_key: { type: secret, name: entsoe_key }
+resources:
+  - type: integration
+    name: entsoe
+    value:
+      type: entsoe
+      api_key: { type: secret, name: entsoe_key }
+
+modules:
+  - type: tariff
+    name: day-ahead
+    source:
+      type: entsoe_day_ahead
+      integration: { type: resource, name: entsoe }
 ```
 
-In the console, store the key in the community's Secrets page and pick it by name. In a settings file, list it under `secrets`:
+| Integration | Settings | Sources |
+| --- | --- | --- |
+| `entsoe` | `api_key` | [`entsoe_day_ahead`](/docs/sources/entsoe/) |
+| `energyid` | `api_key` | [`energyid_production`](/docs/sources/energyid/) |
+| `ned` | `api_key` | [`ned_production_forecast`](/docs/sources/ned/) |
+| `evo` | `credentials` | [`evo_forecast`, `evo_allocation`](/docs/sources/evo/) |
+| `elia` | none | [`elia_solar_forecast`](/docs/sources/elia/) |
+| `energy_cost` | none | [`energy_cost`](/docs/sources/energy-cost/) |
+| `demo` | none | [`demo_*`](/docs/sources/demo/) |
+
+An integration without settings can be left out of its source. In a settings file, a source can also hold its integration itself: `integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }`.
+
+Credentials are [secrets](/docs/concepts/#secret), referenced by name. In the console, add the integration on the community's Integrations page and pick or create its secret there. In a settings file, list the secret under `secrets`:
 
 ```yaml
 secrets:
@@ -47,12 +71,15 @@ A source configured once as a [resource](/docs/concepts/#resource) can be used b
 
 ```yaml
 resources:
+  - type: integration
+    name: entsoe
+    value: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
   - type: source
     name: entsoe_be
     value:
       type: entsoe_day_ahead
+      integration: { type: resource, name: entsoe }
       country_code: BE
-      api_key: { type: secret, name: entsoe_key }
       cache: {}
 
 modules:

@@ -27,7 +27,7 @@ class Subject(StrEnum):
     community = "community"
     modules = "modules"
     resources = "resources"
-    secrets = "secrets"
+    integrations = "integrations"
     tokens = "tokens"
     grants = "grants"
     managed_grants = "managed_grants"
@@ -70,11 +70,11 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     - _permissions(Subject.community, Action.create, Action.update, Action.delete)
     - _permissions(Subject.allowed_types, Action.create, Action.update, Action.delete)
     - _permissions(Subject.managed_grants, *Action),
-    # Seeing their community and changing what is configured in it: its modules, resources and secrets.
+    # Seeing their community and changing what is configured in it: its modules, resources and integrations.
     Role.community_editor: _permissions(Subject.community, Action.read)
     | _permissions(Subject.modules, *Action)
     | _permissions(Subject.resources, *Action)
-    | _permissions(Subject.secrets, *Action),
+    | _permissions(Subject.integrations, *Action),
     # A program looking after a community it created for someone else: its tokens, and who has access to it - through
     # the grants it manages only.
     Role.integration: _permissions(Subject.community, Action.read, Action.delete)

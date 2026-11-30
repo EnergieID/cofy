@@ -94,7 +94,7 @@ const schema: JsonSchema = {
 const value = {
   type: "demo",
   name: "spot",
-  source: { type: "a", api_key: { type: "secret", name: "entsoe_key" } },
+  source: { type: "a", api_key: {} },
   formula: { kind: "index" },
   tags: ["one", "two"],
 };
@@ -244,15 +244,15 @@ describe("the generic form family, mounted end to end", () => {
     expect(Array.from(options).map((o) => o.getAttribute("value"))).toEqual(["low", "high"]);
   });
 
-  it("renders a secret as a picker of secrets by name, never an input for its value", async () => {
+  it("renders a secret as a write-only input, empty as it is read", async () => {
     const element = await mountObjectForm();
 
     const field = fieldAt(element, "/source/api_key")!;
     const secretForm = (fieldBody(field) as ShadowRoot).host as HTMLElement & { value: unknown };
     expect(secretForm.tagName.toLowerCase()).toBe("cofy-secret-form");
-    expect(secretForm.value).toEqual({ type: "secret", name: "entsoe_key" });
-    expect(fieldBody(field).querySelector("wa-select")).not.toBeNull();
-    expect(fieldBody(field).querySelector("wa-input")).toBeNull();
+    const input = fieldBody(field).querySelector("wa-input") as HTMLElement & { value: string };
+    expect(input.getAttribute("type")).toBe("password");
+    expect(input.value).toBe("");
   });
 
   it("renders a scalar array as one accordion item per element, plus a trailing Add item", async () => {

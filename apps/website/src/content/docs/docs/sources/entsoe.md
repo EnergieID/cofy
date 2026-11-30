@@ -16,9 +16,17 @@ Fits: [`tariff`](/docs/modules/tariff/), [`directive`](/docs/modules/directive/)
 
 | Field | What it is |
 | --- | --- |
-| `api_key` | A [secret](/docs/sources/#credentials-secrets) holding your ENTSO-E API key. Required. |
+| `integration` | The `entsoe` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
 | `country_code` | The bidding zone, such as `BE` or `NL`. If left out, each request picks one with a `country_code` parameter, `BE` by default. |
 | `cache` | How to [cache](/docs/sources/#caching) prices. Optional. |
+
+### Integration
+
+The `entsoe` integration connects to the Transparency Platform:
+
+| Field | What it is |
+| --- | --- |
+| `api_key` | A [secret](/docs/concepts/#secret) holding your ENTSO-E API key. Required. |
 
 You get an API key by registering on the Transparency Platform and asking ENTSO-E for API access.
 
@@ -32,7 +40,7 @@ You get an API key by registering on the Transparency Platform and asking ENTSO-
 
 ```yaml
 type: entsoe_day_ahead
+integration: { type: resource, name: entsoe }
 country_code: BE
-api_key: { type: secret, name: entsoe_key }
 cache: {}
 ```

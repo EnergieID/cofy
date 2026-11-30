@@ -17,8 +17,8 @@ describe("createI18n", () => {
   it("bundles this package's translations, for its components and its console", () => {
     const i18n = createI18n({ language: "en", storage: null });
 
-    expect(i18n.t("moduleList.title")).toBe("Modules");
-    expect(i18n.t("menu.items.secrets", { ns: "console" })).toBe("Secrets");
+    expect(i18n.t("moduleCards.title")).toBe("Modules");
+    expect(i18n.t("menu.items.sources", { ns: "console" })).toBe("Calculations");
     expect(i18n.options.ns).toEqual(expect.arrayContaining([COMPONENTS_NAMESPACE, "console"]));
   });
 
@@ -43,18 +43,18 @@ describe("createI18n", () => {
     const i18n = createI18n({ language: "en", resources: { en: { app: { title: "COFY console" } } }, storage: null });
 
     expect(i18n.t("title", { ns: "app" })).toBe("COFY console");
-    expect(i18n.t("moduleList.title")).toBe("Modules");
+    expect(i18n.t("moduleCards.title")).toBe("Modules");
   });
 
   it("overrides bundled strings key by key, leaving the rest", () => {
     const i18n = createI18n({
       language: "en",
-      overrides: { en: { console: { menu: { items: { secrets: "Credentials" } } } } },
+      overrides: { en: { console: { menu: { items: { sources: "Feeds" } } } } },
       storage: null,
     });
 
-    expect(i18n.t("menu.items.secrets", { ns: "console" })).toBe("Credentials");
-    expect(i18n.t("menu.items.resources", { ns: "console" })).toBe("Resources");
+    expect(i18n.t("menu.items.sources", { ns: "console" })).toBe("Feeds");
+    expect(i18n.t("menu.items.integrations", { ns: "console" })).toBe("Integrations");
   });
 
   it("falls back to English, whichever languages it serves", () => {
@@ -79,8 +79,8 @@ describe("createI18n", () => {
     const one = createI18n({ language: "en", storage: null });
     const two = createI18n({ language: "nl", storage: null });
 
-    expect(one.t("menu.items.resources", { ns: "console" })).toBe("Resources");
-    expect(two.t("menu.items.resources", { ns: "console" })).toBe("Bronnen");
+    expect(one.t("menu.items.integrations", { ns: "console" })).toBe("Integrations");
+    expect(two.t("menu.items.integrations", { ns: "console" })).toBe("Integraties");
   });
 
   it("remembers a language change, so the choice survives a reload", async () => {

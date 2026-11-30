@@ -16,7 +16,7 @@ Fits: [`timeseries`](/docs/modules/timeseries/) and [`directive`](/docs/modules/
 
 | Field | What it is |
 | --- | --- |
-| `api_key` | A [secret](/docs/sources/#credentials-secrets) holding a Nationaal Energie Dashboard API key. Required. |
+| `integration` | The `ned` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
 | `installations` | One or more installations, below. Required. |
 | `cache` | How to [cache](/docs/sources/#caching) the forecast. Optional. |
 
@@ -27,6 +27,14 @@ Each installation has:
 | `region` | `Nederland`, a province (`Groningen`, `Friesland`, `Drenthe`, `Overijssel`, `Flevoland`, `Gelderland`, `Utrecht`, `Noord-Holland`, `Zuid-Holland`, `Zeeland`, `Noord-Brabant`, `Limburg`) or `Offshore` |
 | `type` | `solar`, `wind` or `wind_offshore`; `wind_offshore` only for `Nederland` or `Offshore` |
 | `peak_power` | The installation's peak power, in kW |
+
+### Integration
+
+The `ned` integration connects to the Nationaal Energie Dashboard:
+
+| Field | What it is |
+| --- | --- |
+| `api_key` | A [secret](/docs/concepts/#secret) holding a Nationaal Energie Dashboard API key. Required. |
 
 ## What you get
 
@@ -39,7 +47,7 @@ A 100 kW solar park in Utrecht and a 2 MW wind turbine in Zeeland:
 
 ```yaml
 type: ned_production_forecast
-api_key: { type: secret, name: ned_key }
+integration: { type: resource, name: ned }
 installations:
   - { region: Utrecht, type: solar, peak_power: 100 }
   - { region: Zeeland, type: wind, peak_power: 2000 }

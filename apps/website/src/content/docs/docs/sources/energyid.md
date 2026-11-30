@@ -16,9 +16,17 @@ Fits: [`production`](/docs/modules/production/), [`directive`](/docs/modules/dir
 
 | Field | What it is |
 | --- | --- |
-| `api_key` | A [secret](/docs/sources/#credentials-secrets) holding an EnergyID API key with access to the record. Required. |
+| `integration` | The `energyid` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
 | `record_id` | The EnergyID record. Required. |
 | `cache` | How to [cache](/docs/sources/#caching) the data. Optional; give it a `max_age`. |
+
+### Integration
+
+The `energyid` integration connects to EnergyID:
+
+| Field | What it is |
+| --- | --- |
+| `api_key` | A [secret](/docs/concepts/#secret) holding an EnergyID API key with access to the records to read. Required. |
 
 ## What you get
 
@@ -30,7 +38,7 @@ Fits: [`production`](/docs/modules/production/), [`directive`](/docs/modules/dir
 
 ```yaml
 type: energyid_production
-api_key: { type: secret, name: energyid_key }
+integration: { type: resource, name: energyid }
 record_id: your-record-id
 cache: { max_age: PT15M }
 ```

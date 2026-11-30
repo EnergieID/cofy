@@ -5,18 +5,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from cofy.api.module import Module
-from cofy.integrations.entsoe import EntsoeDayAheadTariffSource
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
 from cofy.modules.tariff import TariffModule
+from tests.cofy.integrations_context import with_integrations
 from tests.cofy.modules.tariff.dummy_source import DummySource
 
 
 def test_if_no_country_code_specified_extra_args_is_set():
-    module = TariffModule(source=EntsoeDayAheadTariffSource(api_key="key"))
+    module = TariffModule(source=EntsoeDayAheadTariffSource(EntsoeIntegration("key")))
     assert "country_code" in module.DynamicParameters.model_fields
 
 
 def test_tariffmodule_type_property():
-    module = TariffModule(source=EntsoeDayAheadTariffSource(api_key="key"))
+    module = TariffModule(source=EntsoeDayAheadTariffSource(EntsoeIntegration("key")))
     assert module.type == "tariff"
 
 
@@ -58,25 +59,26 @@ class TestTariffModule:
 
 
 def test_can_create_from_settings():
-    module = Module.create(
-        {
-            "type": "tariff",
-            "source": {
-                "type": "energy_cost",
-                "tariff": [
-                    {
-                        "start": "2026-01-01T00:00:00Z",
-                        "consumption": {
-                            "constant_cost": 0.1,
-                        },
-                    }
+    with with_integrations({"type": "energy_cost"}):
+        module = Module.create(
+            {
+                "type": "tariff",
+                "source": {
+                    "type": "energy_cost",
+                    "tariff": [
+                        {
+                            "start": "2026-01-01T00:00:00Z",
+                            "consumption": {
+                                "constant_cost": 0.1,
+                            },
+                        }
+                    ],
+                    "cost_group": "consumption",
+                },
+                "formats": [
+                    {"type": "json"},
                 ],
-                "cost_group": "consumption",
-            },
-            "formats": [
-                {"type": "json"},
-            ],
-        }
-    )
+            }
+        )
 
     assert isinstance(module, TariffModule)

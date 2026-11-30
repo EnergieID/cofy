@@ -64,13 +64,21 @@ class SimultaneitySource(RatioSource, settings=SimultaneitySourceSettings):
         frame = (
             nw.concat(
                 [
-                    ts.frame.select("timestamp", consumption=nw.col(CONSUMPTION), production=nw.col(INJECTION))
-                    for ts in results
+                    ts.frame.select(
+                        "timestamp",
+                        consumption=nw.col(CONSUMPTION),
+                        production=nw.col(INJECTION),
+                        source=nw.lit(index),
+                    )
+                    for index, ts in enumerate(results)
                 ]
             )
+            # a source's value that is missing, or given twice, is unknown, not zero
+            .drop_nulls(subset=["consumption", "production"])
+            .unique(subset=["source", "timestamp"], keep="none")
             .group_by("timestamp")
             .agg(consumption.sum(), production.sum(), sources=nw.len())
-            # a source without data at a timestamp leaves it unknown, not zero
+            # a timestamp is only known when every source knows it
             .filter(nw.col("sources") == len(self.sources))
             .with_columns(
                 # no volume at all is neither surplus nor shortage, so report it as balanced

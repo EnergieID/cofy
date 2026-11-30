@@ -7,14 +7,18 @@ import requests
 from isodate import strftime
 from pydantic import BaseModel, Field
 
-from cofy.api import Secret, ValidationFailedError
+from cofy.api import IntegrationRef, ValidationFailedError, integration_field
 from cofy.modules.production import ProductionSource, ProductionSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
+
+from .integration import EnergyIDIntegration, EnergyIDIntegrationSettings
 
 
 class EnergyIDProductionSettings(ProductionSourceSettings):
     type: Literal["energyid_production"] = "energyid_production"
-    api_key: Secret = Field(description="An EnergyID API key with access to the record.")
+    integration: IntegrationRef[EnergyIDIntegrationSettings] = integration_field(
+        "The EnergyID integration to read the record with."
+    )
     record_id: str = Field(description="The ID of the EnergyID record whose production to serve.")
 
 
@@ -37,14 +41,12 @@ class EnergyIDProduction(ProductionSource, settings=EnergyIDProductionSettings):
 
     SUPPORTED_RESOLUTIONS: list[str] = ["PT5M", "PT15M", "PT1H", "P1D", "P7D", "P1M", "P1Y"]
 
-    def __init__(self, api_key: str, record_id: str, cache: CacheSettings | None = None) -> None:
+    def __init__(self, integration: EnergyIDIntegration, record_id: str, cache: CacheSettings | None = None) -> None:
         super().__init__(cache=cache)
-        if not api_key:
-            raise ValueError("API key must be provided")
         if not record_id:
             raise ValueError("Record ID must be provided")
 
-        self.headers = {"Authorization": f"apikey {api_key}"}
+        self.headers = integration.headers
         self.record_id = record_id
 
     async def _fetch_timeseries(

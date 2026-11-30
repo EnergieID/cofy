@@ -14,9 +14,9 @@ menu:
     administration: Beheer
   items:
     communities: Gemeenschappen
+    integrations: Integraties
+    sources: Berekeningen
     modules: Modules
-    resources: Bronnen
-    secrets: Geheimen
     tokens: API-tokens
     grants: Toegang
     allowedTypes: Toegestane types
@@ -26,10 +26,16 @@ allowed:
   crumb: Toegestane types
 
 newModule:
-  crumb: Nieuwe module
+  crumb: "Nieuwe {{type}}-module"
   heading: Module toevoegen
 
+newIntegration:
+  crumb: "Nieuwe {{type}}-integratie"
+
+newSource:
+  crumb: "Nieuwe {{type}}"
+
 newResource:
-  crumb: Nieuwe bron
+  crumb: "Nieuwe {{type}}"
 
 notFound: Geen pagina voor {{path}}.

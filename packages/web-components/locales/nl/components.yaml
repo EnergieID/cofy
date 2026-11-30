@@ -45,39 +45,24 @@ communityStatus:
     label: Niet beschikbaar
     description: De API draait niet.
 
-moduleList:
-  title: Modules
-  description: Wat deze gemeenschap verzamelt, berekent en aanbiedt.
-  add: Module toevoegen
-  delete: Verwijderen
-  deleting: Verwijderen…
-  empty: Er zijn geen modules geconfigureerd voor deze gemeenschap.
-  deleteConfirm: "{{name}} verwijderen? De configuratie kan niet worden hersteld."
-  columns:
-    module: Module
-    type: Type
-    actions: Acties
-
 allowedTypeList:
   title: Toegestane types
-  description: De moduletypes, en types van bronnen, die deze gemeenschap mag gebruiken - als module, als bron, of rechtstreeks in een van beide. Wat ze al heeft van een type dat niet meer mag, blijft werken, maar kan alleen nog verwijderd worden.
+  description: De integraties, berekeningen en moduletypes die deze gemeenschap mag gebruiken. Een integratie uitschakelen schakelt alles uit wat ze aanbiedt; opengeklapt kan wat ze aanbiedt één voor één geschakeld worden. Wat de gemeenschap al heeft van een type dat niet meer mag, blijft werken, maar kan alleen nog verwijderd worden.
   allow: "{{type}} toestaan"
-  columns:
-    type: Type
-    allowed: Toegestaan
+  others: Berekeningen
+  modules: Modules
 
 availabilityList:
   title: Toegestane types
-  description: Welke gemeenschappen elk moduletype, en elk type bron, mogen gebruiken.
+  description: Welke gemeenschappen elke integratie, en wat ze aanbiedt, en elke berekening en elk moduletype mogen gebruiken.
   exceptIn_zero: Overal
   exceptIn_one: "Overal behalve in {{count}} gemeenschap"
   exceptIn_other: "Overal behalve in {{count}} gemeenschappen"
   onlyIn_zero: Nergens
   onlyIn_one: "Enkel in {{count}} gemeenschap"
   onlyIn_other: "Enkel in {{count}} gemeenschappen"
-  columns:
-    type: Type
-    availability: Beschikbaar
+  others: Berekeningen
+  modules: Modules
 
 availabilityDialog:
   title: "Waar {{type}} beschikbaar is"
@@ -89,33 +74,6 @@ availabilityDialog:
   save: Opslaan
   saving: Opslaan…
   cancel: Annuleren
-
-resourceList:
-  title: Bronnen
-  description: Waarden die één keer worden ingesteld, en bij naam worden gebruikt door modules en andere bronnen.
-  add: Bron toevoegen
-  delete: Verwijderen
-  deleting: Verwijderen…
-  empty: Er zijn geen bronnen geconfigureerd voor deze gemeenschap.
-  deleteConfirm: "{{name}} verwijderen? De waarde kan niet worden hersteld."
-  columns:
-    resource: Bron
-    kind: Soort
-    description: Beschrijving
-    actions: Acties
-
-secretList:
-  title: Geheimen
-  description: Inloggegevens, één keer ingegeven en bij naam gebruikt. De waarde van een geheim wordt nooit meer getoond.
-  add: Geheim toevoegen
-  delete: Verwijderen
-  deleting: Verwijderen…
-  empty: Er zijn geen geheimen geconfigureerd voor deze gemeenschap.
-  deleteConfirm: "{{name}} verwijderen? De waarde kan niet worden hersteld."
-  columns:
-    secret: Geheim
-    description: Beschrijving
-    actions: Acties
 
 form:
   notAvailable: "Geen geldige opties beschikbaar voor deze gemeenschap. Neem contact op met een systeembeheerder."
@@ -210,3 +168,39 @@ errors:
   stored-data-invalid:
     title: Server verkeerd ingesteld
     detail: De gegevens op de server kunnen niet gelezen worden. Vraag de beheerder om dit op te lossen.
+
+integrationStatus:
+  checking: Controleren…
+  check: Opnieuw controleren
+  connected:
+    label: Gekoppeld
+    description: Het externe systeem aanvaardt de instellingen van deze integratie.
+  unchecked:
+    label: Niets te controleren
+    description: Deze integratie heeft geen account nodig, of kan van hieruit niet gecontroleerd worden.
+  failing:
+    label: Werkt niet
+    description: De integratie kan niet gebruikt worden met haar instellingen.
+
+typeCards:
+  unavailable: Vereist een integratie die deze gemeenschap niet heeft.
+  add: Toevoegen
+  delete: Verwijderen
+  empty: Hier kan voor deze gemeenschap nog niets geconfigureerd worden.
+  deleteConfirm: "{{name}} verwijderen? De configuratie kan niet worden hersteld."
+
+moduleCards:
+  title: Modules
+  description: Wat deze gemeenschap via haar API aanbiedt, gebouwd op haar databronnen.
+
+sourceCards:
+  title: Berekeningen
+  description: Gegevens berekend uit wat de gemeenschap heeft, één keer ingesteld en gebruikt door modules. Wat een integratie aanbiedt, ook wat eruit berekend wordt, staat op de pagina van die integratie.
+
+integrationCards:
+  title: Integraties
+  description: De externe systemen waaruit deze gemeenschap gegevens haalt, elk één keer ingesteld met hun inloggegevens.
+
+integrationOffers:
+  title: Wat ze aanbiedt
+  description: De databronnen en gemeenschapsgegevens die deze integratie aanbiedt, en wat eruit leest.

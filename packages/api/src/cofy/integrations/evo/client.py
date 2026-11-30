@@ -42,7 +42,7 @@ class EvoClient:
         except ValueError as exc:
             raise SourceUnauthorizedError("The service account key for EvO isn't a valid one.") from exc
 
-    def _token(self) -> str | None:
+    def token(self) -> str | None:
         """A valid ID token, refreshed when it isn't."""
         with self._lock:
             if not self.credentials.valid:
@@ -59,7 +59,7 @@ class EvoClient:
         response = requests.get(
             url,
             params=params,
-            headers={"Authorization": f"Bearer {self._token()}"},
+            headers={"Authorization": f"Bearer {self.token()}"},
             timeout=EVO_TIMEOUT,
         )
         response.raise_for_status()
