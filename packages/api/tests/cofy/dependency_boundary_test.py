@@ -45,7 +45,6 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "entsoe": {"integrations/entsoe/"},
     "energy-cost": {"integrations/energy_cost/"},
     "energyid": {"integrations/energyid/"},
-    "acc": {"integrations/acc/"},
     "evo": {"integrations/evo/"},
     "elia": {"integrations/elia/"},
     "ned": {"integrations/ned/"},
