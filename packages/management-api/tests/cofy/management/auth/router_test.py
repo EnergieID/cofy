@@ -46,7 +46,7 @@ ANN = {
                     "community",
                     "modules",
                     "resources",
-                    "secrets",
+                    "integrations",
                     "tokens",
                     "grants",
                     "allowed_types",

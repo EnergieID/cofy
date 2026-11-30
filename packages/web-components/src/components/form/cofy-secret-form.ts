@@ -1,23 +1,20 @@
-import { consume } from "@lit/context";
 import { css, html } from "lit";
 import type { TemplateResult } from "lit";
-import { customElement, state } from "lit/decorators.js";
-import { repeat } from "lit/directives/repeat.js";
-import type { SecretInfo, SecretRef } from "@cofy/frontend-sdk";
+import { customElement } from "lit/decorators.js";
+import type { SecretValue } from "@cofy/frontend-sdk";
 
-import "@awesome.me/webawesome/dist/components/button/button.js";
-import "@awesome.me/webawesome/dist/components/option/option.js";
-import "@awesome.me/webawesome/dist/components/select/select.js";
-import "../secret/cofy-secret-dialog.js";
+import "@awesome.me/webawesome/dist/components/input/input.js";
 
-import { communitySlugContext } from "../../context.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
 import { CofyFormField } from "./form-field.js";
 import { isRecord } from "./schema/ref.js";
 
 /**
- * A credential (an `x-secret` schema): a reference to one of the community's secrets, picked among
- * them, or to a new one created on the spot - the value itself never passes through the form.
+ * A credential (an `x-secret` schema), written only: what is typed replaces the stored one, and nothing typed keeps it.
+ *
+ * A stored secret is only reported by its id, so the input starts out empty and says it keeps the secret; the id is
+ * passed on with what is typed, which replaces it. Labelled only for assistive technology, as it sits under the field's
+ * own label.
  */
 @customElement("cofy-secret-form")
 export class CofySecretForm extends CofyFormField {
@@ -27,77 +24,34 @@ export class CofySecretForm extends CofyFormField {
       :host {
         display: block;
       }
-      .picker {
-        display: flex;
-        align-items: center;
-        gap: var(--wa-space-s);
-      }
-      .picker wa-select {
-        flex: 1;
-      }
     `,
   ];
 
-  @consume({ context: communitySlugContext, subscribe: true })
-  @state()
-  public slug = "";
-
-  @state() private creating = false;
-
   public override render(): TemplateResult {
-    const secrets = (this.slug === "" ? undefined : this.cofy?.secrets.all(this.slug)) ?? [];
-    const none = secrets.length === 0;
-
-    return html`
-      <div class="picker">
-        <wa-select
-          class="wa-visually-hidden-label"
-          label=${this.label}
-          placeholder=${none ? this.t("form.noSecrets") : this.t("form.chooseSecret")}
-          .value=${this.chosenName()}
-          ?disabled=${none}
-          lang=${this.i18n?.resolvedLanguage ?? "en"}
-          @change=${(event: Event): void => this.emit((event.target as HTMLElement & { value?: string }).value ?? "")}
-        >
-          ${repeat(
-            secrets,
-            (secret) => secret.name,
-            (secret) => html`<wa-option value=${secret.name}>${this.optionLabel(secret)}</wa-option>`,
-          )}
-        </wa-select>
-        <wa-button
-          appearance="outlined"
-          @click=${(): void => {
-            this.creating = true;
-          }}
-        >
-          ${this.t("form.newSecret")}
-        </wa-button>
-      </div>
-      <cofy-secret-dialog
-        .open=${this.creating}
-        @secret-saved=${(event: CustomEvent<{ name: string }>): void => {
-          this.creating = false;
-          this.emit(event.detail.name);
-        }}
-        @dialog-closed=${(): void => {
-          this.creating = false;
-        }}
-      ></cofy-secret-dialog>
-    `;
+    const typed = isRecord(this.value) && typeof this.value["value"] === "string" ? this.value["value"] : "";
+    return html`<wa-input
+      class="wa-visually-hidden-label"
+      type="password"
+      password-toggle
+      autocomplete="off"
+      label=${this.label}
+      placeholder=${this.stored() === undefined ? this.t("form.secretNew") : this.t("form.secretKept")}
+      .value=${typed}
+      @input=${(event: Event): void => this.emit((event.target as HTMLElement & { value?: string }).value ?? "")}
+    ></wa-input>`;
   }
 
-  private chosenName(): string {
-    return isRecord(this.value) && typeof this.value["name"] === "string" ? this.value["name"] : "";
+  /** The id of the stored secret it keeps, if there is one. */
+  private stored(): string | undefined {
+    return isRecord(this.value) && typeof this.value["stored"] === "string" ? this.value["stored"] : undefined;
   }
 
-  private optionLabel(secret: SecretInfo): string {
-    return secret.description ? `${secret.name} — ${secret.description}` : secret.name;
-  }
-
-  private emit(name: string): void {
-    const value: SecretRef = { type: "secret", name };
-    this.dispatchEvent(new CustomEvent("field-change", { bubbles: true, composed: true, detail: { pointer: this.pointer, value } }));
+  private emit(typed: string): void {
+    const stored = this.stored();
+    const value: SecretValue = { ...(stored === undefined ? {} : { stored }), ...(typed === "" ? {} : { value: typed }) };
+    this.dispatchEvent(
+      new CustomEvent("field-change", { bubbles: true, composed: true, detail: { pointer: this.pointer, value } }),
+    );
   }
 }
 

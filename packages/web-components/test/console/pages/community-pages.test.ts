@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { CofyModulesPage } from "../../../src/console/pages/community/modules/modules-page.js";
-import { CofyNewResourcePage } from "../../../src/console/pages/community/resources/new-resource-page.js";
-import { CofySecretsPage } from "../../../src/console/pages/community/secrets-page.js";
+import { CofyIntegrationsPage } from "../../../src/console/pages/community/integrations/integrations-page.js";
+import { CofyNewIntegrationPage } from "../../../src/console/pages/community/integrations/new-integration-page.js";
 import { ANN, mount } from "../support/mount.js";
 
 /** Once the community's name has loaded and the trail is published. */
@@ -23,10 +23,10 @@ describe("a community's pages", () => {
   });
 
   it("trail from the community to their section", async () => {
-    const { element, crumbs } = await mount(page(new CofySecretsPage()), ANN, "/communities/foo/secrets");
+    const { element, crumbs } = await mount(page(new CofyIntegrationsPage()), ANN, "/communities/foo/integrations");
     await settled(element);
 
-    expect(crumbs.crumbs).toEqual([{ label: "Klimaan", href: "/communities/foo" }, { label: "Secrets" }]);
+    expect(crumbs.crumbs).toEqual([{ label: "Klimaan", href: "/communities/foo" }, { label: "Integrations" }]);
   });
 
   it("lead from the community to its modules", async () => {
@@ -37,19 +37,20 @@ describe("a community's pages", () => {
   });
 
   it("head each section with the community's header", async () => {
-    const { element } = await mount(page(new CofySecretsPage()), ANN, "/communities/foo/secrets");
+    const { element } = await mount(page(new CofyIntegrationsPage()), ANN, "/communities/foo/integrations");
 
     expect(element.shadowRoot!.querySelector("cofy-community-header")).not.toBeNull();
   });
 
   it("trail through the section to a page inside it, which goes without the header", async () => {
-    const { element, crumbs } = await mount(page(new CofyNewResourcePage()), ANN, "/communities/foo/resources/new");
+    const newIntegration = Object.assign(new CofyNewIntegrationPage(), { type: "evo" });
+    const { element, crumbs } = await mount(page(newIntegration), ANN, "/communities/foo/integrations/new/evo");
     await settled(element);
 
     expect(crumbs.crumbs).toEqual([
       { label: "Klimaan", href: "/communities/foo" },
-      { label: "Resources", href: "/communities/foo/resources" },
-      { label: "New resource" },
+      { label: "Integrations", href: "/communities/foo/integrations" },
+      { label: "New evo integration" },
     ]);
     expect(element.shadowRoot!.querySelector("cofy-community-header")).toBeNull();
   });

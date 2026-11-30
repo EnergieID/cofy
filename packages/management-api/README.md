@@ -38,6 +38,11 @@ is in the log of what serves it, not in the answer.
 prints it and the runner's private key as the lines to put in a `.env`. Every secret written through this API is stored encrypted with it, so only what holds the private key - the
 [runner](../runner) - can read it. The API won't start without it.
 
+`COFY_MANAGEMENT_SECRETS_DECRYPTION_KEY`, optional, is that private key, which
+`/management/communities/{slug}/integrations/{name}/status` decrypts an integration's secrets with to check whether its
+outside system accepts them. Without it, an integration with an encrypted secret can't be checked. The status is
+`connected`, `unchecked` when the integration has nothing to check, or `failing` with why.
+
 ## Logging in
 
 Every route needs a login, except the login itself. The API doesn't keep accounts: it logs people
@@ -165,8 +170,8 @@ doesn't manage is left as they are and reported back as `skipped`. People see a 
 
 System admins restrict which types each community may use. A type belongs to a group: a module type (`module`), a
 kind of resource holding one type of value (`resource`, such as `tariff`), or a member of the family a kind of
-resource holds (named after that kind: `source`, such as `entsoe_day_ahead`, or `member_source`, such as
-`demo_members`). Each type is available by default or
+resource holds (named after that kind: `integration`, such as `entsoe`, `source`, such as `entsoe_day_ahead`, or
+`member_source`, such as `demo_members`). Each type is available by default or
 not, and its exceptions are the communities for which the opposite holds; a type that isn't listed is available
 everywhere. They are kept in `access/allowed.yaml` in the data directory, apart from the community configs, as they
 are not the community's to change:

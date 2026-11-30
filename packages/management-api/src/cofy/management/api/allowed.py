@@ -25,6 +25,9 @@ class TypeAvailability(Availability):
     group: str = Field(description="What the type is a type of: `module`, `resource`, or the resource kind holding it.")
     type: str = Field(description="Machine name of the type.")
     description: str = Field(description="What the type is for.")
+    integration: str | None = Field(
+        None, description="The type of integration it belongs to: itself for one, or the one it reads from."
+    )
 
 
 class AllowedTypesRouter:
@@ -39,7 +42,11 @@ class AllowedTypesRouter:
         """List every type, with the communities that may use it."""
         return [
             TypeAvailability(
-                group=type_.group, type=type_.name, description=type_.description, **availability.model_dump()
+                group=type_.group,
+                type=type_.name,
+                description=type_.description,
+                integration=type_.integration,
+                **availability.model_dump(),
             )
             for type_, availability in self.allowed.availability()
         ]
@@ -57,4 +64,10 @@ class AllowedTypesRouter:
         if unknown:
             raise ValueError(f"There is no community {', '.join(map(repr, unknown))}")
         stored = self.allowed.persistence.put(group, type_name, payload)
-        return TypeAvailability(group=group, type=type_name, description=type_.description, **stored.model_dump())
+        return TypeAvailability(
+            group=group,
+            type=type_name,
+            description=type_.description,
+            integration=type_.integration,
+            **stored.model_dump(),
+        )

@@ -7,12 +7,11 @@ import polars as pl
 from isodate import strftime
 from pydantic import BaseModel, Field, model_validator
 
-from cofy.api import Secret, ValidationFailedError
+from cofy.api import IntegrationRef, ValidationFailedError, integration_field
 from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
 
-NED_BASE_URL = "https://api.ned.nl/v1"
-# seconds; without one a hanging NED blocks the request, and the cache lock held for it, indefinitely
-NED_TIMEOUT = 30
+from .integration import NedIntegration, NedIntegrationSettings
+
 # NED's maximum page size
 PAGE_SIZE = 200
 
@@ -75,7 +74,9 @@ class NedInstallation(BaseModel):
 
 class NedProductionForecastSourceSettings(NumericSourceSettings):
     type: Literal["ned_production_forecast"] = "ned_production_forecast"
-    api_key: Secret = Field(description="A Nationaal Energie Dashboard API key.")
+    integration: IntegrationRef[NedIntegrationSettings] = integration_field(
+        "The NED integration to read forecasts with."
+    )
     installations: list[NedInstallation] = Field(
         min_length=1,
         description="The installations whose forecast production is summed, each scaled to its peak power.",
@@ -88,11 +89,13 @@ class NedProductionForecastSource(NumericSource, settings=NedProductionForecastS
     # The first one is a module's default resolution
     SUPPORTED_RESOLUTIONS: list[str] = ["PT1H", "PT15M"]
 
-    def __init__(self, api_key: str, installations: list[NedInstallation], cache: CacheSettings | None = None) -> None:
+    def __init__(
+        self, integration: NedIntegration, installations: list[NedInstallation], cache: CacheSettings | None = None
+    ) -> None:
         """Forecast production in kWh per interval, summed over installations that each follow their region's forecast.
 
         Args:
-            api_key: The NED API key.
+            integration: The NED account to read forecasts with.
             installations: The installations, each producing NED's forecast utilization of its region and type times its peak power.
             cache: Cache what this source fetches, see `TimeseriesSource`.
         """
@@ -100,7 +103,7 @@ class NedProductionForecastSource(NumericSource, settings=NedProductionForecastS
         if not installations:
             raise ValueError("At least one installation must be provided")
 
-        self.api_key = api_key
+        self.integration = integration
         self.installations = installations
 
     async def _fetch_timeseries(
@@ -119,11 +122,7 @@ class NedProductionForecastSource(NumericSource, settings=NedProductionForecastS
             )
         assert isinstance(resolution, dt.timedelta)
 
-        async with httpx.AsyncClient(
-            base_url=NED_BASE_URL,
-            headers={"X-AUTH-TOKEN": self.api_key, "Accept": "application/json"},
-            timeout=NED_TIMEOUT,
-        ) as client:
+        async with self.integration.client() as client:
             forecasts = await asyncio.gather(
                 *(self._fetch_installation(client, i, start, end, resolution_iso) for i in self.installations)
             )

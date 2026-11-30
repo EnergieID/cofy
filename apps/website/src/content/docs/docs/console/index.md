@@ -33,9 +33,11 @@ The menu on the left leads to a community's pages, grouped under **Configuration
 
 | Page | What you do there |
 | --- | --- |
+| [Integrations](/docs/console/integrations-and-sources/#integrations) | Connect the outside systems your community reads from, such as ENTSO-E, and check that they work |
+| [Sources](/docs/console/integrations-and-sources/#sources) | Configure sources several modules share |
+| [Community data](/docs/console/integrations-and-sources/#community-data) | Configure what the community keeps itself, like a tariff or where its members list comes from |
 | [Modules](/docs/console/modules/) | Switch on the modules your community needs, and configure each one |
-| [Resources](/docs/console/resources-and-secrets/#resources) | Configure things several modules share, like a data source or a tariff |
-| [Secrets](/docs/console/resources-and-secrets/#secrets) | Store credentials, such as an API key, without showing them again |
+| [Secrets](/docs/console/integrations-and-sources/#secrets) | Store credentials, such as an API key, without showing them again |
 | [API tokens](/docs/console/api-tokens/) | Create the keys other applications use to call your community's API |
 | [Access](/docs/console/access/) | Decide who else can manage this community |
 
@@ -47,6 +49,7 @@ The buttons at the top right switch between light and dark, and pick the console
 
 ## Where to start
 
-1. Read the [concepts](/docs/concepts/), to know what modules, sources and resources are.
-2. [Add your first module](/docs/console/modules/#adding-a-module).
-3. [Create an API token](/docs/console/api-tokens/) for the app that will use it.
+1. Read the [concepts](/docs/concepts/), to know what modules, integrations, sources and resources are.
+2. [Add an integration](/docs/console/integrations-and-sources/#integrations) for the outside system your data comes from.
+3. [Add your first module](/docs/console/modules/#adding-a-module).
+4. [Create an API token](/docs/console/api-tokens/) for the app that will use it.

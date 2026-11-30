@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { JsonSchema } from "@cofy/frontend-sdk";
 
 import { seedFromSchema } from "../../../../src/components/form/schema/defaults.js";
 
@@ -79,6 +80,27 @@ describe("seedFromSchema", () => {
     expect(referable({ type: "object", properties: { type: { const: "a" } }, required: ["type"] })).toEqual({ type: "a" });
     // Not a reference to no resource in particular where nothing is valid against the value.
     expect(referable({ not: {} })).toEqual({});
+  });
+
+  it("starts a referable field as a reference to pick, where a fitting resource exists", () => {
+    const schema: JsonSchema = {
+      type: "object",
+      properties: {
+        source: {
+          oneOf: [
+            { type: "object", properties: { type: { const: "entsoe_day_ahead" } }, required: ["type"] },
+            { type: "object" },
+          ],
+          "x-referable": { kind: "source", types: ["entsoe_day_ahead"] },
+        },
+      },
+      required: ["source"],
+    };
+
+    expect(seedFromSchema(schema, schema, (referable) => referable.kind === "source")).toEqual({
+      source: { type: "resource", name: "" },
+    });
+    expect(seedFromSchema(schema, schema, () => false)).toEqual({ source: { type: "entsoe_day_ahead" } });
   });
 
   it("takes the first branch of a plain (non-discriminated) union too, which pydantic emits as anyOf", () => {

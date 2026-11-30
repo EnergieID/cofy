@@ -10,13 +10,38 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from cofy.api import BaseSettingsModel
+from cofy.api import BaseSettingsModel, IntegrationSettings, ResourceSettings, integration_of
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes, describe
+from ..persitance.integrations import IntegrationsPersistence
 from ..policies.policy import Policy, PolicyRouter
+
+
+class Offer(BaseModel):
+    """A kind of resource an integration offers, or one type of what a kind holds - each type of source, say."""
+
+    kind: str = Field(description="The kind of resource.")
+    type: str | None = Field(None, description="The type it holds, for a kind holding several.")
+
+
+def offers(integration: str) -> list[Offer]:
+    """What the type of *integration* offers: whatever reads from it, by kind of resource and type held."""
+    found = []
+    for kind, settings in sorted(ResourceSettings.registry().items()):
+        if integration_of(settings) == integration:
+            found.append(Offer(kind=kind))
+        found += [
+            Offer(kind=kind, type=name)
+            for name, held in sorted(settings.held_types().items())
+            if name != kind
+            and isinstance(held, type)
+            and issubclass(held, BaseSettingsModel)
+            and integration_of(held) == integration
+        ]
+    return found
 
 
 class CatalogEntry(BaseModel):
@@ -26,6 +51,9 @@ class CatalogEntry(BaseModel):
 
     type: str = Field(description="Machine name, and the discriminator value in a payload of this type.")
     description: str = Field(description="What the type is for.")
+    offers: list[Offer] | None = Field(
+        None, description="For a type of integration, what it offers to configure on top of it."
+    )
     json_schema: dict[str, Any] = Field(
         alias="schema",
         description="Self-contained JSON Schema for a full payload of this type, as the community may configure it.",
@@ -33,20 +61,39 @@ class CatalogEntry(BaseModel):
 
 
 class CatalogRouter:
-    """The catalog of *family*, at `catalog/{path}` of each community, seen by whoever may see what it configures."""
+    """The catalog of *family*, at `catalog/{path}` of each community, seen by whoever may see what it configures.
+
+    What reads from an integration is only in it while the community has an integration of that type.
+    """
 
     def __init__(
-        self, allowed: AllowedTypes, family: type[BaseSettingsModel], *, subject: Subject, path: str, tag: str
+        self,
+        allowed: AllowedTypes,
+        integrations: IntegrationsPersistence,
+        family: type[BaseSettingsModel],
+        *,
+        subject: Subject,
+        path: str,
+        tag: str,
     ):
         self.allowed = allowed
+        self.integrations = integrations
         self.family = family
         self.router = PolicyRouter(subject=subject, prefix="/management/communities/{slug}/catalog", tags=[tag])
-        self.router.add_api_route(f"/{path}", self.all, methods=["GET"], rule=Policy.all)
+        self.router.add_api_route(
+            f"/{path}", self.all, methods=["GET"], rule=Policy.all, response_model_exclude_none=True
+        )
 
     def all(self, slug: Annotated[str, Path(description="Community slug")]) -> list[CatalogEntry]:
         """List what this community may configure."""
-        restrictions = self.allowed.restrictions(slug)
+        active = frozenset(integration.type for integration in self.integrations.all(slug))
+        restrictions = self.allowed.restrictions(slug, active)
         return [
-            CatalogEntry(type=name, description=describe(settings), schema=restrictions.schema(settings))
+            CatalogEntry(
+                type=name,
+                description=describe(settings),
+                offers=offers(name) if self.family is IntegrationSettings else None,
+                schema=restrictions.schema(settings),
+            )
             for name, settings in restrictions.catalog(self.family).items()
         ]

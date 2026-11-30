@@ -82,8 +82,8 @@ source:
   type: directive
   source:
     type: entsoe_day_ahead
+    integration: { type: resource, name: entsoe }
     country_code: BE
-    api_key: { type: secret, name: entsoe_key }
   boundaries: [0, 10, 25, 50]
   reverse: true
 ```

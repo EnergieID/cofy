@@ -7,13 +7,17 @@ import "./pages/admin/allowed-page.js";
 import "./pages/communities-page.js";
 import "./pages/community/allowed-types-page.js";
 import "./pages/community/grants-page.js";
+import "./pages/community/integrations/integration-page.js";
+import "./pages/community/integrations/integrations-page.js";
+import "./pages/community/integrations/new-integration-page.js";
 import "./pages/community/modules/module-page.js";
 import "./pages/community/modules/modules-page.js";
 import "./pages/community/modules/new-module-page.js";
 import "./pages/community/resources/new-resource-page.js";
 import "./pages/community/resources/resource-page.js";
-import "./pages/community/resources/resources-page.js";
-import "./pages/community/secrets-page.js";
+import "./pages/community/sources/new-source-page.js";
+import "./pages/community/sources/source-page.js";
+import "./pages/community/sources/sources-page.js";
 import "./pages/community/tokens-page.js";
 import "./pages/home-page.js";
 
@@ -79,23 +83,23 @@ export const routes = {
     path: "/communities/:slug",
     redirect: (_access, { slug }): string => buildPath(routes.modules.path, { slug: slug! }),
   },
+  integrations: {
+    path: "/communities/:slug/integrations",
+    render: ({ slug }) => html`<cofy-integrations-page .slug=${slug}></cofy-integrations-page>`,
+    allows: may("read", "integrations"),
+    menu: { group: "configuration", icon: "plug" },
+  },
+  sources: {
+    path: "/communities/:slug/sources",
+    render: ({ slug }) => html`<cofy-sources-page .slug=${slug}></cofy-sources-page>`,
+    allows: may("read", "resources"),
+    menu: { group: "configuration", icon: "chart-line" },
+  },
   modules: {
     path: "/communities/:slug/modules",
     render: ({ slug }) => html`<cofy-modules-page .slug=${slug}></cofy-modules-page>`,
     allows: may("read", "modules"),
     menu: { group: "configuration", icon: "cubes" },
-  },
-  resources: {
-    path: "/communities/:slug/resources",
-    render: ({ slug }) => html`<cofy-resources-page .slug=${slug}></cofy-resources-page>`,
-    allows: may("read", "resources"),
-    menu: { group: "configuration", icon: "database" },
-  },
-  secrets: {
-    path: "/communities/:slug/secrets",
-    render: ({ slug }) => html`<cofy-secrets-page .slug=${slug}></cofy-secrets-page>`,
-    allows: may("read", "secrets"),
-    menu: { group: "configuration", icon: "lock" },
   },
   tokens: {
     path: "/communities/:slug/tokens",
@@ -116,25 +120,51 @@ export const routes = {
     menu: { group: "permissions", icon: "list-check" },
   },
   newModule: {
-    path: "/communities/:slug/modules/new",
-    render: ({ slug }) => html`<cofy-new-module-page .slug=${slug}></cofy-new-module-page>`,
+    path: "/communities/:slug/modules/new/:type",
+    render: ({ slug, type }) => html`<cofy-new-module-page .slug=${slug} .type=${type}></cofy-new-module-page>`,
     allows: may("create", "modules"),
-  },
-  newResource: {
-    path: "/communities/:slug/resources/new",
-    render: ({ slug }) => html`<cofy-new-resource-page .slug=${slug}></cofy-new-resource-page>`,
-    allows: may("create", "resources"),
-  },
-  resource: {
-    path: "/communities/:slug/resources/:name",
-    render: ({ slug, name }) => html`<cofy-resource-page .slug=${slug} .name=${name}></cofy-resource-page>`,
-    allows: may("read", "resources"),
   },
   module: {
     path: "/communities/:slug/modules/:type/:name",
     render: ({ slug, type, name }) =>
       html`<cofy-module-page .slug=${slug} .moduleId=${{ type, name }}></cofy-module-page>`,
     allows: may("read", "modules"),
+  },
+  newIntegration: {
+    path: "/communities/:slug/integrations/new/:type",
+    render: ({ slug, type }) => html`<cofy-new-integration-page .slug=${slug} .type=${type}></cofy-new-integration-page>`,
+    allows: may("create", "integrations"),
+  },
+  integration: {
+    path: "/communities/:slug/integrations/:name",
+    render: ({ slug, name }) => html`<cofy-integration-page .slug=${slug} .name=${name}></cofy-integration-page>`,
+    allows: may("read", "integrations"),
+  },
+  newSource: {
+    path: "/communities/:slug/sources/new/:type",
+    render: ({ slug, type }) => html`<cofy-new-source-page .slug=${slug} .type=${type}></cofy-new-source-page>`,
+    allows: may("create", "resources"),
+  },
+  source: {
+    path: "/communities/:slug/sources/:name",
+    render: ({ slug, name }) => html`<cofy-source-page .slug=${slug} .name=${name}></cofy-source-page>`,
+    allows: may("read", "resources"),
+  },
+  newHeldResource: {
+    path: "/communities/:slug/resources/new/:kind/:type",
+    render: ({ slug, kind, type }) =>
+      html`<cofy-new-resource-page .slug=${slug} .kind=${kind} .type=${type}></cofy-new-resource-page>`,
+    allows: may("create", "resources"),
+  },
+  newResource: {
+    path: "/communities/:slug/resources/new/:kind",
+    render: ({ slug, kind }) => html`<cofy-new-resource-page .slug=${slug} .kind=${kind}></cofy-new-resource-page>`,
+    allows: may("create", "resources"),
+  },
+  resource: {
+    path: "/communities/:slug/resources/:name",
+    render: ({ slug, name }) => html`<cofy-resource-page .slug=${slug} .name=${name}></cofy-resource-page>`,
+    allows: may("read", "resources"),
   },
 } as const satisfies Record<string, RouteDefinition>;
 

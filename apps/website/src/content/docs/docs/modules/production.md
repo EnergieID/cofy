@@ -38,6 +38,6 @@ type: production
 name: wind
 source:
   type: energyid_production
-  api_key: { type: secret, name: energyid_key }
+  integration: { type: resource, name: energyid }
   record_id: your-record-id
 ```

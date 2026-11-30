@@ -9,17 +9,14 @@ from cofy.modules.directive import BoundarySourceSettings, DirectiveSource
 from cofy.modules.discovery import discover_installed_types
 from cofy.modules.tariff import PriceSource
 from cofy.modules.timeseries import NumericSource, TimeseriesSourceSettings
-from tests.cofy.secrets import with_secrets
+from tests.cofy.integrations_context import with_integrations
 
 discover_installed_types()
 
-ENTSOE = {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "key"}}
-ENERGYID = {"type": "energyid_production", "api_key": {"type": "secret", "name": "key"}, "record_id": "record"}
-EVO = {
-    "type": "evo_forecast",
-    "ean": "541234567890123456",
-    "credentials": {"type": "secret", "name": "evo_credentials"},
-}
+ENTSOE = {"type": "entsoe_day_ahead"}
+ENERGYID = {"type": "energyid_production", "record_id": "record"}
+EVO = {"type": "evo_forecast", "ean": "541234567890123456"}
+ENTSOE_INTEGRATION = {"type": "entsoe", "api_key": {"value": "real"}}
 
 
 def cached(source: dict) -> dict:
@@ -107,7 +104,7 @@ def test_a_module_only_offers_the_sources_of_its_family():
 
 
 def test_a_cached_source_is_still_a_member_of_its_family():
-    with with_secrets(key="real"):
+    with with_integrations(ENTSOE_INTEGRATION):
         source = NumericSource.create(cached(ENTSOE))
 
     assert isinstance(source, PriceSource)
@@ -125,7 +122,7 @@ def test_the_root_family_holds_every_source():
 
 
 def test_a_directive_source_is_built_from_a_numeric_source():
-    with with_secrets(key="real"):
+    with with_integrations(ENTSOE_INTEGRATION):
         source = DirectiveSource.create(directive(cached(ENTSOE)))
 
     assert isinstance(source.source, NumericSource)

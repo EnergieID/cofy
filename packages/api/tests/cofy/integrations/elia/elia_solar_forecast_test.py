@@ -11,6 +11,7 @@ from cofy.api import SourceError
 from cofy.integrations.elia import EliaSolarForecastSource
 from cofy.modules.directive import DirectiveModule, DirectiveSource
 from cofy.modules.timeseries import TimeseriesSource
+from tests.cofy.integrations_context import with_integrations
 
 MODULE = "cofy.integrations.elia.elia_solar_forecast"
 QUARTER_HOUR = dt.timedelta(minutes=15)
@@ -166,7 +167,8 @@ async def test_fetch_rejects_unsupported_resolution():
 
 
 def test_source_can_be_created_from_settings():
-    source = TimeseriesSource.create({"type": "elia_solar_forecast", "region": "WestVlaanderen"})
+    with with_integrations({"type": "elia"}):
+        source = TimeseriesSource.create({"type": "elia_solar_forecast", "region": "WestVlaanderen"})
 
     assert isinstance(source, EliaSolarForecastSource)
     assert source.region == "WestVlaanderen"
@@ -183,13 +185,14 @@ def test_settings_reject_legacy_region_name():
 
 
 def test_directive_source_takes_it_from_settings():
-    source = TimeseriesSource.create(
-        {
-            "type": "directive",
-            "source": {"type": "elia_solar_forecast", "region": "Antwerpen"},
-            "boundaries": [0, 3, 12, 40],
-        }
-    )
+    with with_integrations({"type": "elia"}):
+        source = TimeseriesSource.create(
+            {
+                "type": "directive",
+                "source": {"type": "elia_solar_forecast", "region": "Antwerpen"},
+                "boundaries": [0, 3, 12, 40],
+            }
+        )
 
     assert isinstance(source, DirectiveSource)
     assert isinstance(source.source, EliaSolarForecastSource)

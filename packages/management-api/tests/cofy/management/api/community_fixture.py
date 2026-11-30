@@ -1,4 +1,4 @@
-"""A community using every kind of reference, for the resource, secret and usage tests."""
+"""A community using every kind of reference, for the resource, integration and usage tests."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from cofy.api import generate_keypair
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from cofy.management.api.integrations import IntegrationsRouter
 from cofy.management.api.modules import ModulesRouter
 from cofy.management.api.resources import ResourcesRouter
-from cofy.management.api.secrets import SecretsRouter
 from cofy.management.errors import EXCEPTION_HANDLERS
+from cofy.management.persitance.file.integrations import FileIntegrationsPersistence
 from cofy.management.persitance.file.modules import FileModulesPersistence
 from cofy.management.persitance.file.resources import FileResourcesPersistence
-from cofy.management.persitance.file.secrets import FileSecretsPersistence
 
 from ..access_fixture import log_in_as_system_admin
 from ..allowed_fixture import allowed_in, include_catalogs
@@ -29,12 +29,14 @@ def ref(name: str) -> dict:
 
 
 def write_community(path: Path) -> None:
-    """Two secrets - one used by a source resource, one by nothing - two sources, and a module using one."""
+    """Two integrations - one sources read from, one nothing does - two sources, and a module using one."""
     community = {
         "type": "cofy_api",
-        "secrets": [
-            {"name": "entsoe_key", "description": "ENTSO-E", "value": "secret-key"},
-            {"name": "spare_key", "value": "spare-secret"},
+        "integrations": [
+            {"type": "entsoe", "description": "ENTSO-E", "api_key": {"value": "secret-key"}},
+            {"type": "energyid", "api_key": {"value": "spare-secret"}},
+            {"type": "energy_cost"},
+            {"type": "demo"},
         ],
         "resources": [
             {
@@ -42,14 +44,15 @@ def write_community(path: Path) -> None:
                 "name": "day_ahead",
                 "value": {
                     "type": "entsoe_day_ahead",
-                    "api_key": {"type": "secret", "name": "entsoe_key"},
                     "country_code": "BE",
                 },
             },
             {
                 "type": "source",
                 "name": "unused",
-                "value": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
+                "value": {
+                    "type": "entsoe_day_ahead",
+                },
             },
         ],
         "modules": [{"type": "tariff", "name": "spot", "source": ref("day_ahead")}],
@@ -60,16 +63,16 @@ def write_community(path: Path) -> None:
 def client_for(path: Path) -> TestClient:
     app = FastAPI(exception_handlers=EXCEPTION_HANDLERS)
     log_in_as_system_admin(app)
-    modules, resources, secrets = (
+    modules, resources, integrations = (
         FileModulesPersistence(path),
         FileResourcesPersistence(path),
-        FileSecretsPersistence(path),
+        FileIntegrationsPersistence(path),
     )
     allowed = allowed_in(path)
     app.include_router(ModulesRouter(modules, allowed).router)
     app.include_router(ResourcesRouter(resources, modules, allowed).router)
-    app.include_router(SecretsRouter(secrets, modules, resources, ENCRYPTION_KEY).router)
-    include_catalogs(app, allowed)
+    app.include_router(IntegrationsRouter(integrations, modules, resources, allowed, ENCRYPTION_KEY).router)
+    include_catalogs(app, allowed, path)
     return TestClient(app, raise_server_exceptions=False)
 
 

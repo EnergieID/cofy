@@ -57,8 +57,8 @@ type: tariff
 name: kiwatt
 source:
   type: entsoe_day_ahead
+  integration: { type: resource, name: entsoe }
   country_code: BE
-  api_key: { type: secret, name: entsoe_key }
 formats:
   - type: kiwatt
 ```

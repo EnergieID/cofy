@@ -10,6 +10,10 @@ export type CommunityState = components["schemas"]["CommunityState"];
 /** A community's state, with the revision saved and the one its API runs. */
 export type CommunityStatus = components["schemas"]["CommunityStatus"];
 
+/** Whether an integration works with its settings. */
+export type IntegrationStatus = components["schemas"]["IntegrationStatus"];
+
+
 /** What may be done to a subject: seeing it, or changing it. */
 export type Action = components["schemas"]["Action"];
 
@@ -34,8 +38,11 @@ export type GrantInfo = components["schemas"]["GrantInfo"];
 /** A grant as written. */
 export type GrantBody = components["schemas"]["GrantBody"];
 
-/** A module type or resource kind a community may configure, with the JSON Schema for its settings. */
+/** A module type, resource kind or integration type a community may configure, with the JSON Schema for its settings. */
 export type CatalogEntry = components["schemas"]["CatalogEntry"];
+
+/** Something an integration offers: a kind of resource, or one type of what a kind holds - a type of source, say. */
+export type Offer = components["schemas"]["Offer"];
 
 /**
  * A module's settings as stored.
@@ -78,12 +85,6 @@ export interface TypeId {
   type: string;
 }
 
-/** A secret as reported: everything but its value, which is never sent back. */
-export type SecretInfo = components["schemas"]["SecretInfo"];
-
-/** A secret as written: its value replaces the stored one. */
-export type SecretBody = components["schemas"]["SecretBody"];
-
 /** An API token as reported: everything but its key, which is only reported once, on creation. */
 export type TokenInfo = components["schemas"]["TokenDetails"];
 
@@ -113,10 +114,35 @@ export interface ResourceRef {
   name: string;
 }
 
-/** What a credential field holds: a reference to one of the community's secrets. */
-export interface SecretRef {
-  type: "secret";
-  name: string;
+/**
+ * An integration's settings as stored: a connection to an outside system, referred to by its name, or by its type
+ * when it has none.
+ *
+ * Opaque beyond its identity, for the same reason as {@link ModuleSettings}: its fields depend on its type, which its
+ * {@link CatalogEntry} describes. Its secrets are only read as the ids of the ones stored, which keep them.
+ */
+export interface IntegrationSettings {
+  type: string;
+  name?: string | null;
+  description?: string | null;
+  [field: string]: unknown;
+}
+
+/** The name an integration is referred to by: its own, or its type. */
+export function integrationName(integration: IntegrationSettings): string {
+  return integration.name ?? integration.type;
+}
+
+/** What a secret field holds: the id of the one stored, which keeps it, and a value typed, which replaces it. */
+export interface SecretValue {
+  stored?: string;
+  value?: string;
+}
+
+/** What a field referencing an integration holds: its name, or nothing for the one named after the field's type. */
+export interface IntegrationRef {
+  type?: "integration";
+  name?: string | null;
 }
 
 /**

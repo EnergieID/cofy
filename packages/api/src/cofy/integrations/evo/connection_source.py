@@ -6,7 +6,7 @@ import polars as pl
 from fastapi import Query
 from pydantic import Field
 
-from cofy.api import Secret, ValidationFailedError
+from cofy.api import IntegrationRef, ValidationFailedError, integration_field
 from cofy.modules.timeseries import (
     CONSUMPTION,
     INJECTION,
@@ -17,7 +17,7 @@ from cofy.modules.timeseries import (
     Timeseries,
 )
 
-from .client import EVO_BASE_URL, EvoClient
+from .integration import EvoIntegration, EvoIntegrationSettings
 
 EAN_PATTERN = r"^\d{18}$"
 
@@ -30,11 +30,8 @@ class EvoConnectionSourceSettings(EnergyBalanceSourceSettings):
         pattern=EAN_PATTERN,
         description="The EAN code of the connection. When empty, each request picks one.",
     )
-    credentials: Secret = Field(description="The service account key, in JSON, that EvO (Energie van Ons) provided.")
-    base_url: str = Field(
-        EVO_BASE_URL,
-        description="The address of EvO's Connection Usage Service. Only change it to use another environment.",
-        json_schema_extra={"x-advanced": True},
+    integration: IntegrationRef[EvoIntegrationSettings] = integration_field(
+        "The EvO integration to read the connection with."
     )
 
 
@@ -46,22 +43,20 @@ class EvoConnectionSource(EnergyBalanceSource):
 
     def __init__(
         self,
-        credentials: str,
+        integration: EvoIntegration,
         ean: str | None = None,
-        base_url: str = EVO_BASE_URL,
         cache: CacheSettings | None = None,
     ) -> None:
         """The energy one connection takes from the grid and gives to it, in kWh per quarter-hour.
 
         Args:
-            credentials: Google service-account credentials JSON provided by EvO.
+            integration: The EvO account to read the connection with.
             ean: EAN18 code of the connection; when None, each fetch passes one as `ean`.
-            base_url: Base URL of the Connection Usage Service.
             cache: Cache what this source fetches, see `TimeseriesSource`.
         """
         super().__init__(cache=cache)
         self.ean = ean
-        self.client = EvoClient(credentials, base_url)
+        self.client = integration.client
 
     def _balance(self, record: dict) -> tuple[float, float]:
         """The consumption and injection of a record, in kWh."""

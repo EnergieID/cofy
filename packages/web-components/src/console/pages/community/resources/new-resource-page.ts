@@ -1,6 +1,6 @@
 import { css, html } from "lit";
 import type { TemplateResult } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import type { Crumb } from "../../../../index.js";
 
 import { nativeStyles } from "../../../../index.js";
@@ -8,7 +8,7 @@ import "../../../../index.js";
 
 import { CofyCommunityPage } from "../cofy-community-page.js";
 
-/** Add a resource to a community. */
+/** Add community data of one kind - and, for a kind holding several types, one type - to a community. */
 @customElement("cofy-new-resource-page")
 export class CofyNewResourcePage extends CofyCommunityPage {
   public static override styles = [
@@ -20,20 +20,24 @@ export class CofyNewResourcePage extends CofyCommunityPage {
     `,
   ];
 
+  @property({ type: String }) public kind = "";
+  @property({ type: String }) public type = "";
+
   protected override crumbs(): Crumb[] {
-    return this.sectionTrail("resources", { label: this.t("newResource.crumb") });
+    return this.sectionTrail("integrations", { label: this.t("newResource.crumb", { type: this.type || this.kind }) });
   }
 
   protected override content(): TemplateResult {
-    return html`
-      <section>
-        <cofy-resource-create
-          .slug=${this.slug}
-          @resource-created=${(): void => this.routes.navigate("resources", { slug: this.slug })}
-          @create-cancelled=${(): void => this.routes.navigate("resources", { slug: this.slug })}
-        ></cofy-resource-create>
-      </section>
-    `;
+    const back = (): void => this.routes.navigate("integrations", { slug: this.slug });
+    return html`<section>
+      <cofy-resource-create
+        .slug=${this.slug}
+        .kind=${this.kind}
+        .held=${this.type}
+        @resource-created=${back}
+        @create-cancelled=${back}
+      ></cofy-resource-create>
+    </section>`;
   }
 }
 

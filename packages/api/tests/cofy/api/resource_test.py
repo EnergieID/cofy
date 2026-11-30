@@ -17,13 +17,21 @@ def ref(name: str) -> dict:
     return {"type": "resource", "name": name}
 
 
-def entsoe(api_key: str = "key", country_code: str = "BE") -> dict:
-    return {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": api_key}, "country_code": country_code}
+def entsoe(integration: str = "entsoe", country_code: str = "BE") -> dict:
+    return {"type": "entsoe_day_ahead", "integration": {"name": integration}, "country_code": country_code}
+
+
+INTEGRATIONS = [
+    {"type": "entsoe", "api_key": {"value": "real-key"}},
+    {"type": "entsoe", "name": "empty", "api_key": {"value": ""}},
+    {"type": "energyid", "api_key": {"value": "real-key"}},
+    {"type": "energy_cost"},
+    {"type": "demo"},
+]
 
 
 def config(modules: list[dict], resources: list[dict]) -> dict:
-    secrets = [{"name": "key", "value": "real-key"}, {"name": "empty", "value": ""}]
-    return {"type": "cofy_api", "modules": modules, "resources": resources, "secrets": secrets}
+    return {"type": "cofy_api", "modules": modules, "resources": resources, "integrations": INTEGRATIONS}
 
 
 def module(module_type: str, name: str, source: dict) -> dict:
@@ -63,7 +71,9 @@ def test_a_source_resource_is_built_once_and_shared_by_every_reference():
 
 
 def test_an_unreferenced_resource_is_not_built():
-    create(config([], [{"type": "source", "name": "unused", "value": entsoe(api_key="empty")}]))  # would raise if built
+    create(
+        config([], [{"type": "source", "name": "unused", "value": entsoe(integration="empty")}])
+    )  # would raise if built
 
 
 def test_a_tariff_resource_fills_every_tariff_referencing_it():
@@ -111,12 +121,11 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
                     "name": "wind",
                     "value": {
                         "type": "energyid_production",
-                        "api_key": {"type": "secret", "name": "key"},
                         "record_id": "r",
                     },
                 }
             ],
-            "'wind' holds a energyid_production source, where one of demo_price, energy_cost, entsoe_day_ahead is expected",
+            "'wind' holds an energyid_production source, where one of demo_price, energy_cost, entsoe_day_ahead is expected",
         ),
         (
             [module("tariff", "prices", ref("dynamic"))],
@@ -173,7 +182,7 @@ def test_a_configuration_with_references_round_trips():
 
     dumped = settings.model_dump(exclude_none=True, round_trip=True)
     assert dumped["modules"][0]["source"] == ref("day_ahead")
-    assert dumped["resources"][0]["value"]["api_key"] == {"type": "secret", "name": "key"}
+    assert dumped["resources"][0]["value"]["integration"] == {"type": "integration", "name": "entsoe"}
     assert CofyAPISettings.model_validate(dumped) == settings
 
 
@@ -197,13 +206,16 @@ def test_a_resource_referencing_another_one_fits_where_the_one_it_ends_at_fits()
     wind = {
         "type": "source",
         "name": "wind",
-        "value": {"type": "energyid_production", "api_key": {"type": "secret", "name": "key"}, "record_id": "r"},
+        "value": {
+            "type": "energyid_production",
+            "record_id": "r",
+        },
     }
     alias = {"type": "source", "name": "alias", "value": ref("prices")}
     prices = {"type": "source", "name": "prices", "value": entsoe()}
 
     CofyAPISettings.model_validate(config([module("tariff", "spot", ref("alias"))], [alias, prices]))
-    with pytest.raises(ValidationError, match="'alias' holds a energyid_production source"):
+    with pytest.raises(ValidationError, match="'alias' holds an energyid_production source"):
         CofyAPISettings.model_validate(
             config([module("tariff", "spot", ref("alias"))], [alias | {"value": ref("wind")}, wind])
         )

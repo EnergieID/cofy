@@ -63,7 +63,8 @@ export class CofyAnyForm extends CofyFormField {
   public override render(): TemplateResult {
     const node = deref(this.schema, this.root);
     const label = this.label || fieldLabel(this.schema, this.pointer);
-    const description = this.description || fieldDescription(this.schema) || fieldDescription(node);
+    // A secret's own description says what a secret is, not what this one is for.
+    const description = this.description || fieldDescription(this.schema) || (node["x-secret"] === true ? "" : fieldDescription(node));
 
     const match = this.fieldRegistry.getFirstMatch(node, this.root);
     const asYaml = match?.asYaml ?? "never";

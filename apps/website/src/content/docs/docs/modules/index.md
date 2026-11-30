@@ -35,9 +35,11 @@ name: entsoe
 display_name: Day-ahead prices
 source:
   type: entsoe_day_ahead
+  integration: { type: resource, name: entsoe }
   country_code: BE
-  api_key: { type: secret, name: entsoe_key }
 ```
+
+The source's `integration` refers to an [integration](/docs/sources/#integrations-and-credentials) the community has, here one named `entsoe`.
 
 In a [settings file](/docs/self-host/settings-file/), each module is an entry of the `modules` list:
 

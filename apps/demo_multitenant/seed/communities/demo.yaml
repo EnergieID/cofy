@@ -5,6 +5,9 @@ auth:
     name: demo
   type: token
 description: Modular cloud API for energy data
+integrations:
+- type: energy_cost
+- type: demo
 modules:
 - description: Our dynamic tariff tracking the Belpex.
   name: dynamic

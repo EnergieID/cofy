@@ -139,16 +139,10 @@ def test_one_broken_community_leaves_the_others_alone(tmp_path: Path):
 
 
 def with_encrypted_secret(settings: dict, public_key: str) -> dict:
-    """*settings* with a source that needs an encrypted secret."""
+    """*settings* with a source whose integration holds an encrypted secret."""
     return settings | {
-        "secrets": [{"name": "entsoe_key", "encrypted": encrypt_secret("real", public_key)}],
-        "resources": [
-            {
-                "type": "source",
-                "name": "prices",
-                "value": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
-            }
-        ],
+        "integrations": [{"type": "entsoe", "api_key": {"encrypted": encrypt_secret("real", public_key)}}],
+        "resources": [{"type": "source", "name": "prices", "value": {"type": "entsoe_day_ahead"}}],
         "modules": [{"type": "tariff", "name": "spot", "source": {"type": "resource", "name": "prices"}}],
     }
 
@@ -167,7 +161,7 @@ def test_encrypted_secrets_dont_build_without_the_runners_key(tmp_path: Path, ca
     client = refreshed(CommunityRunner(tmp_path))
 
     assert client.get("/demo/health").status_code == 503
-    assert "'entsoe_key' is encrypted, but no key was given" in caplog.text
+    assert "is encrypted, but no key was given" in caplog.text
 
 
 def test_a_removed_community_is_no_longer_served(tmp_path: Path):

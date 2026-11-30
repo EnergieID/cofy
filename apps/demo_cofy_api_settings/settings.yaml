@@ -11,6 +11,12 @@ auth:
       description: Demo User
       key: demo
 
+# The outside systems the sources read from, each named after its type unless given a name. The demo data needs no
+# settings, nor does computing prices from a tariff.
+integrations:
+  - type: demo
+  - type: energy_cost
+
 # Values configured once and referenced by name with `{type: resource, name: ...}` wherever one of their kind fits.
 resources:
   # A shared source is built once, so the modules referencing it share its data.

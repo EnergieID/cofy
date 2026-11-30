@@ -25,9 +25,13 @@ A **module** is one thing a community's API can do. You switch on only the modul
 
 Each module has [its own page](/docs/modules/).
 
+## Integration
+
+An **integration** is a connection to an outside system, such as ENTSO-E or EnergyID. It is configured once with its credentials, and shared by every source reading from it.
+
 ## Source
 
-A **source** is where a module gets its data from, such as EnergyID meter data, ENTSO-E day-ahead prices, or Elia and NED solar forecasts. Each module only accepts sources that fit it: a tariff module only takes prices, for example. [Sources](/docs/sources/) lists them all.
+A **source** is where a module gets its data from, such as EnergyID meter data, ENTSO-E day-ahead prices, or Elia and NED solar forecasts. Most sources read from an [integration](#integration); others, such as simultaneity, are calculated from other sources. Each module only accepts sources that fit it: a tariff module only takes prices, for example. [Sources](/docs/sources/) lists them all.
 
 ## Format
 
@@ -35,7 +39,7 @@ A **format** is the shape a module serves its data in. Most modules can offer th
 
 ## Resource
 
-A **resource** is something configured once and used in several places, such as a source that several modules share. A shared source is fetched once, so every module using it shares its cache.
+A **resource** is something configured once and used in several places, such as an integration, or a source that several modules share. A shared source is fetched once, so every module using it shares its cache. The rest is **community data**: what the community keeps itself, such as its tariffs or members.
 
 ## Secret
 

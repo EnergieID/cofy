@@ -91,12 +91,12 @@ def test_every_global_role_carries_permissions():
     assert set(GLOBAL_ROLE_PERMISSIONS) == set(GlobalRole)
 
 
-def test_a_community_editor_can_see_their_community_and_manage_its_modules_resources_and_secrets():
+def test_a_community_editor_can_see_their_community_and_manage_its_modules_resources_and_integrations():
     assert ROLE_PERMISSIONS[Role.community_editor] == {
         Permission(action=Action.read, subject=Subject.community),
         *(
             Permission(action=action, subject=subject)
-            for subject in (Subject.modules, Subject.resources, Subject.secrets)
+            for subject in (Subject.modules, Subject.resources, Subject.integrations)
             for action in Action
         ),
     }

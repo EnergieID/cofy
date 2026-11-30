@@ -31,11 +31,12 @@ Create an app.py file with a minimal COFY API:
 
 ```python
 from cofy.api import CofyAPI
-from cofy.integrations.entsoe import EntsoeDayAheadTariffSource
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
 from cofy.modules.tariff import TariffModule
 
 app = CofyAPI()
-app.register_module(TariffModule(source=EntsoeDayAheadTariffSource(api_key="YOUR_ENTSOE_KEY"), name="entsoe"))
+source = EntsoeDayAheadTariffSource(EntsoeIntegration("YOUR_ENTSOE_KEY"))
+app.register_module(TariffModule(source=source, name="entsoe"))
 ```
 
 Run it, with FastAPI's development server - `fastapi[standard]` brings it, COFY doesn't:
@@ -164,7 +165,9 @@ secrets:
 modules:
   - type: tariff
     name: prices
-    source: { type: entsoe_day_ahead, api_key: { type: secret, name: entsoe_key } }
+    source:
+      type: entsoe_day_ahead
+      integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
 ```
 
 A secret can be given `encrypted` instead of as its `value`, encrypted with `encrypt_secret(value, public_key)` for a key
@@ -177,16 +180,22 @@ from Python, objects take the value itself, as before.
 
 ## Resources
 
-A value used in several places - a source, a tariff - can be configured once as a named resource and referenced by name
-wherever one of its kind fits. A referenced source is built once, so every module referencing it shares its cache.
+A value used in several places - an integration, a source, a tariff - can be configured once as a named resource and
+referenced by name wherever one of its kind fits. A referenced source is built once, so every module referencing it
+shares its cache; a referenced integration is built once, so every source reading from it shares its connection.
 
 ```yaml
 resources:
+  - type: integration
+    name: entsoe
+    value:
+      type: entsoe
+      api_key: { type: secret, name: entsoe_key }
   - type: source
     name: day_ahead
     value:
       type: entsoe_day_ahead
-      api_key: { type: secret, name: entsoe_key }
+      integration: { type: resource, name: entsoe }
       cache: {}
 
 modules:

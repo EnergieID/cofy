@@ -32,9 +32,12 @@ def tmp_data(tmp_path: Path):
     """Return a temp directory pre-populated with a single community 'test'."""
     community = {
         "type": "cofy_api",
-        "secrets": [
-            {"name": "entsoe_key", "value": "secret-key"},
-            {"name": "other_key", "value": "other-secret"},
+        "integrations": [
+            {"type": "entsoe", "api_key": {"value": "secret-key"}},
+            {"type": "entsoe", "name": "other", "api_key": {"value": "other-secret"}},
+            {"type": "energy_cost"},
+            {"type": "demo"},
+            {"type": "elia"},
         ],
         "modules": [
             {
@@ -46,7 +49,6 @@ def tmp_data(tmp_path: Path):
                 "name": "spot",
                 "source": {
                     "type": "entsoe_day_ahead",
-                    "api_key": {"type": "secret", "name": "entsoe_key"},
                     "country_code": "BE",
                 },
             },
@@ -86,12 +88,11 @@ def test_all_returns_existing_modules(client: TestClient):
 
 
 def test_all_includes_subtype_fields(client: TestClient):
-    """Source-specific fields must appear in the response, with secrets by name."""
+    """Source-specific fields must appear in the response."""
     r = client.get("/management/communities/test/modules")
     assert r.status_code == 200
     tariff = next(m for m in r.json() if m["type"] == "tariff")
-    assert tariff["source"]["api_key"] == {"type": "secret", "name": "entsoe_key"}
-    assert tariff["source"]["country_code"] == "BE"
+    assert tariff["source"] == {"type": "entsoe_day_ahead", "country_code": "BE"}
 
 
 def test_all_unknown_community_returns_404(client: TestClient):
@@ -113,8 +114,7 @@ def test_get_preserves_source_fields(client: TestClient):
     r = client.get("/management/communities/test/modules/tariff/spot")
     assert r.status_code == 200
     source = r.json()["source"]
-    assert source["type"] == "entsoe_day_ahead"
-    assert source["api_key"] == {"type": "secret", "name": "entsoe_key"}
+    assert source == {"type": "entsoe_day_ahead", "country_code": "BE"}
 
 
 def test_get_never_leaks_the_stored_secret(client: TestClient, tmp_data: Path):
@@ -132,7 +132,6 @@ def test_get_leaves_out_what_was_never_set(client: TestClient):
         "name": "spot",
         "source": {
             "type": "entsoe_day_ahead",
-            "api_key": {"type": "secret", "name": "entsoe_key"},
             "country_code": "BE",
         },
     }
@@ -214,7 +213,7 @@ def test_create_persists_source_settings(client: TestClient, tmp_data: Path):
         "name": "new_spot",
         "source": {
             "type": "entsoe_day_ahead",
-            "api_key": {"type": "secret", "name": "other_key"},
+            "integration": {"type": "integration", "name": "other"},
             "country_code": "NL",
         },
     }
@@ -224,7 +223,7 @@ def test_create_persists_source_settings(client: TestClient, tmp_data: Path):
     saved = _read_modules(tmp_data)
     new_module = next((m for m in saved if m["name"] == "new_spot"), None)
     assert new_module is not None
-    assert new_module["source"]["api_key"] == {"type": "secret", "name": "other_key"}
+    assert new_module["source"]["integration"] == {"type": "integration", "name": "other"}
     assert new_module["source"]["country_code"] == "NL"
 
 
@@ -237,18 +236,18 @@ def test_put_replaces_module(client: TestClient, tmp_data: Path):
         "name": "spot",
         "source": {
             "type": "entsoe_day_ahead",
-            "api_key": {"type": "secret", "name": "other_key"},
+            "integration": {"type": "integration", "name": "other"},
             "country_code": "DE",
         },
     }
     r = client.put("/management/communities/test/modules/tariff/spot", json=payload)
     assert r.status_code == 200
-    assert r.json()["source"]["api_key"] == {"type": "secret", "name": "other_key"}
+    assert r.json()["source"]["integration"] == {"type": "integration", "name": "other"}
 
     # Verify file reflects the change
     saved = _read_modules(tmp_data)
     spot = next(m for m in saved if m["name"] == "spot")
-    assert spot["source"]["api_key"] == {"type": "secret", "name": "other_key"}
+    assert spot["source"]["integration"] == {"type": "integration", "name": "other"}
     assert spot["source"]["country_code"] == "DE"
 
 
@@ -308,7 +307,9 @@ def test_put_rejects_body_name_mismatch(client: TestClient, tmp_data: Path):
     payload = {
         "type": "tariff",
         "name": "renamed",
-        "source": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
+        "source": {
+            "type": "entsoe_day_ahead",
+        },
     }
     r = client.put("/management/communities/test/modules/tariff/spot", json=payload)
     assert r.status_code == 422
@@ -362,26 +363,29 @@ def test_replace_rejects_collision_with_a_different_existing_module(tmp_data: Pa
     assert sum(1 for m in saved if m["type"] == "billing" and m["name"] == "default") == 1  # no duplicate
 
 
-# ── secrets ───────────────────────────────────────────────────────────────
+# ── integrations ──────────────────────────────────────────────────────────
 
 
-def test_put_naming_an_unknown_secret_is_rejected_and_stores_nothing(client: TestClient, tmp_data: Path):
+def test_put_naming_an_unknown_integration_is_rejected_and_stores_nothing(client: TestClient, tmp_data: Path):
     before = (tmp_data / "test.yaml").read_text()
     payload = {
         "type": "tariff",
         "name": "spot",
-        "source": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "missing"}},
+        "source": {
+            "type": "entsoe_day_ahead",
+            "integration": {"type": "integration", "name": "missing"},
+        },
     }
 
     r = client.put("/management/communities/test/modules/tariff/spot", json=payload)
 
     assert r.status_code == 422
-    assert "unknown secret 'missing'" in r.json()["detail"]
+    assert "unknown integration 'missing'" in r.json()["detail"]
     assert (tmp_data / "test.yaml").read_text() == before
 
 
-def test_a_module_never_holds_a_secret_value(client: TestClient, tmp_data: Path):
-    """Editing a module sends it back as read, so it can't carry - or blank out - a credential."""
+def test_editing_a_module_leaves_the_secrets_of_its_integration_alone(client: TestClient, tmp_data: Path):
+    """A module only refers to its integration, so editing it can't carry - or blank out - a credential."""
     stored = client.get("/management/communities/test/modules/tariff/spot").json()
     stored["display_name"] = "Spot prices"
 
@@ -389,10 +393,7 @@ def test_a_module_never_holds_a_secret_value(client: TestClient, tmp_data: Path)
 
     assert r.status_code == 200
     assert "secret-key" in (tmp_data / "test.yaml").read_text()  # the secret itself is untouched
-    assert next(m for m in _read_modules(tmp_data) if m["name"] == "spot")["source"]["api_key"] == {
-        "type": "secret",
-        "name": "entsoe_key",
-    }
+    assert "integration" not in next(m for m in _read_modules(tmp_data) if m["name"] == "spot")["source"]
 
 
 def test_put_switching_source_type_stores_the_payload_as_sent(client: TestClient, tmp_data: Path):
@@ -409,7 +410,7 @@ def test_put_switching_source_type_stores_the_payload_as_sent(client: TestClient
 
     spot = next(m for m in _read_modules(tmp_data) if m["name"] == "spot")
     assert spot["source"]["type"] == "energy_cost"
-    assert "api_key" not in spot["source"]
+    assert set(spot["source"]) == {"type", "tariff"}
 
 
 # ── module types that may not be stored ───────────────────────────────────
@@ -444,7 +445,9 @@ def test_create_rejects_a_type_the_community_is_not_allowed(client: TestClient, 
         json={
             "type": "tariff",
             "name": "new",
-            "source": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
+            "source": {
+                "type": "entsoe_day_ahead",
+            },
         },
     )
 
@@ -461,7 +464,9 @@ def test_put_rejects_a_type_the_community_is_not_allowed(client: TestClient, tmp
         json={
             "type": "tariff",
             "name": "spot",
-            "source": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
+            "source": {
+                "type": "entsoe_day_ahead",
+            },
         },
     )
 

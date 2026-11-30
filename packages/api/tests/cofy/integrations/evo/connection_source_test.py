@@ -10,10 +10,10 @@ from google.auth.exceptions import RefreshError
 from pydantic import ValidationError
 
 from cofy.api import SourceError, SourceUnauthorizedError, ValidationFailedError
-from cofy.integrations.evo import EvoAllocationSource, EvoForecastSource
+from cofy.integrations.evo import EvoAllocationSource, EvoForecastSource, EvoIntegration
 from cofy.integrations.evo.client import EVO_MAX_RANGE, EVO_TIMEOUT
 from cofy.modules.timeseries import TimeseriesSource
-from tests.cofy.secrets import with_secrets
+from tests.cofy.integrations_context import with_integrations
 
 CLIENT = "cofy.integrations.evo.client"
 EAN = "541234567890123456"
@@ -54,7 +54,7 @@ def id_token():
 
 
 def test_requests_id_token_for_connection_usage_service(id_token):
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
     id_token.from_service_account_info.assert_not_called()
 
     assert source.client.credentials is id_token.from_service_account_info.return_value
@@ -65,7 +65,7 @@ def test_requests_id_token_for_connection_usage_service(id_token):
 
 @pytest.mark.asyncio
 async def test_fetches_all_pages_of_forecasts(id_token):
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS, base_url=BASE_URL)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
 
     with patch(f"{CLIENT}.requests.get", side_effect=[response(200, FIRST_PAGE), response(200, LAST_PAGE)]) as get:
         result = await source.fetch_timeseries(START, END, QUARTER)
@@ -90,7 +90,7 @@ async def test_fetches_all_pages_of_forecasts(id_token):
 
 @pytest.mark.asyncio
 async def test_allocations_are_what_is_taken_and_fed(id_token):
-    source = EvoAllocationSource(ean=EAN, credentials=CREDENTIALS, base_url=BASE_URL)
+    source = EvoAllocationSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
     page = {
         "data": [
             {"delivery_start": "2026-01-01T00:00:00Z", "amount_take_kwh": "2.5", "amount_feed_kwh": "0.000"},
@@ -109,7 +109,7 @@ async def test_allocations_are_what_is_taken_and_fed(id_token):
 
 @pytest.mark.asyncio
 async def test_a_long_range_is_requested_in_parts(id_token):
-    source = EvoAllocationSource(ean=EAN, credentials=CREDENTIALS, base_url=BASE_URL)
+    source = EvoAllocationSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
     end = START + 2 * EVO_MAX_RANGE + dt.timedelta(days=1)
 
     with patch(f"{CLIENT}.requests.get", return_value=response(200, EMPTY)) as get:
@@ -124,7 +124,7 @@ async def test_a_long_range_is_requested_in_parts(id_token):
 
 @pytest.mark.asyncio
 async def test_without_an_ean_each_fetch_passes_one(id_token):
-    source = EvoForecastSource(credentials=CREDENTIALS, base_url=BASE_URL)
+    source = EvoForecastSource(integration=EvoIntegration(CREDENTIALS, BASE_URL))
 
     assert set(source.extra_args) == {"ean"}
     with patch(f"{CLIENT}.requests.get", return_value=response(200, EMPTY)) as get:
@@ -136,12 +136,12 @@ async def test_without_an_ean_each_fetch_passes_one(id_token):
 
 
 def test_with_an_ean_requests_pass_none(id_token):
-    assert EvoForecastSource(ean=EAN, credentials=CREDENTIALS).extra_args == {}
+    assert EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS)).extra_args == {}
 
 
 @pytest.mark.asyncio
 async def test_empty_response_gives_empty_timeseries(id_token):
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 
     with patch(f"{CLIENT}.requests.get", return_value=response(200, EMPTY)):
         result = await source.fetch_timeseries(START, END, QUARTER)
@@ -151,7 +151,7 @@ async def test_empty_response_gives_empty_timeseries(id_token):
 
 @pytest.mark.asyncio
 async def test_rejected_credentials_raise(id_token):
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 
     with patch(f"{CLIENT}.requests.get", return_value=response(403)), pytest.raises(SourceUnauthorizedError):
         await source.fetch_timeseries(START, END, QUARTER)
@@ -160,7 +160,7 @@ async def test_rejected_credentials_raise(id_token):
 @pytest.mark.asyncio
 async def test_a_refused_key_raises(id_token):
     id_token.from_service_account_info.return_value.refresh.side_effect = RefreshError("invalid_grant")
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 
     with pytest.raises(SourceUnauthorizedError):
         await source.fetch_timeseries(START, END, QUARTER)
@@ -169,7 +169,7 @@ async def test_a_refused_key_raises(id_token):
 @pytest.mark.asyncio
 async def test_an_unreachable_token_service_is_a_source_failure(id_token):
     id_token.from_service_account_info.return_value.refresh.side_effect = RefreshError("unavailable", retryable=True)
-    source = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 
     with pytest.raises(SourceError) as error:
         await source.fetch_timeseries(START, END, QUARTER)
@@ -179,15 +179,15 @@ async def test_an_unreachable_token_service_is_a_source_failure(id_token):
 
 @pytest.mark.asyncio
 async def test_an_unreadable_key_raises():
-    source = EvoForecastSource(ean=EAN, credentials="not json")
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration("not json"))
 
     with pytest.raises(SourceUnauthorizedError):
         await source.fetch_timeseries(START, END, QUARTER)
 
 
 def test_resolutions_and_max_age(id_token):
-    forecast = EvoForecastSource(ean=EAN, credentials=CREDENTIALS)
-    allocation = EvoAllocationSource(ean=EAN, credentials=CREDENTIALS)
+    forecast = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
+    allocation = EvoAllocationSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
 
     assert forecast.supported_resolutions == allocation.supported_resolutions == ["PT15M"]
     assert forecast.max_age == dt.timedelta(hours=1)
@@ -196,14 +196,8 @@ def test_resolutions_and_max_age(id_token):
 
 @pytest.mark.parametrize("source_type", ["evo_forecast", "evo_allocation"])
 def test_create_from_settings(id_token, source_type):
-    with with_secrets(evo_credentials=CREDENTIALS):
-        source = TimeseriesSource.create(
-            {
-                "type": source_type,
-                "credentials": {"type": "secret", "name": "evo_credentials"},
-                "base_url": BASE_URL,
-            }
-        )
+    with with_integrations({"type": "evo", "credentials": {"value": CREDENTIALS}, "base_url": BASE_URL}):
+        source = TimeseriesSource.create({"type": source_type})
 
     assert isinstance(source, EvoForecastSource if source_type == "evo_forecast" else EvoAllocationSource)
     assert source.ean is None
@@ -211,10 +205,8 @@ def test_create_from_settings(id_token, source_type):
 
 
 def test_rejects_an_ean_that_is_not_18_digits():
-    with with_secrets(evo_credentials=CREDENTIALS), pytest.raises(ValidationError):
-        TimeseriesSource.create(
-            {"type": "evo_forecast", "ean": "541", "credentials": {"type": "secret", "name": "evo_credentials"}}
-        )
+    with pytest.raises(ValidationError):
+        TimeseriesSource.create({"type": "evo_forecast", "ean": "541"})
 
 
 @pytest.mark.asyncio
@@ -228,7 +220,7 @@ async def test_connections_fetched_at_once_share_one_token_refresh(id_token):
         credentials.valid = True
 
     credentials.refresh.side_effect = slow_refresh
-    source = EvoForecastSource(credentials=CREDENTIALS)
+    source = EvoForecastSource(integration=EvoIntegration(CREDENTIALS))
 
     with patch(f"{CLIENT}.requests.get", return_value=response(200, EMPTY)) as get:
         await asyncio.gather(
@@ -237,3 +229,22 @@ async def test_connections_fetched_at_once_share_one_token_refresh(id_token):
 
     assert {call.kwargs["headers"]["Authorization"] for call in get.call_args_list} == {"Bearer test-token"}
     credentials.refresh.assert_called_once()
+
+
+def test_sources_of_one_integration_share_its_client(id_token):
+    evo = EvoIntegration(CREDENTIALS)
+
+    assert EvoForecastSource(integration=evo).client is EvoAllocationSource(integration=evo).client
+
+
+@pytest.mark.asyncio
+async def test_checking_the_integration_fetches_a_token(id_token):
+    await EvoIntegration(CREDENTIALS).check()
+
+    id_token.from_service_account_info.return_value.refresh.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_checking_an_integration_with_an_unreadable_key_raises():
+    with pytest.raises(SourceUnauthorizedError):
+        await EvoIntegration("not json").check()

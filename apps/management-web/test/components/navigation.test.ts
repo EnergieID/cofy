@@ -10,10 +10,10 @@ function item(name: ConsoleMenuItem["name"], group: string, label: string, curre
   return { name, group, label, icon: "lock", path, href: path, current };
 }
 
-/** Inside a community, on its secrets. */
+/** Inside a community, on its integrations. */
 const ITEMS = [
   item("communities", "console", "Communities"),
-  item("secrets", "configuration", "Secrets", true),
+  item("integrations", "configuration", "Integrations", true),
   item("grants", "permissions", "Access"),
   item("typeAvailability", "administration", "Allowed types"),
 ];
@@ -42,7 +42,7 @@ describe("cofy-navigation", () => {
 
     expect(groups(element)).toEqual([
       ["General", ["Communities"]],
-      ["Configuration", ["Secrets"]],
+      ["Configuration", ["Integrations"]],
       ["Permissions", ["Access"]],
     ]);
   });
@@ -51,8 +51,8 @@ describe("cofy-navigation", () => {
     const { element } = await mount(menu(MENU_GROUPS), ANN);
 
     const current = element.shadowRoot!.querySelector("a[aria-current=page]")!;
-    expect(current.textContent.trim()).toBe("Secrets");
-    expect(current.getAttribute("href")).toBe("/communities/foo/secrets");
+    expect(current.textContent.trim()).toBe("Integrations");
+    expect(current.getAttribute("href")).toBe("/communities/foo/integrations");
   });
 
   it("lists only the groups it is given", async () => {

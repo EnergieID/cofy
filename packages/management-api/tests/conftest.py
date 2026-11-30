@@ -1,4 +1,4 @@
-"""Importing `cofy.management` builds its FastAPI `app` (and its default file-backed
+"""Importing `cofy.management.main` builds its FastAPI `app` (and its default file-backed
 persistence) at import time, so the data directories, the login configuration, the communities' URL and the key
 secrets are encrypted with must already be set before test collection imports anything from that package - even
 tests that never touch this default, since most tests point their own persistence at a `tmp_path` instead."""

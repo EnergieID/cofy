@@ -7,10 +7,10 @@ from pydantic import ConfigDict, model_validator
 from .docs_router import DocsRouter
 from .errors import EXCEPTION_HANDLERS
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
+from .integration import IntegrationSettings
 from .module import Module, ModuleSettings
 from .references import check_references, resolving
 from .resource import ResourceSettings
-from .secret import SecretSettings
 from .token_auth import Auth, AuthSettings, RedactQueryToken
 from .version import get_installed_version
 
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     AnyModuleSettings = ModuleSettings
     AnyAuthSettings = AuthSettings
     AnyResourceSettings = ResourceSettings
+    AnyIntegrationSettings = IntegrationSettings
 
 DEFAULT_ARGS: dict[str, Any] = {
     "title": "COFY API",
@@ -31,7 +32,7 @@ DEFAULT_ARGS: dict[str, Any] = {
 
 
 class CofyAPISettings(BaseSettingsModel):
-    # A configuration holds its secrets' values, which a validation error would otherwise quote.
+    # A configuration holds its integrations' secrets, which a validation error would otherwise quote.
     model_config = ConfigDict(hide_input_in_errors=True)
 
     type: Literal["cofy_api"] = "cofy_api"
@@ -40,19 +41,19 @@ class CofyAPISettings(BaseSettingsModel):
     revision: int | None = None
     modules: "list[AnyModuleSettings]" = []
     auth: "AnyAuthSettings | None" = None
+    integrations: "list[AnyIntegrationSettings]" = []
     resources: "list[AnyResourceSettings]" = []
-    secrets: list[SecretSettings] = []
 
-    # Resources are only built when referenced, and secrets only revealed, see convert().
-    _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "resources", "secrets"})
+    # Integrations and resources are only built when referenced, see convert().
+    _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "integrations", "resources"})
 
     @model_validator(mode="after")
     def _check_references(self):
-        check_references(self.resources, self.secrets, self.modules, self.auth)
+        check_references(self.resources, self.integrations, self.modules, self.auth)
         return self
 
     def convert(self) -> Any:
-        with resolving(self.resources, self.secrets):
+        with resolving(self.resources, self.integrations):
             return super().convert()
 
 

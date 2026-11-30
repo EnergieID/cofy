@@ -41,13 +41,15 @@ def tmp_data(tmp_path: Path) -> Path:
                 "type": "cofy_api",
                 "title": "Test community",
                 "description": "For tests",
-                "secrets": [{"name": "entsoe_key", "value": API_KEY}],
+                "integrations": [{"type": "entsoe", "name": "entsoe", "api_key": {"value": API_KEY}}],
                 "modules": [
                     {"type": "billing", "name": "default"},
                     {
                         "type": "tariff",
                         "name": "spot",
-                        "source": {"type": "entsoe_day_ahead", "api_key": {"type": "secret", "name": "entsoe_key"}},
+                        "source": {
+                            "type": "entsoe_day_ahead",
+                        },
                     },
                 ],
                 "auth": {"type": "token", "tokens": [{"name": "m2m", "key": TOKEN}]},
@@ -168,7 +170,7 @@ def test_update_leaves_secrets_intact(client: TestClient, tmp_data: Path):
     """The write re-serializes the whole config, so the real value must reach disk again."""
     client.put("/management/communities/test", json={"title": "Renamed"})
 
-    assert _stored(tmp_data)["secrets"] == [{"name": "entsoe_key", "value": API_KEY}]
+    assert _stored(tmp_data)["integrations"] == [{"type": "entsoe", "name": "entsoe", "api_key": {"value": API_KEY}}]
 
 
 def test_update_leaves_the_auth_block_intact(client: TestClient, tmp_data: Path):

@@ -8,12 +8,12 @@ import pytest
 from pydantic import ValidationError
 
 from cofy.api import SourceError, SourceUnauthorizedError
-from cofy.integrations.ned import NedInstallation, NedProductionForecastSource
+from cofy.integrations.ned import NedInstallation, NedIntegration, NedProductionForecastSource
 from cofy.modules.directive import DirectiveModule, DirectiveSource
 from cofy.modules.timeseries import TimeseriesSource
-from tests.cofy.secrets import with_secrets
+from tests.cofy.integrations_context import with_integrations
 
-MODULE = "cofy.integrations.ned.ned_production_forecast"
+MODULE = "cofy.integrations.ned.integration"
 HOUR = dt.timedelta(hours=1)
 QUARTER_HOUR = dt.timedelta(minutes=15)
 START = dt.datetime(2026, 6, 21, 10, tzinfo=dt.UTC)
@@ -76,9 +76,9 @@ async def test_fetch_queries_each_installation():
         return httpx.Response(200, json=hours(0.5) if request.url.params["type"] == "2" else hours(0.1))
 
     with ned(handler):
-        timeseries = await NedProductionForecastSource(api_key="key", installations=[SOLAR, WIND]).fetch_timeseries(
-            START, START + HOUR, HOUR
-        )
+        timeseries = await NedProductionForecastSource(
+            NedIntegration("key"), installations=[SOLAR, WIND]
+        ).fetch_timeseries(START, START + HOUR, HOUR)
 
     assert timeseries.frame["value"].to_list() == [150.0]
     assert timeseries.metadata["unit"] == "kWh"
@@ -97,7 +97,7 @@ async def test_fetch_follows_pages():
         return httpx.Response(200, json=pages[request.url.params["page"]])
 
     with ned(handler):
-        timeseries = await NedProductionForecastSource(api_key="key", installations=[SOLAR]).fetch_timeseries(
+        timeseries = await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
             START, START + HOUR, HOUR
         )
 
@@ -107,7 +107,7 @@ async def test_fetch_follows_pages():
 @pytest.mark.asyncio
 async def test_fetch_raises_on_error():
     with ned(lambda _: httpx.Response(500, text="boom")), pytest.raises(SourceError) as error:
-        await NedProductionForecastSource(api_key="key", installations=[SOLAR]).fetch_timeseries(
+        await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
             START, START + HOUR, HOUR
         )
 
@@ -118,7 +118,7 @@ async def test_fetch_raises_on_error():
 @pytest.mark.asyncio
 async def test_fetch_raises_on_rejected_key():
     with ned(lambda _: httpx.Response(401, text="nope")), pytest.raises(SourceUnauthorizedError):
-        await NedProductionForecastSource(api_key="key", installations=[SOLAR]).fetch_timeseries(
+        await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
             START, START + HOUR, HOUR
         )
 
@@ -126,28 +126,27 @@ async def test_fetch_raises_on_rejected_key():
 @pytest.mark.asyncio
 async def test_fetch_rejects_unsupported_resolution():
     with pytest.raises(ValueError, match="not supported"):
-        await NedProductionForecastSource(api_key="key", installations=[SOLAR]).fetch_timeseries(
+        await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
             START, START + dt.timedelta(days=1), dt.timedelta(days=1)
         )
 
 
 def test_requires_an_installation():
     with pytest.raises(ValueError, match="installation"):
-        NedProductionForecastSource(api_key="key", installations=[])
+        NedProductionForecastSource(NedIntegration("key"), installations=[])
 
 
 def test_source_can_be_created_from_settings():
-    with with_secrets(ned_key="key"):
+    with with_integrations({"type": "ned", "api_key": {"value": "key"}}):
         source = TimeseriesSource.create(
             {
                 "type": "ned_production_forecast",
-                "api_key": {"type": "secret", "name": "ned_key"},
                 "installations": [{"region": "Utrecht", "type": "solar", "peak_power": 100}],
             }
         )
 
     assert isinstance(source, NedProductionForecastSource)
-    assert source.api_key == "key"
+    assert source.integration.api_key == "key"
     assert source.installations == [SOLAR]
 
 
@@ -165,20 +164,18 @@ def test_settings_reject_invalid_installations(installation):
         TimeseriesSource.create(
             {
                 "type": "ned_production_forecast",
-                "api_key": {"type": "secret", "name": "ned_key"},
                 "installations": [installation],
             }
         )
 
 
 def test_directive_source_takes_it_from_settings():
-    with with_secrets(ned_key="key"):
+    with with_integrations({"type": "ned", "api_key": {"value": "key"}}):
         source = TimeseriesSource.create(
             {
                 "type": "directive",
                 "source": {
                     "type": "ned_production_forecast",
-                    "api_key": {"type": "secret", "name": "ned_key"},
                     "installations": [{"region": "Nederland", "type": "wind", "peak_power": 50}],
                 },
                 "boundaries": [5, 10, 20, 30],

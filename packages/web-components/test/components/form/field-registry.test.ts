@@ -43,8 +43,8 @@ describe("defaultFieldRegistry", () => {
     expect(dispatch(schema)).toEqual({ tag: "cofy-const-form", schema });
   });
 
-  it("dispatches a reference to a secret as a secret, ahead of the object it also is", () => {
-    const schema = { type: "object", properties: { type: { const: "secret" }, name: { type: "string" } }, "x-secret": true };
+  it("dispatches a secret as a secret, ahead of the object it also is", () => {
+    const schema = { type: "object", properties: { value: { type: "string" } }, "x-secret": true };
     expect(dispatch(schema)).toEqual({ tag: "cofy-secret-form", schema });
   });
 
@@ -120,9 +120,16 @@ describe("FieldRegistry.getSummary", () => {
     expect(defaultFieldRegistry.getSummary({ type: "string" }, {}, undefined)).toBe("");
   });
 
-  it("summarizes a secret by its name, which is all a form ever holds of it", () => {
+  it("never summarizes a secret, which a form never holds", () => {
     const schema = { type: "object", "x-secret": true };
-    expect(defaultFieldRegistry.getSummary(schema, {}, { type: "secret", name: "entsoe_key" })).toBe("entsoe_key");
+    expect(defaultFieldRegistry.getSummary(schema, {}, { value: "typed" })).toBeUndefined();
+  });
+
+  it("dispatches a reference to an integration ahead of the object it also is, summarized by the one it names", () => {
+    const schema = { type: "object", properties: { name: { type: "string" } }, "x-integration": { type: "evo" } };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-integration-ref-form", schema });
+    expect(defaultFieldRegistry.getSummary(schema, {}, {})).toBe("evo");
+    expect(defaultFieldRegistry.getSummary(schema, {}, { name: "other" })).toBe("other");
   });
 
   it("summarizes an object by its own `type` value, title-cased, read directly rather than scanned from the schema's own const declarations", () => {

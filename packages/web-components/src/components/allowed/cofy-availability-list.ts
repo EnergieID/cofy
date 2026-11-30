@@ -1,31 +1,42 @@
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import type { TypeAvailability } from "@cofy/frontend-sdk";
 
-import "@awesome.me/webawesome/dist/components/scroller/scroller.js";
+import "@awesome.me/webawesome/dist/components/button/button.js";
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 
 import { CofyElement } from "../../cofy-element.js";
-import { tableStyles } from "../../theme/table.js";
+import { cardGridStyles } from "../../theme/card-grid.js";
+import { rowListStyles } from "../../theme/row-list.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
+import "../cards/cofy-collapsible-card.js";
+import { titleCase } from "../form/schema/summary.js";
 import "../layout/cofy-heading.js";
 import "../cofy-problem-details.js";
 import "./cofy-availability-dialog.js";
 import "./cofy-type-label.js";
-import type { TypeAvailability } from "@cofy/frontend-sdk";
+import { groupTypes, typeKey } from "./groups.js";
 
-/** Every type, with which communities may use it, each changed in a dialog - for a system admin. */
+/**
+ * Every type, with which communities may use it, each changed in a dialog - for a system admin.
+ *
+ * A card per integration says where the integration is available, and opens to what it offers; then a card of the other
+ * sources, and one of the module types.
+ */
 @customElement("cofy-availability-list")
 export class CofyAvailabilityList extends CofyElement {
   public static override styles = [
-    tableStyles,
+    cardGridStyles,
+    rowListStyles,
     utilityStyles,
     css`
       :host {
         display: block;
       }
-      td {
-        vertical-align: middle;
+      .summary {
+        color: var(--wa-color-text-quiet);
+        white-space: nowrap;
       }
     `,
   ];
@@ -44,6 +55,7 @@ export class CofyAvailabilityList extends CofyElement {
       return html`<div class="wa-stack">${Array.from({ length: 4 }, () => html`<wa-skeleton></wa-skeleton>`)}</div>`;
     }
 
+    const { integrations, others, modules } = groupTypes(types);
     return html`
       <div class="wa-stack">
         <cofy-heading>
@@ -51,19 +63,26 @@ export class CofyAvailabilityList extends CofyElement {
           <span slot="description">${this.t("availabilityList.description")}</span>
         </cofy-heading>
 
-        <wa-scroller>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">${this.t("availabilityList.columns.type")}</th>
-                <th scope="col">${this.t("availabilityList.columns.availability")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${types.map((type) => this.row(type))}
-            </tbody>
-          </table>
-        </wa-scroller>
+        <div class="cards">
+          ${integrations.map(
+            ({ integration, self, offered }) => html`<cofy-collapsible-card
+              data-integration=${integration}
+              heading=${titleCase(integration)}
+              description=${self?.description ?? ""}
+              .count=${offered.length}
+              ?empty=${offered.length === 0}
+            >
+              ${self === undefined
+                ? nothing
+                : html`<wa-button slot="action" appearance="plain" size="small" @click=${(): void => this.edit(self)}>
+                    ${this.summary(self)}
+                  </wa-button>`}
+              ${this.rows(offered)}
+            </cofy-collapsible-card>`,
+          )}
+          ${this.card("others", this.t("availabilityList.others"), others)}
+          ${this.card("modules", this.t("availabilityList.modules"), modules)}
+        </div>
       </div>
 
       <cofy-availability-dialog
@@ -79,20 +98,29 @@ export class CofyAvailabilityList extends CofyElement {
     `;
   }
 
-  private row(type: TypeAvailability): TemplateResult {
-    return html`
-      <tr
-        data-key=${`${type.group}/${type.type}`}
-        tabindex="0"
-        @click=${(): void => this.edit(type)}
-        @keydown=${(event: KeyboardEvent): void => this.onKeydown(event, type)}
-      >
-        <td>
-          <cofy-type-label group=${type.group} type=${type.type} description=${type.description}></cofy-type-label>
-        </td>
-        <td>${this.summary(type)}</td>
-      </tr>
-    `;
+  private card(key: string, heading: string, types: TypeAvailability[]): TemplateResult | typeof nothing {
+    if (types.length === 0) return nothing;
+    return html`<cofy-collapsible-card data-group=${key} heading=${heading} .count=${types.length}>
+      ${this.rows(types)}
+    </cofy-collapsible-card>`;
+  }
+
+  private rows(types: TypeAvailability[]): TemplateResult | typeof nothing {
+    if (types.length === 0) return nothing;
+    return html`<ul class="rows">
+      ${types.map(
+        (type) => html`<li
+          data-key=${typeKey(type)}
+          role="button"
+          tabindex="0"
+          @click=${(): void => this.edit(type)}
+          @keydown=${(event: KeyboardEvent): void => this.onKeydown(event, type)}
+        >
+          <cofy-type-label type=${type.type} description=${type.description}></cofy-type-label>
+          <span class="summary wa-caption-s">${this.summary(type)}</span>
+        </li>`,
+      )}
+    </ul>`;
   }
 
   /** Where a type is available: by default, and how many communities are an exception to that. */

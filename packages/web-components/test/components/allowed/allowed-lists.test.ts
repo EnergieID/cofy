@@ -17,8 +17,18 @@ interface Server {
 function server(): Server {
   return {
     availability: [
-      { group: "source", type: "entsoe_day_ahead", description: "", default: true, exceptions: [] },
-      { group: "resource", type: "tariff", description: "An energy cost tariff.", default: false, exceptions: ["test"] },
+      { group: "integration", type: "entsoe", description: "ENTSO-E", integration: "entsoe", default: true, exceptions: [] },
+      { group: "source", type: "entsoe_day_ahead", description: "", integration: "entsoe", default: true, exceptions: [] },
+      {
+        group: "resource",
+        type: "tariff",
+        description: "An energy cost tariff.",
+        integration: "energy_cost",
+        default: false,
+        exceptions: ["test"],
+      },
+      { group: "source", type: "directive", description: "Steps", integration: null, default: true, exceptions: [] },
+      { group: "module", type: "billing", description: "Bills", integration: null, default: true, exceptions: [] },
     ],
     writes: [],
   };
@@ -41,10 +51,11 @@ function stubApi(state: Server): ApiClient {
     if (path === "/management/allowed-types") return respond(state.availability);
     if (path === "/management/communities/test/allowed-types") {
       return respond(
-        state.availability.map(({ group, type, description, default: isDefault, exceptions }) => ({
+        state.availability.map(({ group, type, description, integration, default: isDefault, exceptions }) => ({
           group,
           type,
           description,
+          integration,
           allowed: isDefault !== exceptions!.includes("test"),
         })),
       );
@@ -78,7 +89,7 @@ async function mount<T extends HTMLElement & { updateComplete: Promise<unknown> 
 }
 
 function row(element: HTMLElement, type: string): HTMLElement {
-  return element.shadowRoot!.querySelector<HTMLElement>(`tr[data-key="${type}"]`)!;
+  return element.shadowRoot!.querySelector<HTMLElement>(`li[data-key="${type}"]`)!;
 }
 
 function toggle(control: Element, checked: boolean): void {
@@ -101,18 +112,45 @@ describe("cofy-allowed-type-list", () => {
     return row(element, type).querySelector<HTMLElement & { checked: boolean }>("wa-switch")!.checked;
   }
 
-  it("switches on each type the community may use, with its group", async () => {
+  it("has a card per integration, then one of the other sources and one of the module types", async () => {
     const element = await list(server());
 
+    const cards = Array.from(
+      element.shadowRoot!.querySelectorAll("cofy-collapsible-card"),
+      (card) => card.getAttribute("data-integration") ?? card.getAttribute("data-group"),
+    );
+    const contents = (card: string): string[] =>
+      Array.from(
+        element.shadowRoot!.querySelectorAll(`[data-integration="${card}"] li, [data-group="${card}"] li`),
+        (item) => item.getAttribute("data-key") ?? "",
+      );
+
+    expect(cards).toEqual(["energy_cost", "entsoe", "others", "modules"]);
+    expect(contents("entsoe")).toEqual(["source/entsoe_day_ahead"]);
+    expect(contents("energy_cost")).toEqual(["resource/tariff"]);
+    expect(contents("others")).toEqual(["source/directive"]);
+    expect(contents("modules")).toEqual(["module/billing"]);
+  });
+
+  it("switches on each type the community may use, and the integration itself on its card", async () => {
+    const element = await list(server());
+    const integration = element.shadowRoot!.querySelector('[data-integration="entsoe"] > [slot="action"] wa-switch')!;
+
+    expect((integration as HTMLElement & { checked: boolean }).checked).toBe(true);
     expect(checked(element, "source/entsoe_day_ahead")).toBe(true);
     expect(checked(element, "resource/tariff")).toBe(true);
-    expect(Array.from(row(element, "source/entsoe_day_ahead").querySelector("cofy-type-label")!.shadowRoot!.querySelectorAll("wa-tag"), (tag) => tag.textContent)).toEqual([
-      "source",
-      "entsoe_day_ahead",
-    ]);
     expect(row(element, "resource/tariff").querySelector("cofy-type-label")!.shadowRoot!.textContent).toContain(
       "An energy cost tariff.",
     );
+  });
+
+  it("switches what an integration offers only while the integration is allowed", async () => {
+    const state = server();
+    state.availability[0]!.exceptions = ["test"];
+    const element = await list(state);
+
+    expect(row(element, "source/entsoe_day_ahead").querySelector("wa-switch")!.hasAttribute("disabled")).toBe(true);
+    expect(row(element, "source/directive").querySelector("wa-switch")!.hasAttribute("disabled")).toBe(false);
   });
 
   it("allows and disallows a type to the community", async () => {
@@ -149,9 +187,12 @@ describe("cofy-availability-list", () => {
     return element.shadowRoot!.querySelector("cofy-availability-dialog")!;
   }
 
-  it("says where each type is available", async () => {
+  it("says where each type is available, and each integration on its card", async () => {
     const element = await list(server());
 
+    expect(element.shadowRoot!.querySelector('[data-integration="entsoe"] > wa-button[slot="action"]')!.textContent).toContain(
+      "Everywhere",
+    );
     expect(row(element, "source/entsoe_day_ahead").textContent).toContain("Everywhere");
     expect(row(element, "resource/tariff").textContent).toContain("Only in 1 community");
   });

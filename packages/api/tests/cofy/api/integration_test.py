@@ -1,0 +1,116 @@
+import pytest
+from pydantic import ValidationError
+
+from cofy.api import CofyAPI, IntegrationRef, finalize, integration_of
+from cofy.api.cofy_api import CofyAPISettings
+from cofy.integrations.demo import DemoIntegration
+from cofy.integrations.energy_cost import TariffResourceSettings
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSourceSettings, EntsoeIntegrationSettings
+from cofy.modules.discovery import discover_installed_types
+from cofy.modules.simultaneity import SimultaneitySourceSettings
+
+discover_installed_types()
+
+ENTSOE = {"type": "entsoe", "api_key": {"value": "k"}}
+
+
+def config(modules: list[dict], integrations: list[dict], resources: list[dict] | None = None) -> dict:
+    return {"type": "cofy_api", "modules": modules, "integrations": integrations, "resources": resources or []}
+
+
+def tariff(name: str, source: dict) -> dict:
+    return {"type": "tariff", "name": name, "source": source}
+
+
+def test_a_source_reads_from_the_integration_named_after_its_type_by_default():
+    cofy = CofyAPI.create(config([tariff("be", {"type": "entsoe_day_ahead"})], [ENTSOE]))
+
+    assert cofy.modules[0].source.client.api_key == "k"
+
+
+def test_every_source_reading_from_an_integration_shares_it():
+    cofy = CofyAPI.create(
+        config(
+            [
+                tariff("be", {"type": "entsoe_day_ahead", "country_code": "BE"}),
+                tariff("nl", {"type": "entsoe_day_ahead", "country_code": "NL"}),
+            ],
+            [ENTSOE],
+        )
+    )
+
+    be, nl = cofy.modules
+    assert be.source.client is nl.source.client
+
+
+def test_a_second_integration_of_a_type_is_referred_to_by_its_name():
+    cofy = CofyAPI.create(
+        config(
+            [tariff("other", {"type": "entsoe_day_ahead", "integration": {"name": "other"}})],
+            [ENTSOE, {"type": "entsoe", "name": "other", "api_key": {"value": "other-key"}}],
+        )
+    )
+
+    assert cofy.modules[0].source.client.api_key == "other-key"
+
+
+@pytest.mark.parametrize(
+    ("integrations", "source", "message"),
+    [
+        ([], {"type": "entsoe_day_ahead"}, "unknown integration 'entsoe'"),
+        (
+            [{"type": "ned", "name": "entsoe", "api_key": {"value": "k"}}],
+            {"type": "entsoe_day_ahead"},
+            "'entsoe' is a ned, where an entsoe is expected",
+        ),
+        ([ENTSOE, ENTSOE], {"type": "entsoe_day_ahead"}, "'entsoe' is used more than once"),
+    ],
+    ids=["missing", "other_type", "duplicate_name"],
+)
+def test_a_reference_to_an_integration_must_fit_one(integrations, source, message):
+    finalize()
+    with pytest.raises(ValidationError, match=message):
+        CofyAPISettings.model_validate(config([tariff("be", source)], integrations))
+
+
+def test_a_default_reference_is_left_out_when_written():
+    finalize()
+    settings = CofyAPISettings.model_validate(config([tariff("be", {"type": "entsoe_day_ahead"})], [ENTSOE]))
+
+    assert settings.model_dump(exclude_unset=True)["modules"][0]["source"] == {"type": "entsoe_day_ahead"}
+
+
+def test_kinds_of_community_data_belong_to_an_integration_too():
+    finalize()
+    tariff_resource = {
+        "type": "tariff",
+        "name": "contract",
+        "value": [{"start": "2024-01-01T00:00:00+01:00", "consumption": {"constant_cost": 1.0}}],
+    }
+
+    with pytest.raises(ValidationError, match="unknown integration 'energy_cost'"):
+        CofyAPISettings.model_validate(config([], [], [tariff_resource]))
+    CofyAPISettings.model_validate(config([], [{"type": "energy_cost"}], [tariff_resource]))
+
+
+def test_what_an_integration_offers_follows_from_its_field():
+    assert integration_of(EntsoeDayAheadTariffSourceSettings) == "entsoe"
+    assert integration_of(TariffResourceSettings) == "energy_cost"
+    # Computed from other sources, it reads from no integration itself.
+    assert integration_of(SimultaneitySourceSettings) is None
+
+
+def test_what_is_left_unnamed_is_named_after_its_type():
+    settings = CofyAPISettings.model_validate(config([tariff("be", {"type": "entsoe_day_ahead"})], [ENTSOE]))
+
+    assert settings.integrations[0].name == "entsoe"
+    assert settings.modules[0].source.integration.name == "entsoe"  # ty: ignore[unresolved-attribute]
+    assert (
+        EntsoeDayAheadTariffSourceSettings(integration=IntegrationRef[EntsoeIntegrationSettings]()).integration.name
+        == "entsoe"
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_integration_without_anything_to_check_says_so():
+    assert await DemoIntegration().check() is False

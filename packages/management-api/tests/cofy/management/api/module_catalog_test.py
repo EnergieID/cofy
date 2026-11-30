@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -23,7 +24,12 @@ from ..allowed_fixture import allowed_in, include_catalogs
 def client(tmp_path: Path) -> TestClient:
     app = FastAPI(exception_handlers=EXCEPTION_HANDLERS)
     log_in_as_system_admin(app)
-    include_catalogs(app, allowed_in(tmp_path))
+    # Whose integrations offer every source in the module schemas.
+    integrations = [{"type": name} for name in ("demo", "elia", "energy_cost")] + [
+        {"type": name, "api_key": {"value": "k"}} for name in ("entsoe", "energyid", "ned")
+    ]
+    (tmp_path / "test.yaml").write_text(yaml.safe_dump({"type": "cofy_api", "integrations": integrations}))
+    include_catalogs(app, allowed_in(tmp_path), tmp_path)
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -104,14 +110,12 @@ def test_type_property_pins_the_discriminator_value(catalog: list[dict]):
     assert schema["properties"]["type"]["const"] == "tariff"
 
 
-def test_credentials_are_marked_as_references_to_secrets(catalog: list[dict]):
-    """So a generated form renders a picker of the community's secrets."""
+def test_a_sources_integration_is_marked_with_its_type(catalog: list[dict]):
+    """So a generated form picks one of the community's integrations of that type."""
     defs = _by_type(catalog, "tariff")["schema"]["$defs"]
-    api_key = defs["EntsoeDayAheadTariffSourceSettings"]["properties"]["api_key"]
-    secret = defs[api_key["$ref"].split("/")[-1]]
+    integration = defs["EntsoeDayAheadTariffSourceSettings"]["properties"]["integration"]
 
-    assert secret["x-secret"] is True
-    assert secret["properties"]["type"]["const"] == "secret"
+    assert defs[integration["$ref"].split("/")[-1]]["x-integration"] == {"type": "entsoe"}
 
 
 def _all_refs(node: object) -> list[str]:

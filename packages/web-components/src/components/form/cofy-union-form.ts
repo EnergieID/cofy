@@ -19,7 +19,7 @@ import { defaultFieldRegistry } from "./field-registry.js";
 import { CofyFormField } from "./form-field.js";
 import { isNever } from "./schema/never.js";
 import { deref, isRecord } from "./schema/ref.js";
-import { seedFromSchema } from "./schema/defaults.js";
+import { fittingResourceExists, seedFromSchema } from "./schema/defaults.js";
 import {
   constTagsOf,
   discriminatorOf,
@@ -191,14 +191,14 @@ export class CofyUnionForm extends CofyFormField {
     const tag = (event.target as HTMLElement & { value?: string }).value ?? "";
     const ref = discriminator.mapping[tag];
     if (ref === undefined) return;
-    this.emit(seedFromSchema({ $ref: ref }, this.root));
+    this.emit(seedFromSchema({ $ref: ref }, this.root, fittingResourceExists(this.cofy, this.slug)));
   }
 
   private chooseBranch(event: Event, branches: readonly JsonSchema[]): void {
     const value = (event.target as HTMLElement & { value?: string }).value ?? "";
     const branch = branches.find((candidate, index) => this.optionValue(candidate, index) === value);
     if (branch === undefined) return;
-    this.emit(seedFromSchema(branch, this.root));
+    this.emit(seedFromSchema(branch, this.root, fittingResourceExists(this.cofy, this.slug)));
   }
 
   private emit(value: unknown): void {

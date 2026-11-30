@@ -1,4 +1,4 @@
-"""Refusing to delete a resource or secret that is still referenced."""
+"""Refusing to delete a resource or integration that is still referenced."""
 
 from __future__ import annotations
 

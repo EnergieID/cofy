@@ -21,6 +21,7 @@ import { CofyNumberForm } from "./cofy-number-form.js";
 import { CofyObjectForm } from "./cofy-object-form.js";
 import { CofyOptionalForm } from "./cofy-optional-form.js";
 import { CofyReferableForm } from "./cofy-referable-form.js";
+import { CofyIntegrationRefForm, integrationTypeOf } from "./cofy-integration-ref-form.js";
 import { CofySecretForm } from "./cofy-secret-form.js";
 import { CofyStringForm } from "./cofy-string-form.js";
 import { CofyTimeForm } from "./cofy-time-form.js";
@@ -163,9 +164,17 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     tag: "cofy-secret-form",
     component: CofySecretForm,
     kind: "input",
-    // Ahead of the object mapper: a reference to a secret is an object too, but only its name is chosen.
+    // Ahead of the object mapper: a secret is an object too, but only its value is typed - and never shown.
     matches: (node: JsonSchema): boolean => node["x-secret"] === true,
-    summarize: (value: unknown): string | undefined => (isRecord(value) ? primitiveText(value["name"]) : undefined),
+  },
+  {
+    tag: "cofy-integration-ref-form",
+    component: CofyIntegrationRefForm,
+    kind: "input",
+    // Ahead of the object mapper: a reference to an integration is an object too, but only its name is chosen.
+    matches: (node: JsonSchema): boolean => integrationTypeOf(node) !== undefined,
+    summarize: (value: unknown, node: JsonSchema): string | undefined =>
+      isRecord(value) && typeof value["name"] === "string" ? value["name"] : integrationTypeOf(node),
   },
   {
     tag: "cofy-named-identifier-form",

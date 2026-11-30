@@ -26,17 +26,17 @@ The module appears in the list, and the community's [status](/docs/console/#your
 
 To serve the Belgian day-ahead market price, with an API key from ENTSO-E:
 
-1. On the [Secrets](/docs/console/resources-and-secrets/#secrets) page, add a secret named `entsoe_key`, with your ENTSO-E API key as its value.
+1. On the [Integrations](/docs/console/integrations-and-sources/#integrations) page, add an integration of type Entsoe, named `entsoe`. Under **Api Key**, create a new secret named `entsoe_key`, with your ENTSO-E API key as its value.
 2. Add a module of type Tariff, named `day-ahead`.
 3. Under **Source**, choose the type Entsoe Day Ahead.
-4. Under **Api Key**, choose the secret `entsoe_key`.
+4. Under **Integration**, open the **⋮** menu, choose **Use a resource** and pick `entsoe`.
 5. Click **Create module**.
 
 The prices are now at `/tariff/day-ahead/v1`. The [ENTSO-E](/docs/sources/entsoe/) page lists what else you can set, such as the country.
 
 ## Filling in the form
 
-The form follows the module you chose. Its fields are the settings listed on the module's page and its source's page, in words: the setting `api_key` is the field Api Key, and the source type `entsoe_day_ahead` is Entsoe Day Ahead.
+The form follows the module you chose. Its fields are the settings listed on the module's page and its source's page, in words: the setting `country_code` is the field Country Code, and the source type `entsoe_day_ahead` is Entsoe Day Ahead.
 
 A few things work the same everywhere:
 
@@ -45,8 +45,8 @@ A few things work the same everywhere:
 - **Optional parts** that aren't there yet show a **Create** button. Click it to add them; the **⋮** menu beside them removes them again.
 - **Lists**, such as a list of tariff versions, have an **Add** button, and each entry can be removed.
 - **Advanced options** are folded away at the end of a section. You rarely need them; each is explained on the page of its module or source.
-- **Credentials** are never typed into the form itself: choose one of your community's [secrets](/docs/console/resources-and-secrets/#secrets), or create a new one on the spot.
-- **Resources.** Where a source or tariff fits, its **⋮** menu offers **Use a resource**, to pick one you configured on the [Resources](/docs/console/resources-and-secrets/#resources) page, and **Save as resource**, to turn what you filled in into one, so other modules can use it too.
+- **Integrations.** A source reads from one of your community's [integrations](/docs/console/integrations-and-sources/#integrations), which hold its credentials: pick it with **Use a resource** in the **⋮** menu of the source's **Integration**.
+- **Resources.** Where an integration, source or tariff fits, its **⋮** menu offers **Use a resource**, to pick one you configured on the [Integrations, Sources or Community data](/docs/console/integrations-and-sources/) page, and **Save as resource**, to turn what you filled in into one, so other modules can use it too.
 
 ## Changing a module
 

@@ -8,12 +8,13 @@ import polars as pl
 from isodate import strftime
 from pydantic import Field
 
-from cofy.api import SourceError, ValidationFailedError
+from cofy.api import IntegrationRef, SourceError, ValidationFailedError, integration_field
 from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
+
+from .integration import EliaIntegration, EliaIntegrationSettings
 
 LOGGER = logging.getLogger(__name__)
 
-ELIA_BASE_URL = "https://opendata.elia.be/api/explore/v2.1/catalog/datasets"
 # Near-real-time dataset (today up to 10 days ahead) first, so it wins over the historical one on overlap
 NEAR_REAL_TIME_DATASET = "ods210"
 HISTORICAL_DATASET = "ods209"
@@ -32,8 +33,6 @@ LEGACY_REGIONS = {
     "BrabantWallon": "Walloon-Brabant",
 }
 NATIVE_RESOLUTION = dt.timedelta(minutes=15)
-# seconds; without one a hanging Elia blocks the request, and the cache lock held for it, indefinitely
-ELIA_TIMEOUT = 30
 
 SCHEMA = pl.Schema({"timestamp": pl.Datetime(time_zone="UTC"), "value": pl.Float64})
 
@@ -55,6 +54,9 @@ EliaRegion = Literal[
 
 class EliaSolarForecastSourceSettings(NumericSourceSettings):
     type: Literal["elia_solar_forecast"] = "elia_solar_forecast"
+    integration: IntegrationRef[EliaIntegrationSettings] = integration_field(
+        "The Elia integration to read the forecast from."
+    )
     region: EliaRegion = Field("Belgium", description="The region the forecast is for.")
 
 
@@ -64,7 +66,12 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
     # The first one is a module's default resolution
     SUPPORTED_RESOLUTIONS: list[str] = ["PT1H", "PT15M"]
 
-    def __init__(self, region: EliaRegion = "Belgium", cache: CacheSettings | None = None) -> None:
+    def __init__(
+        self,
+        region: EliaRegion = "Belgium",
+        integration: EliaIntegration | None = None,
+        cache: CacheSettings | None = None,
+    ) -> None:
         """Elia's most recent solar production forecast, as % of the monitored PV capacity.
 
         Args:
@@ -72,6 +79,7 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
             cache: Cache what this source fetches, see `TimeseriesSource`.
         """
         super().__init__(cache=cache)
+        self.integration = integration or EliaIntegration()
         self.region = region
 
     async def _fetch_timeseries(
@@ -93,7 +101,7 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
         if start < LEGACY_END:
             queries.append((LEGACY_DATASET, f'region="{LEGACY_REGIONS.get(self.region, self.region)}"'))
 
-        async with httpx.AsyncClient(base_url=ELIA_BASE_URL, timeout=ELIA_TIMEOUT) as client:
+        async with self.integration.client() as client:
             capacity, responses = await asyncio.gather(
                 self._fetch_capacity(client),
                 asyncio.gather(*(self._fetch_dataset(client, d, where, start, end) for d, where in queries)),

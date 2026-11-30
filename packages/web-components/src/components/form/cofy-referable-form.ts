@@ -1,4 +1,3 @@
-import { consume } from "@lit/context";
 import { css, html } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
@@ -12,7 +11,6 @@ import "./cofy-any-form.js";
 import "./cofy-field-shell.js";
 import "../resource/cofy-save-resource-dialog.js";
 
-import { communitySlugContext } from "../../context.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
 import type { MenuAction } from "./cofy-action-menu.js";
 import { CofyFormField } from "./form-field.js";
@@ -39,10 +37,6 @@ export class CofyReferableForm extends CofyFormField {
       }
     `,
   ];
-
-  @consume({ context: communitySlugContext, subscribe: true })
-  @state()
-  public slug = "";
 
   @state() private saving = false;
 

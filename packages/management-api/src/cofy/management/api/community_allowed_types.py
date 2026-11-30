@@ -29,10 +29,19 @@ class CommunityTypeAvailability(AllowedBody):
     group: str = Field(description="What the type is a type of: `module`, `resource`, or the resource kind holding it.")
     type: str = Field(description="Machine name of the type.")
     description: str = Field(description="What the type is for.")
+    integration: str | None = Field(
+        None, description="The type of integration it belongs to: itself for one, or the one it reads from."
+    )
 
     @classmethod
     def of(cls, type_: AllowedType, allowed: bool) -> CommunityTypeAvailability:
-        return cls(group=type_.group, type=type_.name, description=type_.description, allowed=allowed)
+        return cls(
+            group=type_.group,
+            type=type_.name,
+            description=type_.description,
+            integration=type_.integration,
+            allowed=allowed,
+        )
 
 
 class CommunityAllowedTypesRouter:

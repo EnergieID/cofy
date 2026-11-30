@@ -2,12 +2,11 @@ import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
-import "@awesome.me/webawesome/dist/components/tag/tag.js";
-
 import { CofyElement } from "../../cofy-element.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
+import { titleCase } from "../form/schema/summary.js";
 
-/** A type a system admin restricts: its group and name, and what it is for. */
+/** A type a system admin restricts: its name, and what it is for. */
 @customElement("cofy-type-label")
 export class CofyTypeLabel extends CofyElement {
   public static override styles = [
@@ -22,18 +21,13 @@ export class CofyTypeLabel extends CofyElement {
     `,
   ];
 
-  /** What the type is a type of: `module`, `resource`, or the resource kind holding it. */
-  @property({ type: String }) public group = "";
   @property({ type: String }) public type = "";
   /** What the type is for; nothing is shown when it doesn't say. */
   @property({ type: String }) public description = "";
 
   public override render(): TemplateResult {
     return html`
-      <div class="wa-cluster wa-gap-2xs">
-        <wa-tag size="small" variant="neutral" appearance="filled">${this.group}</wa-tag>
-        <wa-tag size="small" variant="neutral" appearance="outlined">${this.type}</wa-tag>
-      </div>
+      <div class="name">${titleCase(this.type)}</div>
       ${this.description === "" ? nothing : html`<div class="description wa-caption-s">${this.description}</div>`}
     `;
   }

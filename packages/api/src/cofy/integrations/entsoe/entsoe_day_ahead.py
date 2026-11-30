@@ -6,16 +6,19 @@ import pandas as pd
 from fastapi.params import Query
 from pydantic import Field
 
-from cofy.api import Secret, ValidationFailedError
+from cofy.api import IntegrationRef, ValidationFailedError, integration_field
 from cofy.modules.tariff import PriceSource, PriceSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
-from entsoe import EntsoePandasClient
 from entsoe.exceptions import NoMatchingDataError
+
+from .integration import EntsoeIntegration, EntsoeIntegrationSettings
 
 
 class EntsoeDayAheadTariffSourceSettings(PriceSourceSettings):
     type: Literal["entsoe_day_ahead"] = "entsoe_day_ahead"
-    api_key: Secret = Field(description="An ENTSO-E Transparency Platform API key.")
+    integration: IntegrationRef[EntsoeIntegrationSettings] = integration_field(
+        "The ENTSO-E integration to read prices with."
+    )
     country_code: str | None = Field(
         None, description="The bidding zone, e.g. BE or NL. When empty, each request picks one, BE by default."
     )
@@ -24,13 +27,12 @@ class EntsoeDayAheadTariffSourceSettings(PriceSourceSettings):
 class EntsoeDayAheadTariffSource(PriceSource, settings=EntsoeDayAheadTariffSourceSettings):
     """Day-ahead electricity prices of a bidding zone, from ENTSO-E."""
 
-    def __init__(self, api_key: str, country_code: str | None = None, cache: CacheSettings | None = None):
+    def __init__(
+        self, integration: EntsoeIntegration, country_code: str | None = None, cache: CacheSettings | None = None
+    ):
         super().__init__(cache=cache)
-        if not api_key:
-            raise ValueError("api_key must be provided")
-
         self.country_code = country_code
-        self.client = EntsoePandasClient(api_key=api_key)
+        self.client = integration.client
 
     async def _fetch_timeseries(
         self,

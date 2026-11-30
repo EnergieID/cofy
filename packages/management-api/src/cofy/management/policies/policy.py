@@ -116,4 +116,5 @@ class PolicyRouter(APIRouter):
         **kwargs: Any,
     ) -> None:
         check = PublicCheck() if rule is PUBLIC else RuleCheck(self.policy, self.subject, rule)
-        super().add_api_route(path, endpoint, dependencies=[*(dependencies or []), Depends(check)], **kwargs)
+        # Checked first, so a route's own dependencies only run for whoever may use it.
+        super().add_api_route(path, endpoint, dependencies=[Depends(check), *(dependencies or [])], **kwargs)
