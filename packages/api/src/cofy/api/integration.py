@@ -23,7 +23,9 @@ class IntegrationSettings(BaseSettingsModel):
         pattern=NAME_PATTERN,
         description="The name what reads from it refers to it by; when empty, its type. Only needed for a second "
         "integration of the same type.",
-        json_schema_extra={"x-advanced": True},
+        # What is left empty is named after its type before the pattern is checked, so what is published - which the
+        # console validates what it holds against - accepts an empty name, where the pattern alone wouldn't.
+        json_schema_extra={"x-advanced": True, "pattern": rf"({NAME_PATTERN})|^$"},
     )
     description: str | None = Field(
         None,
