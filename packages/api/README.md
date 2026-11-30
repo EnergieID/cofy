@@ -23,7 +23,7 @@ pip install "cofy-api[tariff,entsoe]"
 
 | Module extras | Integration extras |
 |---|---|
-| `tariff`, `production`, `simultaneity`, `directive`, `billing`, `members` | `entsoe`, `energy-cost`, `energyid`, `evo`, `acc`, `elia`, `ned`, `demo` |
+| `tariff`, `production`, `simultaneity`, `directive`, `billing`, `members` | `entsoe`, `energy-cost`, `energyid`, `evo`, `elia`, `ned`, `demo` |
 
 ## Quick start
 

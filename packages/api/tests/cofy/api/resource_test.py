@@ -197,7 +197,7 @@ def test_a_reference_tells_which_kinds_of_resource_it_accepts():
     }
     numeric = directive["$defs"]["DirectiveSourceSettings"]["properties"]["source"]["x-referable"]
     assert numeric["kind"] == "source"
-    assert {"entsoe_day_ahead", "energyid_production", "acc_forecast", "simultaneity"} <= set(numeric["types"])
+    assert {"entsoe_day_ahead", "energyid_production", "simultaneity"} <= set(numeric["types"])
     assert "directive" not in numeric["types"]
 
 

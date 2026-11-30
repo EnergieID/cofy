@@ -42,8 +42,6 @@ The `evo` integration connects to EvO with your service account:
 - Forecasts stay valid for an hour, allocations for six.
 - A quarter-hour EvO has no data for is left out.
 
-`acc_forecast`, the former net volume forecast, still works until it is removed, but no longer fits the simultaneity source.
-
 ## Example
 
 Simultaneity across two connections:

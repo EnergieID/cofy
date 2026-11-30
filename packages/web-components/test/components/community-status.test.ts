@@ -101,7 +101,7 @@ describe("cofy-community-status", () => {
     const { store, requests } = storeAnswering(status("live"), status("pending"));
     const element = await mount(store);
 
-    await store.integrations.delete("demo", "acc");
+    await store.integrations.delete("demo", "evo");
     await settle(element);
 
     expect(requests.filter((path) => path.endsWith("/status"))).toHaveLength(2);

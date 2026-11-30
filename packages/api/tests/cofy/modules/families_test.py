@@ -116,7 +116,7 @@ def test_the_boundary_family_only_offers_generated_boundaries():
 
 
 def test_the_root_family_holds_every_source():
-    assert {"entsoe_day_ahead", "energyid_production", "acc_forecast", "directive"} <= set(
+    assert {"entsoe_day_ahead", "energyid_production", "evo_forecast", "directive"} <= set(
         TimeseriesSourceSettings.registry()
     )
 
