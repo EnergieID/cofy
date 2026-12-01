@@ -20,7 +20,7 @@ RUN cd apps/website && npm ci
 COPY apps/website ./apps/website
 RUN cd apps/website && npm run build
 
-FROM caddy:2.11.7-alpine
+FROM caddy:2.11.9-alpine
 # Under a name of its own, so the server's process metrics tell this Caddy from the one in front of it.
 COPY apps/website/Caddyfile /etc/caddy/website.Caddyfile
 COPY --from=builder /app/apps/website/dist /srv
