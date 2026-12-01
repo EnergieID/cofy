@@ -52,7 +52,7 @@ class TestToUtcTimestring:
 
 class TestKiwattFormat:
     def setup_method(self):
-        self.patcher = patch("cofy.modules.tariff.formats.kiwatt.datetime")
+        self.patcher = patch("cofy.modules.timeseries.formats.price.datetime")
         self.mock_datetime = self.patcher.start()
         self.mock_datetime.now.return_value = dt.datetime(2026, 1, 1, 11, 15, 0, tzinfo=UTC)
         self.mock_datetime.fromisoformat = dt.datetime.fromisoformat

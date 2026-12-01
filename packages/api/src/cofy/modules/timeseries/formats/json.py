@@ -1,5 +1,5 @@
 import datetime as dt
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -22,6 +22,7 @@ class DefaultMetadataType(BaseModel):
     format: str = "json"
     resolution: ISODuration | None = None
     unit: str | None = None
+    units: dict[str, str] | None = None
 
 
 class ResponseModel(BaseModel, Generic[DataType, MetadataType]):
@@ -65,10 +66,10 @@ class JSONFormat(
 ):
     """The data as JSON, with its unit and resolution alongside."""
 
-    def for_columns(self, columns: dict[str, str]) -> "JSONFormat":
+    def for_columns(self, columns: dict[str, str], units: dict[str, str] | None = None) -> "JSONFormat":
         if list(columns) == ["value"]:
             return self
-        return JSONFormat(_model("", columns, timestamp=(dt.datetime, ...)), self.MT)
+        return JSONFormat(_model("", columns, units=units or {}, timestamp=(dt.datetime, ...)), self.MT)
 
 
 def _nest(row: dict[str, Any]) -> dict[str, Any]:
@@ -83,19 +84,27 @@ def _nest(row: dict[str, Any]) -> dict[str, Any]:
     return nested
 
 
-def _model(path: str, columns: dict[str, str], name: str = "", **fields: Any) -> type[BaseModel]:
+def _model(
+    path: str, columns: dict[str, str], name: str = "", units: dict[str, str] | None = None, **fields: Any
+) -> type[BaseModel]:
     """A model with a field per column directly under `path`: a number, or a model of the columns nested in it.
 
     The record is named after its columns, and each nested model after the record and its place, so formats for other
-    columns get schemas of their own in an OpenAPI document.
+    columns get schemas of their own in an OpenAPI document. A column with a unit in `units` carries it as `x-unit`,
+    so consumers reading the schema know what the number means without calling the endpoint.
     """
+    units = units or {}
     prefix = f"{path}." if path else ""
     names = list(dict.fromkeys(column[len(prefix) :].split(".")[0] for column in columns if column.startswith(prefix)))
     name = name or _pascal("_".join(names)) + "Record"
     for field in names:
         child = prefix + field
         nested = any(column.startswith(f"{child}.") for column in columns)
-        annotation = _model(child, columns, name + _pascal(child)) if nested else float
+        if nested:
+            annotation = _model(child, columns, name + _pascal(child), units)
+        else:
+            unit = units.get(child)
+            annotation = Annotated[float, Field(json_schema_extra={"x-unit": unit})] if unit else float
         fields[field] = (annotation, Field(description=columns.get(child)))
     return create_model(name, **fields)
 

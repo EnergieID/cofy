@@ -104,6 +104,15 @@ class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings
         """
         return {"value": "The value at the timestamp."}
 
+    @property
+    def units(self) -> dict[str, str]:
+        """The unit of each column next to `timestamp`, e.g. `{"value": "kWh"}`; empty by default.
+
+        Keyed by the same (possibly dotted) names as `columns`. A column without an entry here has no unit as far as
+        this source says; consumers can fall back to the response's `unit` metadata.
+        """
+        return {}
+
 
 def _source_error(exc: Exception) -> SourceError:
     # httpx and requests both raise for an error status with the response attached
@@ -151,3 +160,7 @@ class EnergyBalanceSource(TimeseriesSource, settings=EnergyBalanceSourceSettings
             "injection": "Energy given to the grid, in kWh.",
             INJECTION: "All of it, in kWh.",
         }
+
+    @property
+    def units(self) -> dict[str, str]:
+        return {"consumption": "kWh", CONSUMPTION: "kWh", "injection": "kWh", INJECTION: "kWh"}

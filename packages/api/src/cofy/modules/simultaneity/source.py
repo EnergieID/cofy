@@ -10,6 +10,10 @@ class NetVolumeSourceSettings(NumericSourceSettings):
 class NetVolumeSource(NumericSource, settings=NetVolumeSourceSettings, abstract=True):
     """A source of net volumes in kWh, positive for consumption and negative for production."""
 
+    @property
+    def units(self) -> dict[str, str]:
+        return {"value": "kWh"}
+
 
 class RatioSourceSettings(NumericSourceSettings):
     type: Literal["ratio_source"] = "ratio_source"
@@ -17,3 +21,7 @@ class RatioSourceSettings(NumericSourceSettings):
 
 class RatioSource(NumericSource, settings=RatioSourceSettings, abstract=True):
     """A source of ratios, as percentages."""
+
+    @property
+    def units(self) -> dict[str, str]:
+        return {"value": "%"}
