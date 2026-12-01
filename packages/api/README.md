@@ -87,6 +87,15 @@ describes it.
         return {"take": "What the connection takes.", "feed": "What the connection feeds in."}
 ```
 
+A source can also declare each column's unit, which the JSON responses carry in their `units` metadata and the OpenAPI
+document as `x-unit` per field, so consumers know what the numbers mean without fetching data:
+
+```python
+    @property
+    def units(self) -> dict[str, str]:
+        return {"take": "kWh", "feed": "kWh"}
+```
+
 A family of your own is an abstract subclass of the family it narrows, and a field accepting it is typed with its
 union, which is published once every type is registered:
 

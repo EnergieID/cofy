@@ -20,7 +20,7 @@ class CSVFormat(GenericTimeseriesFormat, settings=CSVFormatSettings):
         super().__init__()
         self.columns = columns or ["value"]
 
-    def for_columns(self, columns: dict[str, str]) -> "CSVFormat":
+    def for_columns(self, columns: dict[str, str], units: dict[str, str] | None = None) -> "CSVFormat":
         # a column of which others are part, such as `bought` of `bought.total`, only describes them
         return CSVFormat([column for column in columns if not any(other.startswith(f"{column}.") for other in columns)])
 

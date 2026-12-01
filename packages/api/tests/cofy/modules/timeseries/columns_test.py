@@ -95,3 +95,35 @@ def test_the_schema_describes_nested_columns_and_their_groups():
     assert take["description"] == "What is taken."
     assert schemas["TakeRecordTake"]["required"] == ["total", "solar", "wind"]
     assert schemas["TakeRecordTake"]["properties"]["solar"]["description"] == "Solar."
+
+
+class UnitSource(TwoColumnSource):
+    """The two-column source, with a unit on one of its columns."""
+
+    @property
+    def units(self) -> dict[str, str]:
+        return {"take": "kWh"}
+
+
+def test_the_metadata_carries_the_units():
+    module = TimeseriesModule(source=UnitSource())
+
+    metadata = client(module).get(module.prefix, params=PARAMS).json()["metadata"]
+
+    assert metadata["units"] == {"take": "kWh"}
+
+
+def test_the_metadata_has_no_units_when_the_source_declares_none():
+    module = TimeseriesModule(source=TwoColumnSource())
+
+    metadata = client(module).get(module.prefix, params=PARAMS).json()["metadata"]
+
+    assert metadata["units"] is None
+
+
+def test_the_schema_carries_the_unit_of_each_column():
+    module = TimeseriesModule(source=UnitSource())
+    record = client(module).app.openapi()["components"]["schemas"]["TakeFeedRecord"]
+
+    assert record["properties"]["take"]["x-unit"] == "kWh"
+    assert "x-unit" not in record["properties"]["feed"]
