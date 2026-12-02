@@ -97,7 +97,7 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
 
     @property
     def kind(self) -> TimeseriesKind:
-        """What this module's series shows, as its source declares it, e.g. `TimeseriesKind.PRICE`."""
+        """What this module's series shows, as its source declares it, e.g. `TimeseriesKind.TARIFF`."""
         return self.source.kind
 
     @property

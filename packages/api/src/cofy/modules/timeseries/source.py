@@ -23,7 +23,7 @@ class TimeseriesKind(StrEnum):
     NET_VOLUME = "net_volume"
     PRODUCTION = "production"
 
-    PRICE = "price"
+    TARIFF = "tariff"
     SIMULTANEITY = "simultaneity"
     DIRECTIVE = "directive"
     OTHER = "other"
@@ -47,7 +47,7 @@ class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings
     """A source of any timeseries."""
 
     kind: TimeseriesKind = TimeseriesKind.OTHER
-    """What this source's series shows, e.g. `TimeseriesKind.PRICE`. Consumers may use it to pick a label, an icon
+    """What this source's series shows, e.g. `TimeseriesKind.TARIFF`. Consumers may use it to pick a label, an icon
     or how to aggregate, but should not need it. Sources that fit a family declare their kind there.
     """
 

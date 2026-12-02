@@ -7,14 +7,14 @@ from fastapi.params import Query
 from pydantic import Field
 
 from cofy.api import IntegrationRef, ValidationFailedError, integration_field
-from cofy.modules.tariff import PriceSource, PriceSourceSettings
+from cofy.modules.tariff import TariffSource, TariffSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
 from entsoe.exceptions import NoMatchingDataError
 
 from .integration import EntsoeIntegration, EntsoeIntegrationSettings
 
 
-class EntsoeDayAheadTariffSourceSettings(PriceSourceSettings):
+class EntsoeDayAheadTariffSourceSettings(TariffSourceSettings):
     type: Literal["entsoe_day_ahead"] = "entsoe_day_ahead"
     integration: IntegrationRef[EntsoeIntegrationSettings] = integration_field(
         "The ENTSO-E integration to read prices with."
@@ -24,7 +24,7 @@ class EntsoeDayAheadTariffSourceSettings(PriceSourceSettings):
     )
 
 
-class EntsoeDayAheadTariffSource(PriceSource, settings=EntsoeDayAheadTariffSourceSettings):
+class EntsoeDayAheadTariffSource(TariffSource, settings=EntsoeDayAheadTariffSourceSettings):
     """Day-ahead electricity prices of a bidding zone, from ENTSO-E."""
 
     def __init__(

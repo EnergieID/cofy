@@ -2,11 +2,11 @@ import datetime as dt
 
 import pytest
 
-from cofy.integrations.demo import DemoEnergyBalanceSource, DemoPriceSource, DemoProductionSource
-from cofy.integrations.demo.demo_price import PRICES
+from cofy.integrations.demo import DemoEnergyBalanceSource, DemoProductionSource, DemoTariffSource
+from cofy.integrations.demo.demo_tariff import TARIFFS
 from cofy.modules.production import ProductionSource
 from cofy.modules.simultaneity import RatioSource
-from cofy.modules.tariff import PriceSource
+from cofy.modules.tariff import TariffSource
 from tests.cofy.integrations_context import with_integrations
 
 START = dt.datetime(2026, 3, 2, tzinfo=dt.UTC)
@@ -21,20 +21,20 @@ async def values(source, start=START, end=START + dt.timedelta(days=1), resoluti
 
 @pytest.mark.asyncio
 async def test_repeats_the_pattern_over_each_period():
-    assert await values(DemoPriceSource()) == PRICES
-    assert await values(DemoPriceSource([1, 2]), resolution=QUARTER) == [1.0] * 48 + [2.0] * 48
+    assert await values(DemoTariffSource()) == TARIFFS
+    assert await values(DemoTariffSource([1, 2]), resolution=QUARTER) == [1.0] * 48 + [2.0] * 48
 
 
 @pytest.mark.asyncio
 async def test_a_timestamp_has_the_same_value_whatever_the_start():
-    source = DemoPriceSource(noise=0.2)
+    source = DemoTariffSource(noise=0.2)
     day = await values(source)
     assert await values(source, start=START + 5 * HOUR, end=START + 7 * HOUR) == day[5:7]
 
 
 @pytest.mark.asyncio
 async def test_noise_varies_each_value_by_at_most_its_fraction():
-    noisy = await values(DemoPriceSource([100.0], noise=0.1))
+    noisy = await values(DemoTariffSource([100.0], noise=0.1))
     assert all(90 <= value <= 110 for value in noisy)
     assert len(set(noisy)) > 1
 
@@ -48,7 +48,7 @@ async def test_reports_its_unit():
 @pytest.mark.parametrize(
     ("family", "type_"),
     [
-        (PriceSource, "demo_price"),
+        (TariffSource, "demo_tariff"),
         (ProductionSource, "demo_production"),
         (RatioSource, "demo_ratio"),
     ],
