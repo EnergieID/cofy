@@ -125,7 +125,7 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
                     },
                 }
             ],
-            "'wind' holds an energyid_production source, where one of demo_price, energy_cost, entsoe_day_ahead is expected",
+            "'wind' holds an energyid_production source, where one of demo_tariff, energy_cost, entsoe_day_ahead is expected",
         ),
         (
             [module("tariff", "prices", ref("dynamic"))],
@@ -193,7 +193,7 @@ def test_a_reference_tells_which_kinds_of_resource_it_accepts():
 
     assert tariff["properties"]["source"]["x-referable"] == {
         "kind": "source",
-        "types": ["demo_price", "energy_cost", "entsoe_day_ahead"],
+        "types": ["demo_tariff", "energy_cost", "entsoe_day_ahead"],
     }
     numeric = directive["$defs"]["DirectiveSourceSettings"]["properties"]["source"]["x-referable"]
     assert numeric["kind"] == "source"
@@ -236,5 +236,5 @@ def test_a_referable_field_stays_one_after_a_type_registers_late():
     value, ref = source["oneOf"]
 
     assert source["x-referable"]["kind"] == "source"
-    assert set(value["discriminator"]["mapping"]) == {"demo_price", "energy_cost", "entsoe_day_ahead"}
+    assert set(value["discriminator"]["mapping"]) == {"demo_tariff", "energy_cost", "entsoe_day_ahead"}
     assert ref == {"$ref": "#/$defs/RefSettings"}

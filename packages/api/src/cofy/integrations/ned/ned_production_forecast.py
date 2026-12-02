@@ -8,7 +8,14 @@ from isodate import strftime
 from pydantic import BaseModel, Field, model_validator
 
 from cofy.api import IntegrationRef, ValidationFailedError, integration_field
-from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
+from cofy.modules.timeseries import (
+    CacheSettings,
+    ISODuration,
+    NumericSource,
+    NumericSourceSettings,
+    Timeseries,
+    TimeseriesKind,
+)
 
 from .integration import NedIntegration, NedIntegrationSettings
 
@@ -85,6 +92,8 @@ class NedProductionForecastSourceSettings(NumericSourceSettings):
 
 class NedProductionForecastSource(NumericSource, settings=NedProductionForecastSourceSettings):
     """Forecast production of a set of Dutch installations, from the Nationaal Energie Dashboard."""
+
+    kind: TimeseriesKind = TimeseriesKind.PRODUCTION
 
     # The first one is a module's default resolution
     SUPPORTED_RESOLUTIONS: list[str] = ["PT1H", "PT15M"]

@@ -5,7 +5,7 @@ from energy_cost.index import CSVIndex, Index
 from isodate import Duration
 
 from cofy.api import CofyAPI, TokenAuth, TokenInfo
-from cofy.integrations.demo import DemoBoundarySource, DemoPriceSource, DemoProductionSource, DemoRatioSource
+from cofy.integrations.demo import DemoBoundarySource, DemoProductionSource, DemoRatioSource, DemoTariffSource
 from cofy.integrations.energy_cost import EnergyCostTariffSource
 from cofy.modules.billing.module import BillingModule
 from cofy.modules.directive import DirectiveModule, DirectiveSource, DynamicBoundaryDirectiveSource
@@ -21,8 +21,8 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 cofy = CofyAPI(auth=TokenAuth([TokenInfo(name="demo", description="Demo User", key="demo")]))
 
 ## Generated data, to try the modules without any credentials
-demo_prices = DemoPriceSource(noise=0.1)
-cofy.register_module(TariffModule(source=demo_prices, name="demo", description="Generated day-ahead prices."))
+demo_tariffs = DemoTariffSource(noise=0.1)
+cofy.register_module(TariffModule(source=demo_tariffs, name="demo", description="Generated day-ahead tariffs."))
 cofy.register_module(
     ProductionModule(source=DemoProductionSource(noise=0.2), name="demo", description="Generated solar production.")
 )
@@ -31,15 +31,15 @@ cofy.register_module(
 )
 cofy.register_module(
     DirectiveModule(
-        source=DynamicBoundaryDirectiveSource(signal_source=demo_prices, boundary_source=DemoBoundarySource()),
+        source=DynamicBoundaryDirectiveSource(signal_source=demo_tariffs, boundary_source=DemoBoundarySource()),
         name="demo",
-        description="A directive following generated prices, between boundaries that change during the day.",
+        description="A directive following generated tariffs, between boundaries that change during the day.",
     )
 )
 
 ## Tariff app with a custom format
 kiwatt = TariffModule(
-    source=demo_prices,
+    source=demo_tariffs,
     name="kiwatt",
     formats=[
         KiwattFormat(),
@@ -80,10 +80,10 @@ cofy.register_module(
     )
 )
 
-# a directive module based on the generated prices, with custom boundaries
+# a directive module based on the generated tariffs, with custom boundaries
 directive = DirectiveModule(
     source=DirectiveSource(
-        source=demo_prices,
+        source=demo_tariffs,
         boundaries=(0, 10, 25, 50),
         reverse=True,  # now low is good and high is bad, the opposite of the default behavior
     ),

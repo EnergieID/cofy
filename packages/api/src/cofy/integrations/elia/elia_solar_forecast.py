@@ -9,7 +9,14 @@ from isodate import strftime
 from pydantic import Field
 
 from cofy.api import IntegrationRef, SourceError, ValidationFailedError, integration_field
-from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
+from cofy.modules.timeseries import (
+    CacheSettings,
+    ISODuration,
+    NumericSource,
+    NumericSourceSettings,
+    Timeseries,
+    TimeseriesKind,
+)
 
 from .integration import EliaIntegration, EliaIntegrationSettings
 
@@ -62,6 +69,8 @@ class EliaSolarForecastSourceSettings(NumericSourceSettings):
 
 class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSettings):
     """Elia's most recent solar production forecast of a Belgian region, as % of its monitored PV capacity."""
+
+    kind: TimeseriesKind = TimeseriesKind.PRODUCTION
 
     # The first one is a module's default resolution
     SUPPORTED_RESOLUTIONS: list[str] = ["PT1H", "PT15M"]

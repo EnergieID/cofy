@@ -50,10 +50,10 @@ const directive = {
       name: { type: "string", minLength: 1 },
       source: {
         oneOf: [
-          { type: "object", properties: { type: { const: "demo_price", default: "demo_price" } }, required: ["type"] },
+          { type: "object", properties: { type: { const: "demo_tariff", default: "demo_tariff" } }, required: ["type"] },
           { type: "object", properties: { type: { const: "resource" }, name: { type: "string" } } },
         ],
-        "x-referable": { kind: "source", types: ["demo_price"] },
+        "x-referable": { kind: "source", types: ["demo_tariff"] },
       },
     },
     required: ["name", "source"],
@@ -135,13 +135,13 @@ describe("cofy-module-create", () => {
 
   it("starts a source by picking one of the community's fitting sources, where there is one", async () => {
     const withSource = await mount("directive", {
-      resources: [{ type: "source", name: "prices", value: { type: "demo_price" } }],
+      resources: [{ type: "source", name: "prices", value: { type: "demo_tariff" } }],
     });
     expect(seeded(withSource)!["source"]).toEqual({ type: "resource", name: "" });
 
     document.body.replaceChildren();
     const without = await mount("directive", { resources: [] });
-    expect(seeded(without)!["source"]).toEqual({ type: "demo_price" });
+    expect(seeded(without)!["source"]).toEqual({ type: "demo_tariff" });
   });
 
   it("shows validation issues as a plain badge, not a clickable list", async () => {

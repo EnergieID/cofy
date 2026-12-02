@@ -13,7 +13,7 @@ from .format import GenericTimeseriesFormat, GenericTimeseriesFormatSettings, Ti
 from .formats.csv import CSVFormat
 from .formats.json import JSONFormat
 from .model import ISODuration
-from .source import TimeseriesSource, TimeseriesSourceSettings
+from .source import TimeseriesKind, TimeseriesSource, TimeseriesSourceSettings
 
 if TYPE_CHECKING:
     # Published at runtime by finalize(); the base class is the static stand-in.
@@ -25,11 +25,6 @@ S = TypeVar("S", bound=TimeseriesSource)
 
 class TimeseriesModuleSettings(ModuleSettings):
     type: Literal["timeseries"] = "timeseries"
-    kind: str | None = Field(
-        None,
-        description="What the series shows, e.g. price, production, simultaneity. Informational: consumers may use "
-        "it to pick a label, an icon or how to aggregate, but should not need it.",
-    )
     # Unresolved until cofy.api.finalize() publishes the discriminated unions - see there.
     source: "AnyTimeseriesSourceSettings" = Field(description="Where the data comes from.")
     formats: "list[AnyGenericTimeseriesFormatSettings] | None" = Field(
@@ -50,14 +45,12 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
         *,
         source: S,
         formats: list[TimeseriesFormat] | None = None,
-        kind: str | None = None,
         extra_args: dict | None = None,
         supported_resolutions: list[str] | None = None,
         default_args: dict | None = None,
         **kwargs,
     ):
         self.source = source
-        self._kind = kind if kind is not None else self.type
         self.formats = [
             format.for_columns(source.columns, source.units) if isinstance(format, GenericTimeseriesFormat) else format
             for format in (formats if formats is not None else [JSONFormat(), CSVFormat()])
@@ -103,17 +96,14 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
         return max(explicit_end, limit_end)
 
     @property
-    def kind(self) -> str | None:
-        """What this module's series shows, e.g. "price", or None when it doesn't say."""
-        return self._kind
+    def kind(self) -> TimeseriesKind:
+        """What this module's series shows, as its source declares it, e.g. `TimeseriesKind.TARIFF`."""
+        return self.source.kind
 
     @property
     def tag(self) -> dict[str, Any]:
         """The tag info of the implementation, with the kind of series alongside the module type."""
-        info = super().tag
-        if self._kind is not None:
-            info["x-kind"] = self._kind
-        return info
+        return super().tag | {"x-kind": self.source.kind.value}
 
     def create_format_endpoint(self, format: TimeseriesFormat, default: bool = False):
         supported_resolutions = self._supported_resolutions

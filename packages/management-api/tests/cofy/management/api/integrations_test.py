@@ -159,7 +159,7 @@ def test_only_what_the_communitys_integrations_offer_can_be_configured(client: T
     sources = resources["source"]["schema"]["$defs"]
 
     assert sources["EntsoeDayAheadTariffSourceSettings"] != {"not": {}}
-    assert sources["DemoPriceSourceSettings"] != {"not": {}}
+    assert sources["DemoTariffSourceSettings"] != {"not": {}}
     assert sources["NedProductionForecastSourceSettings"] == {"not": {}}
     # Tariffs belong to the energy-cost integration, which the community doesn't have.
     assert "tariff" not in resources

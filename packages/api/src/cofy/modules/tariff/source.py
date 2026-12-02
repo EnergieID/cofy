@@ -1,11 +1,17 @@
 from typing import Literal
 
-from cofy.modules.timeseries import NumericSource, NumericSourceSettings
+from cofy.modules.timeseries import NumericSource, NumericSourceSettings, TimeseriesKind
 
 
-class PriceSourceSettings(NumericSourceSettings):
-    type: Literal["price_source"] = "price_source"
+class TariffSourceSettings(NumericSourceSettings):
+    type: Literal["tariff_source"] = "tariff_source"
 
 
-class PriceSource(NumericSource, settings=PriceSourceSettings, abstract=True):
-    """A source of prices."""
+class TariffSource(NumericSource, settings=TariffSourceSettings, abstract=True):
+    """A source of tariffs, in EUR/MWh."""
+
+    kind: TimeseriesKind = TimeseriesKind.TARIFF
+
+    @property
+    def units(self) -> dict[str, str]:
+        return {"value": "EUR/MWh"}

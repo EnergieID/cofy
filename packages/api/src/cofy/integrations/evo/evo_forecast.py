@@ -14,7 +14,7 @@ class EvoForecastSource(EvoConnectionSource, settings=EvoForecastSourceSettings)
     EvO only forecasts the net volume, so a quarter-hour either consumes or injects, never both.
     """
 
-    kind = "forecasts"
+    data_kind = "forecasts"
 
     def _balance(self, record: dict) -> tuple[float | None, float | None]:
         net = kwh(record["amount_kwh"])

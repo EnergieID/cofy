@@ -24,7 +24,7 @@ And the [settings every module has](/docs/modules/#settings-every-module-has).
 | --- | --- |
 | [`entsoe_day_ahead`](/docs/sources/entsoe/) | The day-ahead market price of a bidding zone |
 | [`energy_cost`](/docs/sources/energy-cost/) | Your own tariff, fixed or following an index |
-| [`demo_price`](/docs/sources/demo/) | Generated prices, to try things out |
+| [`demo_tariff`](/docs/sources/demo/) | Generated tariffs, to try things out |
 
 ## Asking for prices
 

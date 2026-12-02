@@ -12,7 +12,7 @@ Install: `pip install "cofy-api[demo]"`
 
 | Source | Data | Fits |
 | --- | --- | --- |
-| `demo_price` | Prices, in EUR/MWh | `tariff`, `directive` |
+| `demo_tariff` | Tariffs, in EUR/MWh | `tariff`, `directive` |
 | `demo_production` | Solar production, in kWh | `production`, `directive` |
 | `demo_energy_balance` | What a connection consumes and injects, in kWh | the `simultaneity` source |
 | `demo_ratio` | Simultaneity, in % | `simultaneity`, `directive` |
@@ -37,10 +37,10 @@ Patterns run in UTC, and a weekly pattern starts on a Monday. Any resolution wor
 
 ## Examples
 
-Prices that are low at night and high during the day:
+Tariffs that are low at night and high during the day:
 
 ```yaml
-type: demo_price
+type: demo_tariff
 pattern: [30, 30, 50, 70, 90, 110, 90, 50]
 noise: 0.1
 ```
@@ -49,6 +49,6 @@ A directive between boundaries that change through the day:
 
 ```yaml
 type: dynamic_boundary_directive
-signal_source: { type: demo_price, noise: 0.1 }
+signal_source: { type: demo_tariff, noise: 0.1 }
 boundary_source: { type: demo_boundary }
 ```

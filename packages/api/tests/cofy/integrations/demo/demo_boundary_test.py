@@ -23,7 +23,7 @@ async def test_a_directive_can_follow_demo_values():
         source = DirectiveSeriesSource.create(
             {
                 "type": "dynamic_boundary_directive",
-                "signal_source": {"type": "demo_price"},
+                "signal_source": {"type": "demo_tariff"},
                 "boundary_source": {"type": "demo_boundary"},
             }
         )

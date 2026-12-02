@@ -51,13 +51,13 @@ The API is now available at `http://127.0.0.1:8000` with interactive docs at `/d
 ## Sources and families
 
 Every timeseries source belongs to a family describing what it produces, and every field taking a source accepts
-one family. A tariff module only takes prices, a directive only takes numeric values, and so on, so only valid
+one family. A tariff module only takes tariffs, a directive only takes numeric values, and so on, so only valid
 combinations can be configured.
 
 ```
 TimeseriesSource
 ├── NumericSource           cofy.modules.timeseries
-│   ├── PriceSource         cofy.modules.tariff
+│   ├── TariffSource        cofy.modules.tariff
 │   ├── ProductionSource    cofy.modules.production
 │   ├── NetVolumeSource     cofy.modules.simultaneity
 │   └── RatioSource         cofy.modules.simultaneity
@@ -69,11 +69,11 @@ TimeseriesSource
 A source of your own subclasses the family it belongs to, and implements `_fetch_timeseries`:
 
 ```python
-class MyPriceSourceSettings(PriceSourceSettings):
+class MyTariffSourceSettings(TariffSourceSettings):
     type: Literal["my_price"] = "my_price"
 
 
-class MyPriceSource(PriceSource, settings=MyPriceSourceSettings):
+class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
     async def _fetch_timeseries(self, start, end, resolution, **kwargs) -> Timeseries: ...
 ```
 
@@ -205,12 +205,12 @@ class MyIntegration(Integration, settings=MyIntegrationSettings):
     def __init__(self, api_key: str): ...
 
 
-class MyPriceSourceSettings(PriceSourceSettings):
+class MyTariffSourceSettings(TariffSourceSettings):
     type: Literal["my_price"] = "my_price"
     integration: IntegrationRef[MyIntegrationSettings] = integration_field("The integration to read prices with.")
 
 
-class MyPriceSource(PriceSource, settings=MyPriceSourceSettings):
+class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
     def __init__(self, integration: MyIntegration, cache: CacheSettings | None = None): ...
 ```
 

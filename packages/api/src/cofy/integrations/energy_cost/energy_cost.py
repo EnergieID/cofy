@@ -8,14 +8,14 @@ from isodate import Duration
 from pydantic import Field
 
 from cofy.api import IntegrationRef, Referable, ValidationFailedError, integration_field
-from cofy.modules.tariff import PriceSource, PriceSourceSettings
+from cofy.modules.tariff import TariffSource, TariffSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
 from energy_cost import CostGroup, Tariff
 
 from .integration import EnergyCostIntegration, EnergyCostIntegrationSettings
 
 
-class EnergyCostTariffSourceSettings(PriceSourceSettings):
+class EnergyCostTariffSourceSettings(TariffSourceSettings):
     type: Literal["energy_cost"] = "energy_cost"
     integration: IntegrationRef[EnergyCostIntegrationSettings] = integration_field(
         "The energy-cost integration computing the prices."
@@ -27,7 +27,7 @@ class EnergyCostTariffSourceSettings(PriceSourceSettings):
     )
 
 
-class EnergyCostTariffSource(PriceSource, settings=EnergyCostTariffSourceSettings):
+class EnergyCostTariffSource(TariffSource, settings=EnergyCostTariffSourceSettings):
     """Energy prices, computed from a tariff."""
 
     def __init__(

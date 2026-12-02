@@ -1,5 +1,6 @@
 import datetime as dt
 from abc import ABC, abstractmethod
+from enum import StrEnum
 from typing import Any, Literal
 
 from opentelemetry import trace
@@ -11,6 +12,21 @@ from .cache import CacheSettings, TimeseriesCache
 from .model import ISODuration, Timeseries
 
 TRACER = trace.get_tracer(__name__)
+
+
+class TimeseriesKind(StrEnum):
+    """What a timeseries shows, as its source declares it. `other` covers anything the enum doesn't."""
+
+    ENERGY_BALANCE = "energy_balance"
+    CONSUMPTION = "consumption"
+    INJECTION = "injection"
+    NET_VOLUME = "net_volume"
+    PRODUCTION = "production"
+
+    TARIFF = "tariff"
+    SIMULTANEITY = "simultaneity"
+    DIRECTIVE = "directive"
+    OTHER = "other"
 
 
 class TimeseriesSourceSettings(BaseSettingsModel):
@@ -29,6 +45,11 @@ class TimeseriesSourceSettings(BaseSettingsModel):
 
 class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings, abstract=True):
     """A source of any timeseries."""
+
+    kind: TimeseriesKind = TimeseriesKind.OTHER
+    """What this source's series shows, e.g. `TimeseriesKind.TARIFF`. Consumers may use it to pick a label, an icon
+    or how to aggregate, but should not need it. Sources that fit a family declare their kind there.
+    """
 
     def __init__(self, cache: CacheSettings | None = None):
         """A source caching what it fetches if `cache` is given, for the source's own max_age unless it says otherwise."""
@@ -151,6 +172,8 @@ class EnergyBalanceSourceSettings(TimeseriesSourceSettings):
 
 class EnergyBalanceSource(TimeseriesSource, settings=EnergyBalanceSourceSettings, abstract=True):
     """A source of the energy a connection takes from the grid and gives to it, both positive in kWh."""
+
+    kind: TimeseriesKind = TimeseriesKind.ENERGY_BALANCE
 
     @property
     def columns(self) -> dict[str, str]:

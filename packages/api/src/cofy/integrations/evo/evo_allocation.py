@@ -11,7 +11,7 @@ class EvoAllocationSourceSettings(EvoConnectionSourceSettings):
 class EvoAllocationSource(EvoConnectionSource, settings=EvoAllocationSourceSettings):
     """The allocated (measured) energy balance of a connection, from EvO (Energie van Ons), up to a few days ago."""
 
-    kind = "allocations"
+    data_kind = "allocations"
 
     def _balance(self, record: dict) -> tuple[float | None, float | None]:
         return kwh(record["amount_take_kwh"]), kwh(record["amount_feed_kwh"])

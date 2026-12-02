@@ -20,6 +20,7 @@ from .source import (
     EnergyBalanceSourceSettings,
     NumericSource,
     NumericSourceSettings,
+    TimeseriesKind,
     TimeseriesSource,
     TimeseriesSourceSettings,
 )
@@ -49,6 +50,7 @@ __all__ = [
     "Timeseries",
     "TimeseriesFormat",
     "TimeseriesModule",
+    "TimeseriesKind",
     "TimeseriesSource",
     "TimeseriesModuleSettings",
     "TimeseriesFormatSettings",

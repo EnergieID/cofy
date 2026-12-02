@@ -7,7 +7,7 @@ from cofy.api import finalize
 from cofy.api.module import ModuleSettings
 from cofy.modules.directive import BoundarySourceSettings, DirectiveSource
 from cofy.modules.discovery import discover_installed_types
-from cofy.modules.tariff import PriceSource
+from cofy.modules.tariff import TariffSource
 from cofy.modules.timeseries import NumericSource, TimeseriesSourceSettings
 from tests.cofy.integrations_context import with_integrations
 
@@ -101,7 +101,7 @@ def test_invalid_combinations_are_rejected(data):
 
 
 def test_a_module_only_offers_the_sources_of_its_family():
-    assert source_branches("tariff") == {"entsoe_day_ahead", "energy_cost", "demo_price"}
+    assert source_branches("tariff") == {"entsoe_day_ahead", "energy_cost", "demo_tariff"}
     assert source_branches("production") == {"energyid_production", "demo_production"}
     assert source_branches("simultaneity") == {"simultaneity", "demo_ratio"}
     assert source_branches("directive") == {"directive", "dynamic_boundary_directive"}
@@ -111,7 +111,7 @@ def test_a_cached_source_is_still_a_member_of_its_family():
     with with_integrations(ENTSOE_INTEGRATION):
         source = NumericSource.create(cached(ENTSOE))
 
-    assert isinstance(source, PriceSource)
+    assert isinstance(source, TariffSource)
     assert source.cache is not None
 
 

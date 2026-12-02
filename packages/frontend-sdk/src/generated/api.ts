@@ -1301,127 +1301,6 @@ export interface components {
             integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
         };
         /**
-         * DemoPriceSourceSettings
-         * @description Generated day-ahead prices, for demos.
-         */
-        "DemoPriceSourceSettings-Input": {
-            /** @description The demo integration this source belongs to. */
-            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
-            /**
-             * Period
-             * Format: duration
-             * @description How long it takes the pattern to repeat.
-             * @default P1D
-             * @example PT15M
-             * @example P1D
-             */
-            period?: string;
-            /**
-             * Noise
-             * @description Random variation of each value, as a fraction of it.
-             * @default 0
-             */
-            noise?: number;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "demo_price";
-            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
-            cache?: components["schemas"]["CacheSettings-Input"] | null;
-            /**
-             * Pattern
-             * @description The values, spread evenly over each period.
-             * @default [
-             *       85,
-             *       80,
-             *       76,
-             *       74,
-             *       75,
-             *       82,
-             *       98,
-             *       118,
-             *       115,
-             *       95,
-             *       72,
-             *       55,
-             *       45,
-             *       42,
-             *       50,
-             *       68,
-             *       92,
-             *       125,
-             *       140,
-             *       128,
-             *       110,
-             *       98,
-             *       92,
-             *       88
-             *     ]
-             */
-            pattern?: number[];
-        };
-        /**
-         * DemoPriceSourceSettings
-         * @description Generated day-ahead prices, for demos.
-         */
-        "DemoPriceSourceSettings-Output": {
-            /** @description The demo integration this source belongs to. */
-            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
-            /**
-             * Period
-             * @description How long it takes the pattern to repeat.
-             * @default P1D
-             * @example PT15M
-             * @example P1D
-             */
-            period?: string;
-            /**
-             * Noise
-             * @description Random variation of each value, as a fraction of it.
-             * @default 0
-             */
-            noise?: number;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "demo_price";
-            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
-            cache?: components["schemas"]["CacheSettings-Output"] | null;
-            /**
-             * Pattern
-             * @description The values, spread evenly over each period.
-             * @default [
-             *       85,
-             *       80,
-             *       76,
-             *       74,
-             *       75,
-             *       82,
-             *       98,
-             *       118,
-             *       115,
-             *       95,
-             *       72,
-             *       55,
-             *       45,
-             *       42,
-             *       50,
-             *       68,
-             *       92,
-             *       125,
-             *       140,
-             *       128,
-             *       110,
-             *       98,
-             *       92,
-             *       88
-             *     ]
-             */
-            pattern?: number[];
-        };
-        /**
          * DemoProductionSourceSettings
          * @description Generated solar production, for demos.
          */
@@ -1664,6 +1543,127 @@ export interface components {
             pattern?: number[];
         };
         /**
+         * DemoTariffSourceSettings
+         * @description Generated day-ahead tariffs, for demos.
+         */
+        "DemoTariffSourceSettings-Input": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
+            /**
+             * Period
+             * Format: duration
+             * @description How long it takes the pattern to repeat.
+             * @default P1D
+             * @example PT15M
+             * @example P1D
+             */
+            period?: string;
+            /**
+             * Noise
+             * @description Random variation of each value, as a fraction of it.
+             * @default 0
+             */
+            noise?: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "demo_tariff";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /**
+             * Pattern
+             * @description The values, spread evenly over each period.
+             * @default [
+             *       85,
+             *       80,
+             *       76,
+             *       74,
+             *       75,
+             *       82,
+             *       98,
+             *       118,
+             *       115,
+             *       95,
+             *       72,
+             *       55,
+             *       45,
+             *       42,
+             *       50,
+             *       68,
+             *       92,
+             *       125,
+             *       140,
+             *       128,
+             *       110,
+             *       98,
+             *       92,
+             *       88
+             *     ]
+             */
+            pattern?: number[];
+        };
+        /**
+         * DemoTariffSourceSettings
+         * @description Generated day-ahead tariffs, for demos.
+         */
+        "DemoTariffSourceSettings-Output": {
+            /** @description The demo integration this source belongs to. */
+            integration?: components["schemas"]["IntegrationRef_DemoIntegrationSettings_"];
+            /**
+             * Period
+             * @description How long it takes the pattern to repeat.
+             * @default P1D
+             * @example PT15M
+             * @example P1D
+             */
+            period?: string;
+            /**
+             * Noise
+             * @description Random variation of each value, as a fraction of it.
+             * @default 0
+             */
+            noise?: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "demo_tariff";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /**
+             * Pattern
+             * @description The values, spread evenly over each period.
+             * @default [
+             *       85,
+             *       80,
+             *       76,
+             *       74,
+             *       75,
+             *       82,
+             *       98,
+             *       118,
+             *       115,
+             *       95,
+             *       72,
+             *       55,
+             *       45,
+             *       42,
+             *       50,
+             *       68,
+             *       92,
+             *       125,
+             *       140,
+             *       128,
+             *       110,
+             *       98,
+             *       92,
+             *       88
+             *     ]
+             */
+            pattern?: number[];
+        };
+        /**
          * DirectiveFormatSettings
          * @description Directives as JSON, a step from -- to ++ per timestamp.
          */
@@ -1709,7 +1709,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to the directive format.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["DirectiveFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"] | components["schemas"]["DirectiveFormatSettings"])[] | null;
         };
         /**
          * DirectiveModuleSettings
@@ -1746,7 +1746,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to the directive format.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["DirectiveFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"] | components["schemas"]["DirectiveFormatSettings"])[] | null;
         };
         /**
          * DirectiveSourceSettings
@@ -1764,7 +1764,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoPriceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1798,7 +1798,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoPriceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1832,7 +1832,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoPriceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -1861,7 +1861,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoPriceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -2466,7 +2466,7 @@ export interface components {
         };
         /**
          * KiwattFormatSettings
-         * @description Prices in the JSON format Kiwatt reads.
+         * @description Series values in the JSON format Kiwatt reads (built for prices, but it fits any single-value series).
          */
         KiwattFormatSettings: {
             /**
@@ -2964,7 +2964,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * ProductionModuleSettings
@@ -3001,7 +3001,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * RefSettings
@@ -3177,7 +3177,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * SimultaneityModuleSettings
@@ -3214,7 +3214,7 @@ export interface components {
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * SimultaneitySourceSettings
@@ -3273,7 +3273,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoPriceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
         };
         /**
          * SourceResourceSettings
@@ -3296,7 +3296,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoPriceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
         };
         /**
          * Subject
@@ -3316,7 +3316,7 @@ export interface components {
         "Tariff-Output": components["schemas"]["TariffVersion-Output"][];
         /**
          * TariffModuleSettings
-         * @description Serves energy prices as a time series.
+         * @description Serves energy tariffs as a time series.
          */
         "TariffModuleSettings-Input": {
             /**
@@ -3342,9 +3342,9 @@ export interface components {
             description?: string | null;
             /**
              * Source
-             * @description Where the prices come from.
+             * @description Where the tariffs come from.
              */
-            source: (components["schemas"]["DemoPriceSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3353,7 +3353,7 @@ export interface components {
         };
         /**
          * TariffModuleSettings
-         * @description Serves energy prices as a time series.
+         * @description Serves energy tariffs as a time series.
          */
         "TariffModuleSettings-Output": {
             /**
@@ -3379,9 +3379,9 @@ export interface components {
             description?: string | null;
             /**
              * Source
-             * @description Where the prices come from.
+             * @description Where the tariffs come from.
              */
-            source: (components["schemas"]["DemoPriceSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3654,12 +3654,12 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoPriceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * TimeseriesModuleSettings
@@ -3691,12 +3691,12 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoPriceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
              */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"])[] | null;
+            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
          * TokenBody
