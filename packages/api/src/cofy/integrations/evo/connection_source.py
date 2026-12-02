@@ -43,7 +43,7 @@ class EvoConnectionSourceSettings(EnergyBalanceSourceSettings):
 class EvoConnectionSource(EnergyBalanceSource):
     """The energy balance of a connection, from EvO's (Energie van Ons) Connection Usage Service."""
 
-    kind: str
+    data_kind: str
     """The kind of data in the Connection Usage Service, as named in its path."""
 
     def __init__(
@@ -79,7 +79,7 @@ class EvoConnectionSource(EnergyBalanceSource):
         if ean is None:
             raise ValidationFailedError("An EAN must be provided.", loc=("query", "ean"))
 
-        records = await asyncio.to_thread(self.client.connection_data, ean, self.kind, start, end)
+        records = await asyncio.to_thread(self.client.connection_data, ean, self.data_kind, start, end)
         balances = [self._balance(record) for record in records]
         frame = pl.DataFrame(
             {

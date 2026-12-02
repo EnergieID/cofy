@@ -12,8 +12,8 @@ from cofy.modules.timeseries import (
     CSVFormat,
     DefaultDataType,
     JSONFormat,
+    TimeseriesKind,
     TimeseriesModule,
-    TimeseriesModuleSettings,
 )
 from tests.cofy.modules.timeseries.dummy_source import DummyTimeseriesSource
 
@@ -530,29 +530,25 @@ def test_expires_metadata_is_derived_from_source_max_age():
     assert remaining == pytest.approx(1800, abs=5)
 
 
-def test_kind_defaults_to_the_module_type_and_shows_in_the_tag_when_set():
-    untyped = TimeseriesModule(source=DummyTimeseriesSource())
-    assert untyped.kind == "timeseries"
-    assert untyped.tag["x-kind"] == "timeseries"
-
-    typed = TimeseriesModule(source=DummyTimeseriesSource(), kind="simultaneity")
-    assert typed.kind == "simultaneity"
-    assert typed.tag["x-kind"] == "simultaneity"
+def test_kind_comes_from_the_source_and_shows_in_the_tag():
+    module = TimeseriesModule(source=DummyTimeseriesSource())
+    assert module.kind == TimeseriesKind.OTHER
+    assert module.tag["x-kind"] == "other"
 
 
-def test_kind_comes_from_settings():
-    module = TimeseriesModuleSettings.model_validate(
-        {"type": "timeseries", "kind": "price", "source": {"type": "dummy_timeseries_source"}}
-    ).convert()
+def test_a_source_declares_its_kind():
+    class SimultaneityDummySource(DummyTimeseriesSource):
+        kind = TimeseriesKind.SIMULTANEITY
 
-    assert isinstance(module, TimeseriesModule)
-    assert module.kind == "price"
+    module = TimeseriesModule(source=SimultaneityDummySource())
+    assert module.kind == TimeseriesKind.SIMULTANEITY
+    assert module.tag["x-kind"] == "simultaneity"
 
 
-def test_specialized_modules_default_their_kind():
+def test_specialized_sources_declare_their_kind():
     from cofy.integrations.demo.demo_production import DemoProductionSource
     from cofy.modules.production import ProductionModule
 
     module = ProductionModule(source=DemoProductionSource())
-    assert module.kind == "production"
+    assert module.kind == TimeseriesKind.PRODUCTION
     assert module.tag["x-kind"] == "production"

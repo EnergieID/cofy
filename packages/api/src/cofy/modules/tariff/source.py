@@ -1,6 +1,6 @@
 from typing import Literal
 
-from cofy.modules.timeseries import NumericSource, NumericSourceSettings
+from cofy.modules.timeseries import NumericSource, NumericSourceSettings, TimeseriesKind
 
 
 class PriceSourceSettings(NumericSourceSettings):
@@ -9,3 +9,5 @@ class PriceSourceSettings(NumericSourceSettings):
 
 class PriceSource(NumericSource, settings=PriceSourceSettings, abstract=True):
     """A source of prices."""
+
+    kind: TimeseriesKind = TimeseriesKind.PRICE
