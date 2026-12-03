@@ -9,7 +9,7 @@ from pydantic import Field
 
 from cofy.api import IntegrationRef, Referable, ValidationFailedError, integration_field
 from cofy.modules.tariff import TariffSource, TariffSourceSettings
-from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
+from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries, Unit
 from energy_cost import CostGroup, Tariff
 
 from .integration import EnergyCostIntegration, EnergyCostIntegrationSettings
@@ -69,12 +69,12 @@ class EnergyCostTariffSource(TariffSource, settings=EnergyCostTariffSourceSettin
                 frame=pd.DataFrame(
                     {"timestamp": pd.Series(dtype="datetime64[ns, UTC]"), "value": pd.Series(dtype=float)}
                 ),
-                metadata={"unit": "EUR/MWh"},
+                metadata={"unit": Unit.EUR_PER_MWH},
             )
         df = series.rename(columns={"total": "value"})
         df = df[df["value"].notna()].copy()
         df["timestamp"] = pd.to_datetime(df["timestamp"])
-        return Timeseries(frame=df, metadata={"unit": "EUR/MWh"})
+        return Timeseries(frame=df, metadata={"unit": Unit.EUR_PER_MWH})
 
     @property
     def supported_resolutions(self) -> list[str]:

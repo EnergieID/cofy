@@ -10,12 +10,14 @@ from pydantic import Field
 
 from cofy.api import IntegrationRef, SourceError, ValidationFailedError, integration_field
 from cofy.modules.timeseries import (
+    Aggregation,
     CacheSettings,
     ISODuration,
     NumericSource,
     NumericSourceSettings,
     Timeseries,
     TimeseriesKind,
+    Unit,
 )
 
 from .integration import EliaIntegration, EliaIntegrationSettings
@@ -71,6 +73,8 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
     """Elia's most recent solar production forecast of a Belgian region, as % of its monitored PV capacity."""
 
     kind: TimeseriesKind = TimeseriesKind.PRODUCTION
+    unit = Unit.PERCENT
+    aggregation = Aggregation.MEAN
 
     # The first one is a module's default resolution
     SUPPORTED_RESOLUTIONS: list[str] = ["PT1H", "PT15M"]
@@ -120,7 +124,7 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
         records = [{"monitoredcapacity": capacity, **record} for response in responses for record in response]
         return Timeseries(
             frame=self._build_frame(records, start, end, resolution),
-            metadata={"unit": "%", "region": self.region, "source": "Elia Open Data"},
+            metadata={"unit": Unit.PERCENT, "region": self.region, "source": "Elia Open Data"},
         )
 
     def _where(self) -> str:

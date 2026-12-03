@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 
 from ..format import GenericTimeseriesFormat, TimeseriesFormatSettings
 from ..model import Timeseries
+from ..source import TimeseriesColumn
 from .json import DefaultMetadataType
 
 
@@ -20,9 +21,8 @@ class CSVFormat(GenericTimeseriesFormat, settings=CSVFormatSettings):
         super().__init__()
         self.columns = columns or ["value"]
 
-    def for_columns(self, columns: dict[str, str], units: dict[str, str] | None = None) -> "CSVFormat":
-        # a column of which others are part, such as `bought` of `bought.total`, only describes them
-        return CSVFormat([column for column in columns if not any(other.startswith(f"{column}.") for other in columns)])
+    def for_columns(self, columns: list[TimeseriesColumn]) -> "CSVFormat":
+        return CSVFormat([column.name for column in columns])
 
     def format(self, timeseries: Timeseries) -> StreamingResponse:
         return StreamingResponse(

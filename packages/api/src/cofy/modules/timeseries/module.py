@@ -13,7 +13,7 @@ from .format import GenericTimeseriesFormat, GenericTimeseriesFormatSettings, Ti
 from .formats.csv import CSVFormat
 from .formats.json import JSONFormat
 from .model import ISODuration
-from .source import TimeseriesKind, TimeseriesSource, TimeseriesSourceSettings
+from .source import TimeseriesColumn, TimeseriesKind, TimeseriesSource, TimeseriesSourceSettings
 
 if TYPE_CHECKING:
     # Published at runtime by finalize(); the base class is the static stand-in.
@@ -52,7 +52,7 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
     ):
         self.source = source
         self.formats = [
-            format.for_columns(source.columns, source.units) if isinstance(format, GenericTimeseriesFormat) else format
+            format.for_columns(source.columns) if isinstance(format, GenericTimeseriesFormat) else format
             for format in (formats if formats is not None else [JSONFormat(), CSVFormat()])
         ]
         self._extra_args = extra_args or source.extra_args
@@ -102,19 +102,38 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
 
     @property
     def tag(self) -> dict[str, Any]:
-        """The tag info of the implementation, with the kind of series alongside the module type."""
-        return super().tag | {"x-kind": self.source.kind.value}
+        """The tag info of the implementation, with the kind of series and its columns alongside the module type.
+
+        `x-columns` describes every column next to `timestamp` as `TimeseriesColumn` does, the same as each response's
+        `columns` metadata, so a consumer knows the columns, their units and how they aggregate before fetching data.
+        """
+        return super().tag | {
+            "x-kind": self.source.kind.value,
+            "x-columns": [column.model_dump(mode="json") for column in self.source.columns],
+        }
+
+    def _columns(self, metadata: dict) -> list[TimeseriesColumn]:
+        """The source's columns as served: the unit a single column was fetched in, when the source reports one,
+        overrides the unit it declares."""
+        columns = self.source.columns
+        unit = metadata.get("unit")
+        if len(columns) == 1 and unit is not None and unit != columns[0].unit:
+            return [columns[0].model_copy(update={"unit": unit})]
+        return columns
 
     def create_format_endpoint(self, format: TimeseriesFormat, default: bool = False):
         supported_resolutions = self._supported_resolutions
+
+        # Always documented, so a client can tell what it may ask for: the resolutions the source supports, or any
+        # ISO 8601 duration when it supports all. An empty enum would allow nothing in JSON Schema.
+        resolution_schema = {"enum": supported_resolutions} if supported_resolutions else {"format": "duration"}
 
         def resolution_query(
             resolution: Annotated[
                 str | None,
                 Query(
                     description="Resolution of the timeseries in ISO8601 duration format (e.g. PT1H for 1 hour).",
-                    enum=supported_resolutions,
-                    include_in_schema=len(supported_resolutions) != 1,
+                    json_schema_extra=resolution_schema,
                 ),
             ] = self.merged_default_args["resolution"],
         ) -> ISODuration | None:
@@ -215,8 +234,10 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
             timeseries.metadata["end"] = end
             timeseries.metadata["resolution"] = resolution
             timeseries.metadata["format"] = format.name
-            if self.source.units:
-                timeseries.metadata.setdefault("units", self.source.units)
+            columns = self._columns(timeseries.metadata)
+            timeseries.metadata["columns"] = columns
+            if len(columns) == 1 and columns[0].unit is not None:
+                timeseries.metadata.setdefault("unit", columns[0].unit)
             now = dt.datetime.now(dt.UTC)
             max_age = self.source.max_age
             if "expires" not in timeseries.metadata and max_age is not None:
