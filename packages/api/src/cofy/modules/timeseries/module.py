@@ -98,12 +98,16 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
     def create_format_endpoint(self, format: TimeseriesFormat, default: bool = False):
         supported_resolutions = self._supported_resolutions
 
+        # Always documented, so a client can tell what it may ask for: the resolutions the source supports, or any
+        # ISO 8601 duration when it supports all. An empty enum would allow nothing in JSON Schema.
+        resolution_schema = {"enum": supported_resolutions} if supported_resolutions else {"format": "duration"}
+
         def resolution_query(
             resolution: Annotated[
                 str | None,
                 Query(
                     description="Resolution of the timeseries in ISO8601 duration format (e.g. PT1H for 1 hour).",
-                    enum=supported_resolutions,
+                    json_schema_extra=resolution_schema,
                     include_in_schema=len(supported_resolutions) != 1,
                 ),
             ] = self.merged_default_args["resolution"],

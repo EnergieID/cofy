@@ -192,7 +192,7 @@ def logging_api(settings: dict, context: dict | None = None) -> Starlette:
         return JSONResponse({})
 
     api = Starlette(routes=[Route("/health", health)])
-    api.revision = settings["revision"]  # ty: ignore[unresolved-attribute]
+    api.revision = settings["revision"]  # ty: ignore[missing-attribute]
     return api
 
 
@@ -206,7 +206,7 @@ def test_records_say_which_communitys_request_they_were_logged_for(
     logging.getLogger("test").warning("outside")
 
     assert client.get("/demo/health").status_code == 200
-    assert [(r.getMessage(), r.context) for r in caplog.records if r.name == "test"] == [  # ty: ignore[unresolved-attribute]
+    assert [(r.getMessage(), r.context) for r in caplog.records if r.name == "test"] == [  # ty: ignore[missing-attribute]
         ("outside", ""),
         ("checked", " [demo]"),
     ]
@@ -218,7 +218,7 @@ def test_records_say_which_trace_they_were_logged_in(caplog: pytest.LogCaptureFi
         logging.getLogger("test").warning("inside")
     logging.getLogger("test").warning("outside")
 
-    assert [(r.getMessage(), r.trace) for r in caplog.records if r.name == "test"] == [  # ty: ignore[unresolved-attribute]
+    assert [(r.getMessage(), r.trace) for r in caplog.records if r.name == "test"] == [  # ty: ignore[missing-attribute]
         ("inside", f" trace_id={0xABC:032x}"),
         ("outside", ""),
     ]

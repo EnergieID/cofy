@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from cofy.api import IntegrationSettings, Secret, storing_secrets
 from cofy.api.references import iter_models
@@ -21,7 +21,11 @@ from ..policies.policy import Policy, PolicyRouter
 
 # Import every installed type, so the union below is complete.
 discover_all_types()
-AnyIntegrationSettings = IntegrationSettings.union_type()
+if TYPE_CHECKING:
+    # The runtime union below isn't a static type; the base class is the stand-in.
+    AnyIntegrationSettings = IntegrationSettings
+else:
+    AnyIntegrationSettings = IntegrationSettings.union_type()
 
 
 class IntegrationsRouter:

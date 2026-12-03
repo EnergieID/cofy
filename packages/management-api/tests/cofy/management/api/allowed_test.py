@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -236,7 +237,8 @@ def test_a_community_admin_sees_what_their_community_may_configure(community_adm
     ],
 )
 def test_only_a_system_admin_restricts_types(community_admin: TestClient, method: str, path: str):
-    body = {"json": {"default": False, "allowed": False}} if method == "put" else {}
+    # Any, so the dynamic **body unpacking type-checks against TestClient.request.
+    body: dict[str, Any] = {"json": {"default": False, "allowed": False}} if method == "put" else {}
 
     assert community_admin.request(method, path, **body).status_code == 403
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -85,7 +85,7 @@ _storing: ContextVar[_Storing | None] = ContextVar("storing_secrets", default=No
 
 
 @contextmanager
-def storing_secrets(encryption_key: str, stored: Iterable[Secret] = ()) -> Iterator[None]:
+def storing_secrets(encryption_key: str, stored: Iterable[Secret] = ()) -> Generator[None]:
     """While the block validates secrets to store: encrypt each value given with *encryption_key*, and take the id of
     each of the *stored* secrets for that secret."""
     token = _storing.set(

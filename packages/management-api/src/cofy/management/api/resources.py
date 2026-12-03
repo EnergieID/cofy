@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from cofy.api import ResourceSettings
 from cofy.modules.discovery import discover_all_types
@@ -16,7 +16,11 @@ from ..policies.policy import Policy, PolicyRouter
 
 # Import every installed module/source/format type,
 discover_all_types()
-AnyResourceSettings = ResourceSettings.union_type()
+if TYPE_CHECKING:
+    # The runtime union below isn't a static type; the base class is the stand-in.
+    AnyResourceSettings = ResourceSettings
+else:
+    AnyResourceSettings = ResourceSettings.union_type()
 
 
 class ResourcesRouter:

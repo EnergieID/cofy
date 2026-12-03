@@ -51,7 +51,7 @@ PYTHONPYCACHEPREFIX = ".pycache"
 [tool.poe.tasks]
 lint = "ruff check --fix"
 format = "ruff format"
-check = { shell = "PYTHONPATH=src:../api/src ty check --ignore unresolved-import" }
+check = { shell = "PYTHONPATH=src:../api/src ty check --ignore import-not-found" }
 test = "pytest --cov=cofy.management --cov-report=term-missing --import-mode=importlib tests"
 run = "uvicorn cofy.management.main:app --reload"
 
@@ -76,3 +76,9 @@ select = [
 ignore = [
     "E501",
 ]
+
+[tool.ty.rules]
+# Settings subclasses narrow their `type` discriminator (`Literal["timeseries"]` etc.), which
+# pydantic requires for its discriminated unions but ty's override rules reject in both directions.
+incompatible-attribute-override = "ignore"
+incompatible-mutable-override = "ignore"

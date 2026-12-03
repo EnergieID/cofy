@@ -40,7 +40,8 @@ class BaseJSONFormat(TimeseriesFormat, Generic[DataType, MetadataType]):
         super().__init__()
         self.DT = DT or DefaultDataType
         self.MT = MT or DefaultMetadataType
-        self.ResponseModel = ResponseModel[self.DT, self.MT]
+        # ty can't follow the runtime parameterization of the generic model from instance variables.
+        self.ResponseModel = ResponseModel[self.DT, self.MT]  # ty: ignore[invalid-type-form]
 
     def format(self, timeseries: Timeseries) -> ResponseModel:
         return self.ResponseModel(

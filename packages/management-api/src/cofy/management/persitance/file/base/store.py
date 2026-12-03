@@ -38,7 +38,7 @@ class FileStore(ABC, Generic[Document]):
     """The model a document is validated as."""
 
     def _parse(self, loaded: dict, path: Path) -> Document:
-        return self.document.model_validate(loaded)  # ty: ignore[invalid-return-type]
+        return self.document.model_validate(loaded)  # ty: ignore[invalid-explicit-return]
 
     @abstractmethod
     def _serialize(self, document: Document) -> str:

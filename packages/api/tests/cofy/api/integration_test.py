@@ -106,7 +106,7 @@ def test_what_is_left_unnamed_is_named_after_its_type():
     settings = CofyAPISettings.model_validate(config([tariff("be", {"type": "entsoe_day_ahead"})], [ENTSOE]))
 
     assert settings.integrations[0].name == "entsoe"
-    assert settings.modules[0].source.integration.name == "entsoe"  # ty: ignore[unresolved-attribute]
+    assert settings.modules[0].source.integration.name == "entsoe"  # ty: ignore[missing-attribute]
     assert (
         EntsoeDayAheadTariffSourceSettings(integration=IntegrationRef[EntsoeIntegrationSettings]()).integration.name
         == "entsoe"
