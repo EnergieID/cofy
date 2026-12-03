@@ -1,6 +1,6 @@
 from typing import Literal
 
-from cofy.modules.timeseries import NumericSource, NumericSourceSettings, TimeseriesKind
+from cofy.modules.timeseries import Aggregation, NumericSource, NumericSourceSettings, TimeseriesKind, Unit
 
 
 class NetVolumeSourceSettings(NumericSourceSettings):
@@ -11,10 +11,8 @@ class NetVolumeSource(NumericSource, settings=NetVolumeSourceSettings, abstract=
     """A source of net volumes in kWh, positive for consumption and negative for production."""
 
     kind: TimeseriesKind = TimeseriesKind.NET_VOLUME
-
-    @property
-    def units(self) -> dict[str, str]:
-        return {"value": "kWh"}
+    unit = Unit.KWH
+    aggregation = Aggregation.SUM
 
 
 class RatioSourceSettings(NumericSourceSettings):
@@ -25,7 +23,5 @@ class RatioSource(NumericSource, settings=RatioSourceSettings, abstract=True):
     """A source of ratios, as percentages."""
 
     kind: TimeseriesKind = TimeseriesKind.SIMULTANEITY
-
-    @property
-    def units(self) -> dict[str, str]:
-        return {"value": "%"}
+    unit = Unit.PERCENT
+    aggregation = Aggregation.MEAN

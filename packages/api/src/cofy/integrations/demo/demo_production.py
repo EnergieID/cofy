@@ -1,6 +1,7 @@
 from typing import Literal
 
 from cofy.modules.production import ProductionSource, ProductionSourceSettings
+from cofy.modules.timeseries import Unit
 
 from .series import DemoSeries, DemoSeriesSettings, pattern_field
 
@@ -42,4 +43,4 @@ class DemoProductionSource(DemoSeries, ProductionSource, settings=DemoProduction
     """Generated solar production, for demos."""
 
     default_pattern = PRODUCTION
-    unit = "kWh"
+    unit = Unit.KWH

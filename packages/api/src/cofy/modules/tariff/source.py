@@ -1,6 +1,6 @@
 from typing import Literal
 
-from cofy.modules.timeseries import NumericSource, NumericSourceSettings, TimeseriesKind
+from cofy.modules.timeseries import Aggregation, NumericSource, NumericSourceSettings, TimeseriesKind, Unit
 
 
 class TariffSourceSettings(NumericSourceSettings):
@@ -11,7 +11,5 @@ class TariffSource(NumericSource, settings=TariffSourceSettings, abstract=True):
     """A source of tariffs, in EUR/MWh."""
 
     kind: TimeseriesKind = TimeseriesKind.TARIFF
-
-    @property
-    def units(self) -> dict[str, str]:
-        return {"value": "EUR/MWh"}
+    unit = Unit.EUR_PER_MWH
+    aggregation = Aggregation.MEAN

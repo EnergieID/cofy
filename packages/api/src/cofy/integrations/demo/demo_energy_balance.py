@@ -10,6 +10,7 @@ from cofy.modules.timeseries import (
     EnergyBalanceSourceSettings,
     ISODuration,
     Timeseries,
+    Unit,
 )
 
 from .series import DemoSeries, DemoSeriesSettings, pattern_field
@@ -52,7 +53,7 @@ class DemoEnergyBalanceSource(DemoSeries, EnergyBalanceSource, settings=DemoEner
     """A generated energy balance of a household with solar panels, for demos: it consumes or injects the pattern's net volume."""
 
     default_pattern = NET_VOLUMES
-    unit = "kWh"
+    unit = Unit.KWH
 
     async def _fetch_timeseries(
         self, start: dt.datetime, end: dt.datetime, resolution: ISODuration, **kwargs

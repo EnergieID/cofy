@@ -1,6 +1,7 @@
 from typing import Literal
 
 from cofy.modules.simultaneity import RatioSource, RatioSourceSettings
+from cofy.modules.timeseries import Unit
 
 from .series import DemoSeries, DemoSeriesSettings, pattern_field
 
@@ -42,4 +43,4 @@ class DemoRatioSource(DemoSeries, RatioSource, settings=DemoRatioSourceSettings)
     """Generated simultaneity ratios, for demos."""
 
     default_pattern = RATIOS
-    unit = "%"
+    unit = Unit.PERCENT

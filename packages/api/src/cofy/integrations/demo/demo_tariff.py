@@ -1,6 +1,7 @@
 from typing import Literal
 
 from cofy.modules.tariff import TariffSource, TariffSourceSettings
+from cofy.modules.timeseries import Unit
 
 from .series import DemoSeries, DemoSeriesSettings, pattern_field
 
@@ -42,4 +43,4 @@ class DemoTariffSource(DemoSeries, TariffSource, settings=DemoTariffSourceSettin
     """Generated day-ahead tariffs, for demos."""
 
     default_pattern = TARIFFS
-    unit = "EUR/MWh"
+    unit = Unit.EUR_PER_MWH

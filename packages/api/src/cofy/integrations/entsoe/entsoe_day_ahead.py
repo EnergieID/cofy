@@ -8,7 +8,7 @@ from pydantic import Field
 
 from cofy.api import IntegrationRef, ValidationFailedError, integration_field
 from cofy.modules.tariff import TariffSource, TariffSourceSettings
-from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
+from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries, Unit
 from entsoe.exceptions import NoMatchingDataError
 
 from .integration import EntsoeIntegration, EntsoeIntegrationSettings
@@ -65,7 +65,7 @@ class EntsoeDayAheadTariffSource(TariffSource, settings=EntsoeDayAheadTariffSour
             series = pd.Series(dtype=float)
         df = series.to_frame().reset_index().rename(columns={"index": "timestamp", 0: "value"})
         df["timestamp"] = pd.to_datetime(df["timestamp"])
-        return Timeseries(frame=df, metadata={"unit": "EUR/MWh"})
+        return Timeseries(frame=df, metadata={"unit": Unit.EUR_PER_MWH})
 
     @property
     def supported_resolutions(self) -> list[str]:

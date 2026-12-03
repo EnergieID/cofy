@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from opentelemetry import trace
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from cofy.api import BaseSettingsModel, CofyError, FromSettingsMixin, Referable, SourceError, SourceUnauthorizedError
 
@@ -29,6 +29,65 @@ class TimeseriesKind(StrEnum):
     OTHER = "other"
 
 
+class Unit(StrEnum):
+    """The units COFY knows, as they appear in the data. A unit is not limited to these: any other string is a unit
+    too, which consumers should show as is. Sources use these where they fit, so consumers can map them reliably.
+    """
+
+    WH = "Wh"
+    KWH = "kWh"
+    MWH = "MWh"
+    W = "W"
+    KW = "kW"
+    MW = "MW"
+    EUR_PER_KWH = "EUR/kWh"
+    EUR_PER_MWH = "EUR/MWh"
+    PERCENT = "%"
+    CUBIC_METRE = "m3"
+
+
+class Aggregation(StrEnum):
+    """How the values of a column combine into a coarser resolution.
+
+    Every value covers the interval from its timestamp to the next one, so a consumer resampling a series knows what
+    to do both ways: values of a `sum` column are totals over their interval, to be added up into a longer one; values
+    of the other aggregations hold throughout their interval, so a finer resolution repeats them.
+    """
+
+    SUM = "sum"
+    """A quantity per interval, such as energy in kWh."""
+    MEAN = "mean"
+    """A level or rate over the interval, such as a tariff, a power or a percentage."""
+    MIN = "min"
+    """The lowest level reached in the interval."""
+    MAX = "max"
+    """The highest level reached in the interval."""
+
+
+class TimeseriesColumn(BaseModel):
+    """One column next to `timestamp` in a timeseries: what it holds, in which unit, and how it aggregates.
+
+    Published as is to consumers, both in the OpenAPI document (`x-columns` on the module's tag) and in every response
+    (`columns` in its metadata), so they can label, convert and resample the data without guessing.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(
+        description="The column's key in a JSON record and its header in CSV. Dots may group related columns, as in "
+        "`consumption.total`, but are part of the name: the data stays flat."
+    )
+    description: str | None = Field(None, description="What the column holds.")
+    unit: Unit | str | None = Field(
+        None,
+        description="The unit of the values: one of the known units where it fits, such as `kWh`, `EUR/MWh` or `%`, "
+        "and any other string otherwise, to be shown as is.",
+    )
+    aggregation: Aggregation | None = Field(
+        None, description="How the values combine into a coarser resolution; not declared when left out."
+    )
+
+
 class TimeseriesSourceSettings(BaseSettingsModel):
     type: Literal["timeseries_source"] = "timeseries_source"
     cache: CacheSettings | None = Field(
@@ -47,9 +106,17 @@ class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings
     """A source of any timeseries."""
 
     kind: TimeseriesKind = TimeseriesKind.OTHER
-    """What this source's series shows, e.g. `TimeseriesKind.TARIFF`. Consumers may use it to pick a label, an icon
-    or how to aggregate, but should not need it. Sources that fit a family declare their kind there.
+    """What this source's series shows, e.g. `TimeseriesKind.TARIFF`. Consumers may use it to pick a label or an icon,
+    or to decide where to offer the series; how to read the values is up to `columns`. Sources that fit a family
+    declare their kind there.
     """
+
+    unit: Unit | str | None = None
+    """The unit of the single `value` column, e.g. `Unit.KWH`; any other string where no known unit fits. Sources naming their own `columns` give each its unit."""
+
+    aggregation: Aggregation | None = None
+    """How the single `value` column aggregates, see `Aggregation`. Sources naming their own `columns` give each its
+    aggregation."""
 
     def __init__(self, cache: CacheSettings | None = None):
         """A source caching what it fetches if `cache` is given, for the source's own max_age unless it says otherwise."""
@@ -118,21 +185,20 @@ class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings
         return None
 
     @property
-    def columns(self) -> dict[str, str]:
-        """The columns next to `timestamp` in what this source fetches, each with a description; one `value` by default.
+    def columns(self) -> list[TimeseriesColumn]:
+        """The columns next to `timestamp` in what this source fetches, in order; one `value` by default.
 
-        A dotted column, such as `bought.total`, is nested in its group, which can be described by its own name.
+        The default describes `value` with the source's `unit` and `aggregation`. A source fetching other columns
+        names them all here, each with its own unit and aggregation.
         """
-        return {"value": "The value at the timestamp."}
-
-    @property
-    def units(self) -> dict[str, str]:
-        """The unit of each column next to `timestamp`, e.g. `{"value": "kWh"}`; empty by default.
-
-        Keyed by the same (possibly dotted) names as `columns`. A column without an entry here has no unit as far as
-        this source says; consumers can fall back to the response's `unit` metadata.
-        """
-        return {}
+        return [
+            TimeseriesColumn(
+                name="value",
+                description="The value at the timestamp.",
+                unit=self.unit,
+                aggregation=self.aggregation,
+            )
+        ]
 
 
 def _source_error(exc: Exception) -> SourceError:
@@ -175,15 +241,19 @@ class EnergyBalanceSource(TimeseriesSource, settings=EnergyBalanceSourceSettings
 
     kind: TimeseriesKind = TimeseriesKind.ENERGY_BALANCE
 
-    @property
-    def columns(self) -> dict[str, str]:
-        return {
-            "consumption": "Energy taken from the grid, in kWh.",
-            CONSUMPTION: "All of it, in kWh.",
-            "injection": "Energy given to the grid, in kWh.",
-            INJECTION: "All of it, in kWh.",
-        }
+    unit = Unit.KWH
+    aggregation = Aggregation.SUM
 
     @property
-    def units(self) -> dict[str, str]:
-        return {"consumption": "kWh", CONSUMPTION: "kWh", "injection": "kWh", INJECTION: "kWh"}
+    def columns(self) -> list[TimeseriesColumn]:
+        return [
+            TimeseriesColumn(
+                name=CONSUMPTION,
+                description="All energy taken from the grid.",
+                unit=Unit.KWH,
+                aggregation=Aggregation.SUM,
+            ),
+            TimeseriesColumn(
+                name=INJECTION, description="All energy given to the grid.", unit=Unit.KWH, aggregation=Aggregation.SUM
+            ),
+        ]

@@ -16,16 +16,20 @@ from .resource import SourceResource, SourceResourceSettings
 from .source import (
     CONSUMPTION,
     INJECTION,
+    Aggregation,
     EnergyBalanceSource,
     EnergyBalanceSourceSettings,
     NumericSource,
     NumericSourceSettings,
+    TimeseriesColumn,
     TimeseriesKind,
     TimeseriesSource,
     TimeseriesSourceSettings,
+    Unit,
 )
 
 __all__ = [
+    "Aggregation",
     "CONSUMPTION",
     "INJECTION",
     "EnergyBalanceSource",
@@ -51,10 +55,12 @@ __all__ = [
     "TimeseriesFormat",
     "TimeseriesModule",
     "TimeseriesKind",
+    "TimeseriesColumn",
     "TimeseriesSource",
     "TimeseriesModuleSettings",
     "TimeseriesFormatSettings",
     "TimeseriesSourceSettings",
+    "Unit",
     "CSVFormatSettings",
     "JSONFormatSettings",
     "KiwattFormat",

@@ -15,6 +15,7 @@ from cofy.modules.timeseries import (
     EnergyBalanceSourceSettings,
     ISODuration,
     Timeseries,
+    Unit,
 )
 
 from .integration import EvoIntegration, EvoIntegrationSettings
@@ -95,7 +96,7 @@ class EvoConnectionSource(EnergyBalanceSource):
             .filter((pl.col("timestamp") >= start) & (pl.col("timestamp") < end))
             .unique(subset="timestamp", keep="first", maintain_order=True)
         )
-        return Timeseries(frame=frame, metadata={"unit": "kWh"})
+        return Timeseries(frame=frame, metadata={"unit": Unit.KWH})
 
     @property
     def supported_resolutions(self) -> list[str]:

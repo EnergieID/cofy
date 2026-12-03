@@ -30,7 +30,7 @@ name: solar
 source: { type: elia_solar_forecast, region: Antwerpen }
 ```
 
-The unit is in the answer's metadata.
+The unit is in the answer's metadata, and in the API documentation; see [columns](#columns).
 
 ## Asking for a period
 
@@ -45,7 +45,7 @@ The unit is in the answer's metadata.
 - If you leave out `start`, it is a day ago; if you leave out both `end` and `limit`, the series runs until now. The [tariff module](/docs/modules/tariff/) looks ahead instead.
 - If you send both `end` and `limit`, the later of the two ends wins.
 - A time without a time zone is taken as UTC. Timestamps in the answer are always in UTC.
-- The `resolution` must be one the source supports; each source page lists them. If a source supports only one, the parameter is left out of the API documentation.
+- The `resolution` must be one the source supports; each source page lists them, and the API documentation lists them as the parameter's `enum`. A source that supports any resolution documents the parameter as an ISO 8601 `duration` instead.
 - Some sources add parameters of their own, such as `country_code` for [ENTSO-E](/docs/sources/entsoe/).
 
 ## Formats
@@ -56,16 +56,43 @@ Every time series module serves its first format at its address, and every other
 
   ```json
   {
-    "metadata": { "start": "…", "end": "…", "format": "json", "resolution": "PT1H", "unit": "%" },
+    "metadata": {
+      "start": "…", "end": "…", "format": "json", "resolution": "PT1H", "unit": "%",
+      "columns": [{ "name": "value", "description": "The value at the timestamp.", "unit": "%", "aggregation": "mean" }]
+    },
     "data": [{ "timestamp": "2026-01-01T12:00:00Z", "value": 42.1 }]
   }
   ```
 
 - `/timeseries/solar/v1.csv` serves CSV with the columns `timestamp,value`, and the same metadata in an `x-metadata` header.
 
-Some sources give more than one value per timestamp. Each value then has a field of its own instead of `value`, such as `{ "timestamp": "…", "take": 1.2, "feed": 0.4 }`, and a CSV column of its own; the API documentation lists them. Values can be grouped, such as `{ "take": { "total": 1.2, "solar": 0.8 } }`, which CSV names `take.total` and `take.solar`.
+Some sources give more than one value per timestamp. Each value then has a field of its own instead of `value`, and a CSV column of the same name: `{ "timestamp": "…", "consumption.total": 1.2, "injection.total": 0.4 }` in JSON, `timestamp,consumption.total,injection.total` in CSV. A dot in a name only groups related columns; the records stay flat.
 
 A module's `formats` setting lists the formats it offers, in order. Some modules have formats of their own, like the tariff module's [`kiwatt`](/docs/modules/tariff/#the-kiwatt-format) and the directive module's [`directive`](/docs/modules/directive/).
+
+## Columns
+
+Every time series module describes the columns next to `timestamp` in its records, the single `value` included, so a client knows what the numbers mean before it fetches any and never has to guess:
+
+```json
+{ "name": "consumption.total", "description": "All energy taken from the grid.", "unit": "kWh", "aggregation": "sum" }
+```
+
+| Field | What it is |
+| --- | --- |
+| `name` | The field in a JSON record and the column in CSV. |
+| `description` | What the column holds. |
+| `unit` | The unit of the values; `null` when the source doesn't say. One of the known units where it fits: `Wh`, `kWh`, `MWh`, `W`, `kW`, `MW`, `EUR/kWh`, `EUR/MWh`, `%` or `m3`. Any other unit is a string of its own, best shown as is. |
+| `aggregation` | How the values combine into a coarser resolution: `sum`, `mean`, `min` or `max`; `null` when the source doesn't say. |
+
+Every value covers the interval from its timestamp to the next one. So to resample a series, add up `sum` values (such as energy) into a longer interval, and take the mean, minimum or maximum of the others; going finer, a `sum` value is a total over its whole interval, while the others hold throughout theirs (a tariff applies to every quarter of its hour).
+
+The columns are in two places:
+
+- In the API documentation (OpenAPI), as `x-columns` on the module's tag, next to `x-kind`, which says what the series shows, such as `tariff` or `production`.
+- In every answer, as `columns` in the metadata: in the JSON body, and in the CSV's `x-metadata` header. For a single `value`, its unit is also the metadata's `unit`; when a source reports the unit of the data it fetched, that one wins over the unit it declares.
+
+A client can rely on the columns rather than on the kind: a `production` series of the [Elia forecast](/docs/sources/elia/) is a percentage of capacity, which averages, while a `production` series in kWh sums.
 
 ## Caching
 

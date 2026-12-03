@@ -1,6 +1,6 @@
 from typing import Literal
 
-from cofy.modules.timeseries import NumericSource, NumericSourceSettings, TimeseriesKind
+from cofy.modules.timeseries import Aggregation, NumericSource, NumericSourceSettings, TimeseriesKind, Unit
 
 
 class ProductionSourceSettings(NumericSourceSettings):
@@ -11,3 +11,5 @@ class ProductionSource(NumericSource, settings=ProductionSourceSettings, abstrac
     """A source of produced energy, positive in kWh."""
 
     kind: TimeseriesKind = TimeseriesKind.PRODUCTION
+    unit = Unit.KWH
+    aggregation = Aggregation.SUM
