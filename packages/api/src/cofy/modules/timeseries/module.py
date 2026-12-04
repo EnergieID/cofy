@@ -1,5 +1,5 @@
 import datetime as dt
-from typing import TYPE_CHECKING, Annotated, Generic, Literal, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, Generic, Literal, TypeVar
 
 from fastapi import Depends, Query, Request, Response
 from isodate import ISO8601Error, parse_duration
@@ -13,7 +13,7 @@ from .format import GenericTimeseriesFormat, GenericTimeseriesFormatSettings, Ti
 from .formats.csv import CSVFormat
 from .formats.json import JSONFormat
 from .model import ISODuration
-from .source import TimeseriesSource, TimeseriesSourceSettings
+from .source import TimeseriesColumn, TimeseriesKind, TimeseriesSource, TimeseriesSourceSettings
 
 if TYPE_CHECKING:
     # Published at runtime by finalize(); the base class is the static stand-in.
@@ -95,6 +95,32 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
 
         return max(explicit_end, limit_end)
 
+    @property
+    def kind(self) -> TimeseriesKind:
+        """What this module's series shows, as its source declares it, e.g. `TimeseriesKind.TARIFF`."""
+        return self.source.kind
+
+    @property
+    def tag(self) -> dict[str, Any]:
+        """The tag info of the implementation, with the kind of series and its columns alongside the module type.
+
+        `x-columns` describes every column next to `timestamp` as `TimeseriesColumn` does, the same as each response's
+        `columns` metadata, so a consumer knows the columns, their units and how they aggregate before fetching data.
+        """
+        return super().tag | {
+            "x-kind": self.source.kind.value,
+            "x-columns": [column.model_dump(mode="json") for column in self.source.columns],
+        }
+
+    def _columns(self, metadata: dict) -> list[TimeseriesColumn]:
+        """The source's columns as served: the unit a single column was fetched in, when the source reports one,
+        overrides the unit it declares."""
+        columns = self.source.columns
+        unit = metadata.get("unit")
+        if len(columns) == 1 and unit is not None and unit != columns[0].unit:
+            return [columns[0].model_copy(update={"unit": unit})]
+        return columns
+
     def create_format_endpoint(self, format: TimeseriesFormat, default: bool = False):
         supported_resolutions = self._supported_resolutions
 
@@ -108,7 +134,6 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
                 Query(
                     description="Resolution of the timeseries in ISO8601 duration format (e.g. PT1H for 1 hour).",
                     json_schema_extra=resolution_schema,
-                    include_in_schema=len(supported_resolutions) != 1,
                 ),
             ] = self.merged_default_args["resolution"],
         ) -> ISODuration | None:
@@ -209,6 +234,10 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
             timeseries.metadata["end"] = end
             timeseries.metadata["resolution"] = resolution
             timeseries.metadata["format"] = format.name
+            columns = self._columns(timeseries.metadata)
+            timeseries.metadata["columns"] = columns
+            if len(columns) == 1 and columns[0].unit is not None:
+                timeseries.metadata.setdefault("unit", columns[0].unit)
             now = dt.datetime.now(dt.UTC)
             max_age = self.source.max_age
             if "expires" not in timeseries.metadata and max_age is not None:

@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from cofy.api import BaseSettingsModel, FromSettingsMixin
 
 from .model import Timeseries
+from .source import TimeseriesColumn
 
 
 class TimeseriesFormatSettings(BaseSettingsModel):
@@ -51,6 +52,6 @@ class GenericTimeseriesFormatSettings(TimeseriesFormatSettings):
 class GenericTimeseriesFormat(TimeseriesFormat, ABC, settings=GenericTimeseriesFormatSettings, abstract=True):
     """A format that fits any timeseries."""
 
-    def for_columns(self, columns: dict[str, str]) -> "GenericTimeseriesFormat":
-        """This format for a timeseries with these columns next to `timestamp`, each with a description."""
+    def for_columns(self, columns: list[TimeseriesColumn]) -> "GenericTimeseriesFormat":
+        """This format for a timeseries with these columns next to `timestamp`."""
         return self

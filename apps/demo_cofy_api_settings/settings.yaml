@@ -21,9 +21,9 @@ integrations:
 resources:
   # A shared source is built once, so the modules referencing it share its data.
   - type: source
-    name: demo_prices
+    name: demo_tariffs
     description: Generated day-ahead prices.
-    value: { type: demo_price, noise: 0.1 }
+    value: { type: demo_tariff, noise: 0.1 }
 
   # Example members, shared by every members module referencing them.
   - type: member_source
@@ -36,7 +36,7 @@ modules:
   - type: tariff
     name: demo
     description: Generated day-ahead prices.
-    source: { type: resource, name: demo_prices }
+    source: { type: resource, name: demo_tariffs }
 
   - type: production
     name: demo
@@ -53,14 +53,14 @@ modules:
     description: A directive following generated prices, between boundaries that change during the day.
     source:
       type: dynamic_boundary_directive
-      signal_source: { type: resource, name: demo_prices }
+      signal_source: { type: resource, name: demo_tariffs }
       boundary_source: { type: demo_boundary }
     formats:
       - type: directive
 
   - type: tariff
     name: kiwatt
-    source: { type: resource, name: demo_prices }
+    source: { type: resource, name: demo_tariffs }
     formats:
       - type: kiwatt
 
@@ -89,7 +89,7 @@ modules:
     description: A directive module based on the generated prices, with custom boundaries.
     source:
       type: directive
-      source: { type: resource, name: demo_prices }
+      source: { type: resource, name: demo_tariffs }
       boundaries: [0, 10, 25, 50]
       reverse: true
     formats:
@@ -106,4 +106,4 @@ modules:
     source:
       type: directive
       boundaries: [40, 60, 80, 100]
-      source: { type: demo_price, pattern: [30, 30, 50, 70, 90, 110, 90, 50] }
+      source: { type: demo_tariff, pattern: [30, 30, 50, 70, 90, 110, 90, 50] }

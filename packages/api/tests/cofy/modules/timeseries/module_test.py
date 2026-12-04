@@ -8,7 +8,13 @@ from pydantic import BaseModel
 
 from cofy.api import CofyAPI
 from cofy.api.module import Module
-from cofy.modules.timeseries import CSVFormat, DefaultDataType, JSONFormat, TimeseriesModule
+from cofy.modules.timeseries import (
+    CSVFormat,
+    DefaultDataType,
+    JSONFormat,
+    TimeseriesKind,
+    TimeseriesModule,
+)
 from tests.cofy.modules.timeseries.dummy_source import DummyTimeseriesSource
 
 
@@ -522,3 +528,27 @@ def test_expires_metadata_is_derived_from_source_max_age():
 
     remaining = (fmt.metadata["expires"] - dt.datetime.now(dt.UTC)).total_seconds()
     assert remaining == pytest.approx(1800, abs=5)
+
+
+def test_kind_comes_from_the_source_and_shows_in_the_tag():
+    module = TimeseriesModule(source=DummyTimeseriesSource())
+    assert module.kind == TimeseriesKind.OTHER
+    assert module.tag["x-kind"] == "other"
+
+
+def test_a_source_declares_its_kind():
+    class SimultaneityDummySource(DummyTimeseriesSource):
+        kind = TimeseriesKind.SIMULTANEITY
+
+    module = TimeseriesModule(source=SimultaneityDummySource())
+    assert module.kind == TimeseriesKind.SIMULTANEITY
+    assert module.tag["x-kind"] == "simultaneity"
+
+
+def test_specialized_sources_declare_their_kind():
+    from cofy.integrations.demo.demo_production import DemoProductionSource
+    from cofy.modules.production import ProductionModule
+
+    module = ProductionModule(source=DemoProductionSource())
+    assert module.kind == TimeseriesKind.PRODUCTION
+    assert module.tag["x-kind"] == "production"

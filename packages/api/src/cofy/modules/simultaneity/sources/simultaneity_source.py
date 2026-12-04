@@ -14,6 +14,7 @@ from cofy.modules.timeseries import (
     EnergyBalanceSourceSettings,
     ISODuration,
     Timeseries,
+    Unit,
 )
 
 from ..source import RatioSource, RatioSourceSettings
@@ -92,7 +93,7 @@ class SimultaneitySource(RatioSource, settings=SimultaneitySourceSettings):
             .sort("timestamp")
         )
 
-        metadata: dict = {"unit": "%"}
+        metadata: dict = {"unit": Unit.PERCENT}
         # the result is only as fresh as its least fresh input
         expires = [ts.metadata["expires"] for ts in results if "expires" in ts.metadata]
         if expires:

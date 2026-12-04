@@ -7,7 +7,7 @@ from cofy.api import finalize
 from cofy.api.module import ModuleSettings
 from cofy.modules.directive import BoundarySourceSettings, DirectiveSource
 from cofy.modules.discovery import discover_installed_types
-from cofy.modules.tariff import PriceSource
+from cofy.modules.tariff import TariffSource
 from cofy.modules.timeseries import NumericSource, TimeseriesSourceSettings
 from tests.cofy.integrations_context import with_integrations
 
@@ -48,15 +48,21 @@ def source_branches(module_type: str) -> set[str]:
     [
         module("tariff", ENTSOE),
         module("tariff", cached(ENTSOE), formats=[{"type": "kiwatt"}, {"type": "json"}]),
+        module("timeseries", ENTSOE),
+        module("timeseries", cached(ENTSOE), formats=[{"type": "kiwatt"}, {"type": "csv"}]),
         module("production", cached(ENERGYID)),
+        module("production", ENERGYID, formats=[{"type": "kiwatt"}]),
         module("directive", directive(cached(ENTSOE)), formats=[{"type": "directive"}, {"type": "csv"}]),
         module("directive", directive(cached({"type": "simultaneity", "sources": [EVO]}))),
         module("simultaneity", {"type": "simultaneity", "sources": [cached(EVO)]}),
     ],
     ids=[
         "tariff_entsoe",
-        "tariff_cached_with_price_formats",
+        "tariff_cached_with_kiwatt_format",
+        "timeseries_entsoe",
+        "timeseries_cached_with_kiwatt_format",
         "production_energyid",
+        "production_with_kiwatt_format",
         "directive_of_price",
         "directive_of_simultaneity",
         "simultaneity_of_energy_balances",
@@ -77,7 +83,6 @@ def test_valid_combinations_are_accepted(data):
         module("simultaneity", {"type": "simultaneity", "sources": [ENTSOE]}),
         module("simultaneity", {"type": "simultaneity", "sources": [ENERGYID]}),
         module("tariff", ENTSOE, formats=[{"type": "directive"}]),
-        module("production", ENERGYID, formats=[{"type": "kiwatt"}]),
     ],
     ids=[
         "production_as_price",
@@ -88,7 +93,6 @@ def test_valid_combinations_are_accepted(data):
         "price_as_energy_balance",
         "production_as_energy_balance",
         "directive_format_for_prices",
-        "price_format_for_production",
     ],
 )
 def test_invalid_combinations_are_rejected(data):
@@ -97,7 +101,7 @@ def test_invalid_combinations_are_rejected(data):
 
 
 def test_a_module_only_offers_the_sources_of_its_family():
-    assert source_branches("tariff") == {"entsoe_day_ahead", "energy_cost", "demo_price"}
+    assert source_branches("tariff") == {"entsoe_day_ahead", "energy_cost", "demo_tariff"}
     assert source_branches("production") == {"energyid_production", "demo_production"}
     assert source_branches("simultaneity") == {"simultaneity", "demo_ratio"}
     assert source_branches("directive") == {"directive", "dynamic_boundary_directive"}
@@ -107,7 +111,7 @@ def test_a_cached_source_is_still_a_member_of_its_family():
     with with_integrations(ENTSOE_INTEGRATION):
         source = NumericSource.create(cached(ENTSOE))
 
-    assert isinstance(source, PriceSource)
+    assert isinstance(source, TariffSource)
     assert source.cache is not None
 
 

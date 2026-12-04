@@ -1,10 +1,12 @@
 import datetime as dt
+import re
 from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ..format import GenericTimeseriesFormat, TimeseriesFormat, TimeseriesFormatSettings
 from ..model import ISODuration, Timeseries
+from ..source import TimeseriesColumn
 
 DataType = TypeVar("DataType", bound=BaseModel)
 MetadataType = TypeVar("MetadataType", bound=BaseModel)
@@ -21,7 +23,12 @@ class DefaultMetadataType(BaseModel):
     end: dt.datetime | None = None
     format: str = "json"
     resolution: ISODuration | None = None
-    unit: str | None = None
+    unit: str | None = Field(
+        None, description="The unit of the values, when one unit fits them all; `columns` gives the unit of each."
+    )
+    columns: list[TimeseriesColumn] | None = Field(
+        None, description="The columns next to `timestamp` in each record, in order: their unit and how they aggregate."
+    )
 
 
 class ResponseModel(BaseModel, Generic[DataType, MetadataType]):
@@ -46,7 +53,7 @@ class BaseJSONFormat(TimeseriesFormat, Generic[DataType, MetadataType]):
     def format(self, timeseries: Timeseries) -> ResponseModel:
         return self.ResponseModel(
             metadata=self.MT(**timeseries.metadata),
-            data=[self.DT(**_nest(row)) for row in timeseries.to_arr()],
+            data=[self.DT(**row) for row in timeseries.to_arr()],
         )
 
     @property
@@ -66,40 +73,37 @@ class JSONFormat(
 ):
     """The data as JSON, with its unit and resolution alongside."""
 
-    def for_columns(self, columns: dict[str, str]) -> "JSONFormat":
-        if list(columns) == ["value"]:
+    def for_columns(self, columns: list[TimeseriesColumn]) -> "JSONFormat":
+        if [column.name for column in columns] == ["value"]:
             return self
-        return JSONFormat(_model("", columns, timestamp=(dt.datetime, ...)), self.MT)
+        return JSONFormat(_record_model(columns), self.MT)
 
 
-def _nest(row: dict[str, Any]) -> dict[str, Any]:
-    """The row with each dotted column, such as `bought.total`, nested in an object per part."""
-    nested: dict[str, Any] = {}
-    for column, value in row.items():
-        *groups, key = column.split(".")
-        target = nested
-        for group in groups:
-            target = target.setdefault(group, {})
-        target[key] = value
-    return nested
+def _record_model(columns: list[TimeseriesColumn]) -> type[BaseModel]:
+    """A record with `timestamp` and a number per column, keyed by the column's name as is, dots included.
 
-
-def _model(path: str, columns: dict[str, str], name: str = "", **fields: Any) -> type[BaseModel]:
-    """A model with a field per column directly under `path`: a number, or a model of the columns nested in it.
-
-    The record is named after its columns, and each nested model after the record and its place, so formats for other
-    columns get schemas of their own in an OpenAPI document.
+    The record is named after its columns, so formats for other columns get schemas of their own in an OpenAPI
+    document. Column names need not be identifiers: each field carries its name as alias.
     """
-    prefix = f"{path}." if path else ""
-    names = list(dict.fromkeys(column[len(prefix) :].split(".")[0] for column in columns if column.startswith(prefix)))
-    name = name or _pascal("_".join(names)) + "Record"
-    for field in names:
-        child = prefix + field
-        nested = any(column.startswith(f"{child}.") for column in columns)
-        annotation = _model(child, columns, name + _pascal(child)) if nested else float
-        fields[field] = (annotation, Field(description=columns.get(child)))
-    return create_model(name, **fields)
+    fields: dict[str, Any] = {"timestamp": (dt.datetime, ...)}
+    for column in columns:
+        field = _field_name(column.name, fields)
+        fields[field] = (float | None, Field(alias=column.name, description=column.description))
+    name = _pascal("_".join(column.name for column in columns)) + "Record"
+    return create_model(name, __config__=ConfigDict(populate_by_name=True), **fields)
+
+
+def _field_name(column: str, taken: dict[str, Any]) -> str:
+    """A Python identifier for a column name such as `consumption.total`, unique among the fields `taken`."""
+    base = re.sub(r"\W", "_", column).strip("_") or "column"
+    if base[0].isdigit():
+        base = f"c_{base}"
+    field, n = base, 1
+    while field in taken:
+        n += 1
+        field = f"{base}_{n}"
+    return field
 
 
 def _pascal(name: str) -> str:
-    return "".join(word.capitalize() for word in name.replace(".", "_").split("_"))
+    return "".join(word.capitalize() for word in re.split(r"[\W_]+", name))

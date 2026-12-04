@@ -8,14 +8,14 @@ from isodate import Duration
 from pydantic import Field
 
 from cofy.api import IntegrationRef, Referable, ValidationFailedError, integration_field
-from cofy.modules.tariff import PriceSource, PriceSourceSettings
-from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries
+from cofy.modules.tariff import TariffSource, TariffSourceSettings
+from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries, Unit
 from energy_cost import CostGroup, Tariff
 
 from .integration import EnergyCostIntegration, EnergyCostIntegrationSettings
 
 
-class EnergyCostTariffSourceSettings(PriceSourceSettings):
+class EnergyCostTariffSourceSettings(TariffSourceSettings):
     type: Literal["energy_cost"] = "energy_cost"
     integration: IntegrationRef[EnergyCostIntegrationSettings] = integration_field(
         "The energy-cost integration computing the prices."
@@ -27,7 +27,7 @@ class EnergyCostTariffSourceSettings(PriceSourceSettings):
     )
 
 
-class EnergyCostTariffSource(PriceSource, settings=EnergyCostTariffSourceSettings):
+class EnergyCostTariffSource(TariffSource, settings=EnergyCostTariffSourceSettings):
     """Energy prices, computed from a tariff."""
 
     def __init__(
@@ -69,12 +69,12 @@ class EnergyCostTariffSource(PriceSource, settings=EnergyCostTariffSourceSetting
                 frame=pd.DataFrame(
                     {"timestamp": pd.Series(dtype="datetime64[ns, UTC]"), "value": pd.Series(dtype=float)}
                 ),
-                metadata={"unit": "EUR/MWh"},
+                metadata={"unit": Unit.EUR_PER_MWH},
             )
         df = series.rename(columns={"total": "value"})
         df = df[df["value"].notna()].copy()
         df["timestamp"] = pd.to_datetime(df["timestamp"])
-        return Timeseries(frame=df, metadata={"unit": "EUR/MWh"})
+        return Timeseries(frame=df, metadata={"unit": Unit.EUR_PER_MWH})
 
     @property
     def supported_resolutions(self) -> list[str]:

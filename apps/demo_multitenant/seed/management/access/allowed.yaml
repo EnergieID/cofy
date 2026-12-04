@@ -22,7 +22,7 @@ source:
     default: false
     exceptions:
     - demo
-  demo_price:
+  demo_tariff:
     default: false
     exceptions:
     - demo

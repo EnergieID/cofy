@@ -31,7 +31,7 @@ modules:
   name: demo
   source:
     noise: 0.1
-    type: demo_price
+    type: demo_tariff
   type: tariff
 - formats:
   - source: COFY-API-Demo
@@ -39,7 +39,7 @@ modules:
   name: kiwatt
   source:
     noise: 0.1
-    type: demo_price
+    type: demo_tariff
   type: tariff
 - description: Generated solar production.
   name: demo
@@ -57,7 +57,7 @@ modules:
   name: demo
   source:
     boundary_source: { type: demo_boundary }
-    signal_source: { type: demo_price, noise: 0.1 }
+    signal_source: { type: demo_tariff, noise: 0.1 }
     type: dynamic_boundary_directive
   type: directive
 - description: Example members.

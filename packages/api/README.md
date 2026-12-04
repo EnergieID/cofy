@@ -51,13 +51,13 @@ The API is now available at `http://127.0.0.1:8000` with interactive docs at `/d
 ## Sources and families
 
 Every timeseries source belongs to a family describing what it produces, and every field taking a source accepts
-one family. A tariff module only takes prices, a directive only takes numeric values, and so on, so only valid
+one family. A tariff module only takes tariffs, a directive only takes numeric values, and so on, so only valid
 combinations can be configured.
 
 ```
 TimeseriesSource
 ├── NumericSource           cofy.modules.timeseries
-│   ├── PriceSource         cofy.modules.tariff
+│   ├── TariffSource        cofy.modules.tariff
 │   ├── ProductionSource    cofy.modules.production
 │   ├── NetVolumeSource     cofy.modules.simultaneity
 │   └── RatioSource         cofy.modules.simultaneity
@@ -69,23 +69,44 @@ TimeseriesSource
 A source of your own subclasses the family it belongs to, and implements `_fetch_timeseries`:
 
 ```python
-class MyPriceSourceSettings(PriceSourceSettings):
+class MyTariffSourceSettings(TariffSourceSettings):
     type: Literal["my_price"] = "my_price"
 
 
-class MyPriceSource(PriceSource, settings=MyPriceSourceSettings):
+class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
     async def _fetch_timeseries(self, start, end, resolution, **kwargs) -> Timeseries: ...
 ```
 
-A source gives one `value` per timestamp, unless it names its columns: the JSON and CSV formats then have a field
-and a column per name. A dotted name, such as `take.total`, is nested in its group in JSON, and the group's own name
-describes it.
+A source gives one `value` per timestamp. Its `unit` and `aggregation` describe that value; each family declares
+them, so a source of your own usually inherits them (a `TariffSource` is in `EUR/MWh` and averages, a
+`ProductionSource` is in `kWh` and sums):
+
+```python
+class MyRatioSource(NumericSource, settings=MyRatioSourceSettings):
+    unit = Unit.PERCENT
+    aggregation = Aggregation.MEAN
+```
+
+A source giving more than one value per timestamp names its columns instead, each with its own unit and aggregation.
+The JSON and CSV formats then have a field and a column per name, keyed by the name as is: a dot, as in
+`take.total`, only groups related columns by name.
 
 ```python
     @property
-    def columns(self) -> dict[str, str]:
-        return {"take": "What the connection takes.", "feed": "What the connection feeds in."}
+    def columns(self) -> list[TimeseriesColumn]:
+        return [
+            TimeseriesColumn(name="take.total", description="All taken.", unit=Unit.KWH, aggregation=Aggregation.SUM),
+            TimeseriesColumn(name="feed.total", description="All fed in.", unit=Unit.KWH, aggregation=Aggregation.SUM),
+        ]
 ```
+
+Use a `Unit` where one fits (`kWh`, `EUR/MWh`, `%`, ...): consumers map the known units reliably. A unit is not limited
+to them, though: any other string, such as `"GJ"`, is passed on as is, for consumers to show as a label.
+
+The aggregation tells a consumer how to resample the values: every value covers the interval from its timestamp to
+the next one, so `sum` values add up into a longer interval, while `mean`, `min` and `max` values hold throughout
+theirs. The columns are published as `x-columns` on the module's tag in the OpenAPI document, and in the `columns`
+metadata of every response, so consumers know what the numbers mean without guessing.
 
 A family of your own is an abstract subclass of the family it narrows, and a field accepting it is typed with its
 union, which is published once every type is registered:
@@ -196,12 +217,12 @@ class MyIntegration(Integration, settings=MyIntegrationSettings):
     def __init__(self, api_key: str): ...
 
 
-class MyPriceSourceSettings(PriceSourceSettings):
+class MyTariffSourceSettings(TariffSourceSettings):
     type: Literal["my_price"] = "my_price"
     integration: IntegrationRef[MyIntegrationSettings] = integration_field("The integration to read prices with.")
 
 
-class MyPriceSource(PriceSource, settings=MyPriceSourceSettings):
+class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
     def __init__(self, integration: MyIntegration, cache: CacheSettings | None = None): ...
 ```
 
