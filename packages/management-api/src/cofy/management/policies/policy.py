@@ -106,7 +106,7 @@ class PolicyRouter(APIRouter):
         self.policy = policy
         super().__init__(**kwargs)
 
-    def add_api_route(  # ty: ignore[invalid-method-override]
+    def add_api_route(  # ty: ignore[incompatible-method-override]
         self,
         path: str,
         endpoint: Callable[..., Any],

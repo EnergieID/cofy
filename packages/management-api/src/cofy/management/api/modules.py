@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from cofy.api.module import ModuleSettings
 from cofy.modules.discovery import discover_all_types
@@ -13,7 +13,11 @@ from ..policies.policy import Policy, PolicyRouter
 
 # Import every installed module/source/format type,
 discover_all_types()
-AnyModuleSettings = ModuleSettings.union_type()
+if TYPE_CHECKING:
+    # The runtime union below isn't a static type; the base class is the stand-in.
+    AnyModuleSettings = ModuleSettings
+else:
+    AnyModuleSettings = ModuleSettings.union_type()
 
 
 class ModulesRouter:

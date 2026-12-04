@@ -23,7 +23,7 @@ class EntsoeIntegration(Integration, settings=EntsoeIntegrationSettings):
         self.client = EntsoePandasClient(api_key=api_key)
 
     async def check(self) -> bool:
-        end = pd.Timestamp.now(tz="UTC").floor("D")
+        end = cast(pd.Timestamp, pd.Timestamp.now(tz="UTC").floor("D"))
         start = cast(pd.Timestamp, end - pd.Timedelta(days=1))
         try:
             await asyncio.to_thread(self.client.query_day_ahead_prices, country_code="BE", start=start, end=end)

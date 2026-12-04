@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -142,7 +142,7 @@ def current_resolver(what: str) -> Resolver:
 
 
 @contextmanager
-def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Iterator[None]:
+def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Generator[None]:
     """Resolve references to `resources` and `integrations` while the block builds a configuration."""
     token = _resolver.set(Resolver(resources, integrations))
     try:

@@ -75,7 +75,7 @@ async def test_fetch_timeseries():
             parse_dates=True,
         )
         .squeeze()
-        .rename(0)  # ty: ignore[unresolved-attribute, no-matching-overload]
+        .rename(0)  # ty: ignore[missing-union-attribute, no-matching-overload]
     )
 
     start = dt.datetime(2026, 1, 21)
@@ -105,7 +105,7 @@ async def test_returns_empty_when_no_data():
     end = dt.datetime(2026, 1, 22)
     result = await src.fetch_timeseries(start, end, dt.timedelta(minutes=15))
     assert isinstance(result, Timeseries)
-    assert result.frame.is_empty
+    assert result.frame.is_empty()
 
 
 def test_max_age():

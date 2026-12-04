@@ -139,3 +139,9 @@ select = [
 ignore = [
     "E501",
 ]
+
+[tool.ty.rules]
+# Settings subclasses narrow their `type` discriminator (`Literal["timeseries"]` etc.), which
+# pydantic requires for its discriminated unions but ty's override rules reject in both directions.
+incompatible-attribute-override = "ignore"
+incompatible-mutable-override = "ignore"
