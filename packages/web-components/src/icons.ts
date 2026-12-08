@@ -75,7 +75,8 @@ const ICONS: Record<string, string> = {
     <path class="arc" d="M 4.6667 2 L 4.3333 2"/>
     <path class="arc" d="M 4.6667 1 L 4 1"/>
     <path class="arc" d="M 3 4.6667 L 3 3.3333"/>
-  </svg>`
+  </svg>`,
+  bolt: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc. --><path fill="currentColor" d="M244.6 8.4c9.4-9.4 24.6-9.4 33.9 0l152 152c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-114.9-115 0 276.7 96-96c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-137.4 137.4c-9.2 9.2-24.4 9.4-33.9 0L102.7 294c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l96 96 0-276.7-114.9 114.9c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9l152-152c4.7-4.7 11-7 17.4-7z"/></svg>`,
 };
 
 registerIconLibrary("cofy", {

@@ -1,11 +1,12 @@
 import os
 
 import httpx
-from cofy.api import IntegrationSettings, ModuleSettings, ResourceSettings, encrypt_secret
+from cofy.api import AssetSettings, IntegrationSettings, ModuleSettings, ResourceSettings, encrypt_secret
 from fastapi import FastAPI
 from pydantic import ValidationError
 
 from .api.allowed import AllowedTypesRouter
+from .api.assets import AssetsRouter
 from .api.catalog import CatalogRouter
 from .api.communities import CommunitiesRouter
 from .api.community_allowed_types import CommunityAllowedTypesRouter
@@ -28,6 +29,7 @@ from .cors import install_cors
 from .domain.allowed import AllowedTypes
 from .errors import EXCEPTION_HANDLERS
 from .persitance.file.allowed import FileAllowedPersistence
+from .persitance.file.assets import FileAssetsPersistence
 from .persitance.file.base import data_dir
 from .persitance.file.communities import FileCommunitiesPersistence
 from .persitance.file.grants import FileGrantsPersistence
@@ -133,6 +135,7 @@ for family, subject, path, tag in (
     (ModuleSettings, Subject.modules, "modules", "Module catalog"),
     (ResourceSettings, Subject.resources, "resources", "Resource catalog"),
     (IntegrationSettings, Subject.integrations, "integrations", "Integration catalog"),
+    (AssetSettings, Subject.assets, "assets", "Asset catalog"),
 ):
     app.include_router(
         CatalogRouter(allowed, FileIntegrationsPersistence(), family, subject=subject, path=path, tag=tag).router
@@ -147,7 +150,22 @@ app.include_router(
 )
 app.include_router(
     IntegrationsRouter(
-        FileIntegrationsPersistence(), FileModulesPersistence(), FileResourcesPersistence(), allowed, encryption_key
+        FileIntegrationsPersistence(),
+        FileModulesPersistence(),
+        FileResourcesPersistence(),
+        allowed,
+        encryption_key,
+        FileAssetsPersistence(),
+    ).router
+)
+app.include_router(
+    AssetsRouter(
+        FileAssetsPersistence(),
+        FileIntegrationsPersistence(),
+        FileModulesPersistence(),
+        FileResourcesPersistence(),
+        allowed,
+        encryption_key,
     ).router
 )
 app.include_router(IntegrationStatusRouter(FileIntegrationsPersistence(), decryption_key_from_env()).router)

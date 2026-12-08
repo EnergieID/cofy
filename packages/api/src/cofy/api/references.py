@@ -99,8 +99,8 @@ class Referable:
         return json_schema
 
 
-def _by_name(resources: Sequence[Any], integrations: Sequence[Any]) -> dict[str, list[Any]]:
-    return {"resource": list(resources), "integration": list(integrations)}
+def _by_name(resources: Sequence[Any], integrations: Sequence[Any], assets: Sequence[Any]) -> dict[str, list[Any]]:
+    return {"resource": list(resources), "integration": list(integrations), "asset": list(assets)}
 
 
 class Resolver:
@@ -109,10 +109,10 @@ class Resolver:
     An item resolves itself, through its `resolve()`: a resource builds its value, an integration itself.
     """
 
-    def __init__(self, resources: Sequence[Any], integrations: Sequence[Any] = ()):
+    def __init__(self, resources: Sequence[Any], integrations: Sequence[Any] = (), assets: Sequence[Any] = ()):
         self._items = {
             collection: {item.name: item for item in items}
-            for collection, items in _by_name(resources, integrations).items()
+            for collection, items in _by_name(resources, integrations, assets).items()
         }
         self._resolved: dict[tuple[str, str], Any] = {}
         self._resolving: list[tuple[str, str]] = []
@@ -146,9 +146,11 @@ def current_resolver(what: str) -> Resolver:
 
 
 @contextmanager
-def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Generator[Resolver]:
-    """Resolve references to `resources` and `integrations` while the block builds a configuration."""
-    resolver = Resolver(resources, integrations)
+def resolving(
+    resources: Sequence[Any], integrations: Sequence[Any] = (), assets: Sequence[Any] = ()
+) -> Generator[Resolver]:
+    """Resolve references to `resources`, `integrations` and `assets` while the block builds a configuration."""
+    resolver = Resolver(resources, integrations, assets)
     token = _resolver.set(resolver)
     try:
         yield resolver
@@ -175,17 +177,21 @@ def references_in(value: Any, collection: str = "resource") -> list[NamedRef]:
     return [model for model in iter_models(value) if isinstance(model, NamedRef) and model.type == collection]
 
 
-def check_references(resources: Sequence[Any], integrations: Sequence[Any], *configured: Any) -> None:
-    """Check that resources and integrations have unique names, and every reference fits one of them."""
+def check_references(
+    resources: Sequence[Any], integrations: Sequence[Any], assets: Sequence[Any], *configured: Any
+) -> None:
+    """Check that resources, integrations and assets have unique names, and every reference fits one of them."""
     items: dict[str, dict[str, Any]] = {}
-    for collection, listed in _by_name(resources, integrations).items():
+    for collection, listed in _by_name(resources, integrations, assets).items():
         names = [item.name for item in listed]
         duplicates = sorted({name for name in names if names.count(name) > 1})
         if duplicates:
             raise ValueError(f"{collection.capitalize()} name {duplicates[0]!r} is used more than once")
         items[collection] = {item.name: item for item in listed}
 
-    refs = [model for model in iter_models([*configured, *resources, *integrations]) if isinstance(model, NamedRef)]
+    refs = [
+        model for model in iter_models([*configured, *resources, *integrations, *assets]) if isinstance(model, NamedRef)
+    ]
     for ref in refs:
         if ref.name not in items[ref.type]:
             raise ValueError(f"Reference to unknown {ref.type} {ref.name!r}")

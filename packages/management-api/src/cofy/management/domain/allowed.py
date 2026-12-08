@@ -13,6 +13,7 @@ from functools import cached_property
 from typing import Any
 
 from cofy.api import (
+    AssetSettings,
     BaseSettingsModel,
     IntegrationSettings,
     ModuleSettings,
@@ -65,6 +66,10 @@ def installed_types() -> list[AllowedType]:
     types += [
         AllowedType("integration", name, settings, describe(settings), settings)
         for name, settings in IntegrationSettings.registry().items()
+    ]
+    types += [
+        AllowedType("asset", name, settings, describe(settings), settings)
+        for name, settings in AssetSettings.registry().items()
     ]
     for kind, settings in ResourceSettings.registry().items():
         for name, cls in settings.held_types().items():

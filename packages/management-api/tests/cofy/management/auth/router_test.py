@@ -47,6 +47,7 @@ ANN = {
                     "modules",
                     "resources",
                     "integrations",
+                    "assets",
                     "tokens",
                     "grants",
                     "allowed_types",
@@ -206,7 +207,7 @@ def test_the_login_binds_a_system_admin(data: Path, monkeypatch: pytest.MonkeyPa
     me = client.get("/auth/me").json()
     assert me["system_admin"]
     assert [entry["slug"] for entry in me["permissions"]] == [None, "test"]
-    assert all(len(entry["permissions"]) == 32 for entry in me["permissions"])
+    assert all(len(entry["permissions"]) == 36 for entry in me["permissions"])
     assert stored_user(data, "root@example.com")["subject"] == "root-sub"
 
 

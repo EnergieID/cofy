@@ -130,7 +130,9 @@ def _build_config() -> tuple[set[str], dict[str, set[str]], dict[str, set[str]]]
     return core, extra_packages, allowed_extras
 
 
-STDLIB: frozenset[str] = sys.stdlib_module_names
+# `annotationlib` is stdlib since 3.14, so older interpreters' stdlib names miss it; the
+# import it guards only runs there.
+STDLIB: frozenset[str] = sys.stdlib_module_names | {"annotationlib"}
 CORE_PACKAGES, EXTRA_PACKAGES, ALLOWED_EXTRAS = _build_config()
 ALL_ZONES: set[str] = {z for zs in EXTRA_ZONES.values() for z in zs} | CORE_ZONES
 

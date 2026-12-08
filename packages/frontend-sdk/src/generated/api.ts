@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/communities/{slug}/catalog/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All
+         * @description List what this community may configure.
+         */
+        get: operations["all_management_communities__slug__catalog_assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/allowed-types": {
         parameters: {
             query?: never;
@@ -404,6 +424,43 @@ export interface paths {
         post?: never;
         /** Delete */
         delete: operations["delete_management_communities__slug__integrations__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All */
+        get: operations["all_management_communities__slug__assets_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_management_communities__slug__assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/assets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_management_communities__slug__assets__name__get"];
+        /** Put */
+        put: operations["put_management_communities__slug__assets__name__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_management_communities__slug__assets__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1764,7 +1821,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaImbalancePriceSourceSettings-Input"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["PushedForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1798,7 +1855,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaImbalancePriceSourceSettings-Output"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["PushedForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1832,7 +1889,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaImbalancePriceSourceSettings-Input"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["PushedForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -1861,7 +1918,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaImbalancePriceSourceSettings-Output"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["PushedForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -1873,6 +1930,66 @@ export interface components {
              * @default false
              */
             reverse?: boolean;
+        };
+        /**
+         * EliaImbalancePricePerMinuteSourceSettings
+         * @description Elia's imbalance price per minute while the market runs: the freshest price signal there is.
+         */
+        "EliaImbalancePricePerMinuteSourceSettings-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_imbalance_price_per_minute";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The Elia integration to read the imbalance price from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
+        };
+        /**
+         * EliaImbalancePricePerMinuteSourceSettings
+         * @description Elia's imbalance price per minute while the market runs: the freshest price signal there is.
+         */
+        "EliaImbalancePricePerMinuteSourceSettings-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_imbalance_price_per_minute";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The Elia integration to read the imbalance price from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
+        };
+        /**
+         * EliaImbalancePriceSourceSettings
+         * @description Elia's imbalance price per quarter-hour, the settlement price for deviating from the schedule.
+         */
+        "EliaImbalancePriceSourceSettings-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_imbalance_price";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The Elia integration to read the imbalance price from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
+        };
+        /**
+         * EliaImbalancePriceSourceSettings
+         * @description Elia's imbalance price per quarter-hour, the settlement price for deviating from the schedule.
+         */
+        "EliaImbalancePriceSourceSettings-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_imbalance_price";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The Elia integration to read the imbalance price from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
         };
         /**
          * EliaIntegrationSettings
@@ -1939,6 +2056,42 @@ export interface components {
              * @enum {string}
              */
             region?: "Belgium" | "Brussel" | "Antwerpen" | "OostVlaanderen" | "VlaamsBrabant" | "Limburg" | "WestVlaanderen" | "Hainaut" | "Liege" | "Luxembourg" | "Namur" | "BrabantWallon";
+        };
+        /**
+         * EliaSystemImbalanceForecastSourceSettings
+         * @description Elia's system imbalance forecast, as MW with the probability of each of six MW bands.
+         *
+         *     Served per forecasted quarter-hour, at the newest prediction known for it. The probabilities are fractions
+         *     between 0 and 1 and sum to one; the point forecast is the linear-regression prediction in MW.
+         */
+        "EliaSystemImbalanceForecastSourceSettings-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_system_imbalance_forecast";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The Elia integration to read the system imbalance forecast from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
+        };
+        /**
+         * EliaSystemImbalanceForecastSourceSettings
+         * @description Elia's system imbalance forecast, as MW with the probability of each of six MW bands.
+         *
+         *     Served per forecasted quarter-hour, at the newest prediction known for it. The probabilities are fractions
+         *     between 0 and 1 and sum to one; the point forecast is the linear-regression prediction in MW.
+         */
+        "EliaSystemImbalanceForecastSourceSettings-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "elia_system_imbalance_forecast";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The Elia integration to read the system imbalance forecast from. */
+            integration?: components["schemas"]["IntegrationRef_EliaIntegrationSettings_"];
         };
         /**
          * EnergyCostIntegrationSettings
@@ -2249,6 +2402,32 @@ export interface components {
             base_url?: string;
         };
         /**
+         * ForecastPushIntegrationSettings
+         * @description The forecast push: an ingest route on the community API, and the store the pushed series are kept in.
+         *
+         *     Series are stored under `<name>/<series>`: the integration's name, then the name the pusher's records give.
+         */
+        ForecastPushIntegrationSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "forecast_push";
+            /**
+             * Name
+             * @description The name what reads from it refers to it by; when empty, its type. Only needed for a second integration of the same type.
+             * @default
+             */
+            name?: string;
+            /**
+             * Description
+             * @description What this integration is, shown when picking it elsewhere. Only needed beside a second integration of the same type.
+             */
+            description?: string | null;
+            /** @description The key a pusher presents at the ingest route, as a bearer token. */
+            ingest_key: components["schemas"]["Secret"];
+        };
+        /**
          * GrantBody
          * @description A grant as written; who it is bound to is only ever set by that person logging in.
          */
@@ -2410,6 +2589,21 @@ export interface components {
         };
         /** IntegrationRef[EvoIntegrationSettings] */
         IntegrationRef_EvoIntegrationSettings_: {
+            /**
+             * Type
+             * @default integration
+             * @constant
+             */
+            type?: "integration";
+            /**
+             * Name
+             * @description The name of the integration; when empty, the one named after its type.
+             * @default
+             */
+            name?: string;
+        };
+        /** IntegrationRef[ForecastPushIntegrationSettings] */
+        IntegrationRef_ForecastPushIntegrationSettings_: {
             /**
              * Type
              * @default integration
@@ -3004,6 +3198,79 @@ export interface components {
             formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
         };
         /**
+         * PushedForecastSourceSettings
+         * @description A forecast pushed to this community through its forecast_push integration, read back from the store.
+         *
+         *     Every timestamp carries the newest value known for it, and its issue time is the series' `issued_at`. A read
+         *     with `as_of` answers what was known at that moment instead: the newest issue at or before it, per timestamp.
+         */
+        "PushedForecastSourceSettings-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pushed_forecast";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The forecast_push integration to read what was pushed from. */
+            integration?: components["schemas"]["IntegrationRef_ForecastPushIntegrationSettings_"];
+            /**
+             * Series
+             * @description The pushed series to read, as its pushes' `source` field names it, e.g. `ecopower`.
+             */
+            series: string;
+            /**
+             * Unit
+             * @description The unit of the values, such as EUR/MWh; shown to consumers of the series.
+             */
+            unit?: components["schemas"]["Unit"] | string | null;
+            /**
+             * Resolution
+             * Format: duration
+             * @description The resolution the pushes come at, such as PT15M. This is the only resolution the series is served at: pushed quantiles are not resampled.
+             * @default PT15M
+             * @example PT15M
+             * @example P1D
+             */
+            resolution?: string;
+        };
+        /**
+         * PushedForecastSourceSettings
+         * @description A forecast pushed to this community through its forecast_push integration, read back from the store.
+         *
+         *     Every timestamp carries the newest value known for it, and its issue time is the series' `issued_at`. A read
+         *     with `as_of` answers what was known at that moment instead: the newest issue at or before it, per timestamp.
+         */
+        "PushedForecastSourceSettings-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pushed_forecast";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The forecast_push integration to read what was pushed from. */
+            integration?: components["schemas"]["IntegrationRef_ForecastPushIntegrationSettings_"];
+            /**
+             * Series
+             * @description The pushed series to read, as its pushes' `source` field names it, e.g. `ecopower`.
+             */
+            series: string;
+            /**
+             * Unit
+             * @description The unit of the values, such as EUR/MWh; shown to consumers of the series.
+             */
+            unit?: components["schemas"]["Unit"] | string | null;
+            /**
+             * Resolution
+             * @description The resolution the pushes come at, such as PT15M. This is the only resolution the series is served at: pushed quantiles are not resampled.
+             * @default PT15M
+             * @example PT15M
+             * @example P1D
+             */
+            resolution?: string;
+        };
+        /**
          * RefSettings
          * @description A reference to a named resource.
          */
@@ -3025,7 +3292,7 @@ export interface components {
          * @description A named set of permissions, granted on a community.
          * @enum {string}
          */
-        Role: "community_admin" | "community_editor" | "integration";
+        Role: "community_admin" | "community_editor" | "installer" | "integration";
         /**
          * ScheduledFormula
          * @description A formula that only applies during the given time windows.
@@ -3273,7 +3540,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaImbalancePriceSourceSettings-Input"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["PushedForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
         };
         /**
          * SourceResourceSettings
@@ -3296,14 +3563,14 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaImbalancePriceSourceSettings-Output"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["PushedForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
         };
         /**
          * Subject
          * @description A part of a community that permissions are given on.
          * @enum {string}
          */
-        Subject: "community" | "modules" | "resources" | "integrations" | "tokens" | "grants" | "managed_grants" | "allowed_types";
+        Subject: "community" | "modules" | "resources" | "integrations" | "assets" | "tokens" | "grants" | "managed_grants" | "allowed_types";
         /**
          * Tariff
          * @description A tariff over time, as a list of versions.
@@ -3654,7 +3921,7 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaImbalancePriceSourceSettings-Input"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["PushedForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3691,7 +3958,7 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaImbalancePriceSourceSettings-Output"] | components["schemas"]["EliaImbalancePricePerMinuteSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EliaSystemImbalanceForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["PushedForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3769,6 +4036,13 @@ export interface components {
              */
             integration?: string | null;
         };
+        /**
+         * Unit
+         * @description The units COFY knows, as they appear in the data. A unit is not limited to these: any other string is a unit
+         *     too, which consumers should show as is. Sources use these where they fit, so consumers can map them reliably.
+         * @enum {string}
+         */
+        Unit: "Wh" | "kWh" | "MWh" | "W" | "kW" | "MW" | "EUR/kWh" | "EUR/MWh" | "%" | "m3";
         /**
          * UnitPeriodicFormula
          * @description A price per unit per period, e.g. €/MW/year.
@@ -4350,6 +4624,38 @@ export interface operations {
             };
         };
     };
+    all_management_communities__slug__catalog_assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     all_management_allowed_types_get: {
         parameters: {
             query?: never;
@@ -4823,7 +5129,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"])[];
+                    "application/json": (components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"])[];
                 };
             };
             /** @description Validation Error */
@@ -4850,7 +5156,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
             };
         };
         responses: {
@@ -4860,7 +5166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
                 };
             };
             /** @description Validation Error */
@@ -4892,7 +5198,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
                 };
             };
             /** @description Validation Error */
@@ -4918,7 +5224,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
             };
         };
         responses: {
@@ -4928,7 +5234,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
+                    "application/json": components["schemas"]["DemoIntegrationSettings"] | components["schemas"]["EliaIntegrationSettings"] | components["schemas"]["EnergyCostIntegrationSettings"] | components["schemas"]["EnergyIDIntegrationSettings"] | components["schemas"]["EntsoeIntegrationSettings"] | components["schemas"]["EvoIntegrationSettings"] | components["schemas"]["ForecastPushIntegrationSettings"] | components["schemas"]["NedIntegrationSettings"];
                 };
             };
             /** @description Validation Error */
@@ -4943,6 +5249,168 @@ export interface operations {
         };
     };
     delete_management_communities__slug__integrations__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_management_communities__slug__assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_management_communities__slug__assets_post: {
+        parameters: {
+            query: {
+                payload: unknown;
+                name?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_management_communities__slug__assets__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_management_communities__slug__assets__name__put: {
+        parameters: {
+            query: {
+                payload: unknown;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                name: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_management_communities__slug__assets__name__delete: {
         parameters: {
             query?: never;
             header?: never;

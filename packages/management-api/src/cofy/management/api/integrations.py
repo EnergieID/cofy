@@ -14,6 +14,7 @@ from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
 from ..domain.in_use import check_unused
 from ..errors import ResourceNotFoundError
+from ..persitance.assets import AssetsPersistence
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
 from ..persitance.resources import ResourcesPersistence
@@ -38,10 +39,12 @@ class IntegrationsRouter:
         resources: ResourcesPersistence,
         allowed: AllowedTypes,
         encryption_key: str,
+        assets: AssetsPersistence,
     ):
         self.persistence = persistence
         self.modules = modules
         self.resources = resources
+        self.assets = assets
         self.allowed = allowed
         self.encryption_key = encryption_key
         self.router = PolicyRouter(
@@ -101,5 +104,5 @@ class IntegrationsRouter:
 
     def delete(self, slug: str, name: str) -> None:
         self.persistence.get(slug, name)
-        check_unused("integration", name, self.modules.all(slug), self.resources.all(slug))
+        check_unused("integration", name, self.modules.all(slug), self.resources.all(slug), self.assets.all(slug))
         self.persistence.delete(slug, name)
