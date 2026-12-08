@@ -107,9 +107,9 @@ export class CofyAssetEditor extends CofyElement {
     `;
   }
 
-  /** Whether the asset falls back to nothing, without a waiver saying why that is accepted. */
+  /** Whether the asset falls back to nothing, without a waiver saying why that is accepted. A blank waiver is none. */
   private unwaivedNoFallback(asset: AssetSettings): boolean {
-    return asset.fallback === "nowhere" && (asset.fallback_waiver === undefined || asset.fallback_waiver === null);
+    return asset.fallback === "nowhere" && (asset.fallback_waiver ?? "").trim() === "";
   }
 
   private entry(type: string): CatalogEntry | undefined {

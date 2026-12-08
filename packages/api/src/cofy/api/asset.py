@@ -43,6 +43,7 @@ class AssetSettings(BaseSettingsModel):
         None,
         description="Why this asset may be driven away from its default although nothing enforces its fallback "
         "(`fallback: nowhere`); the dispatcher refuses without it.",
+        pattern=r"\S",
         json_schema_extra={"x-advanced": True},
     )
 
@@ -76,5 +77,5 @@ class Asset(FromSettingsMixin, ABC, settings=AssetSettings, abstract=True):
     @property
     def may_leave_default(self) -> bool:
         """Whether this asset may be driven away from its default: something enforces its fallback, or a waiver is
-        recorded (D4)."""
-        return self.fallback != "nowhere" or bool(self.fallback_waiver)
+        recorded (D4). A blank waiver is none, as validation's pattern also says."""
+        return self.fallback != "nowhere" or bool(self.fallback_waiver and self.fallback_waiver.strip())

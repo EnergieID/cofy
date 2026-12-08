@@ -20,7 +20,7 @@ from cofy.management.persitance.file.resources import FileResourcesPersistence
 
 from ..access_fixture import log_in_as_system_admin
 from ..allowed_fixture import allowed_in, include_catalogs
-from ..assets_fixture import TestRelaySettings  # registers the test asset types this file configures
+from ..assets_fixture import StubRelaySettings  # registers the test asset types this file configures
 
 COMMUNITY = "/management/communities/test"
 ASSETS = f"{COMMUNITY}/assets"
@@ -157,5 +157,5 @@ def test_the_catalog_leaves_out_what_the_integration_does_not_offer(client: Test
 
     assert [entry["type"] for entry in here] == ["test_cloud", "test_relay"]
     relay = next(entry for entry in here if entry["type"] == "test_relay")
-    assert relay["description"] == TestRelaySettings.describe()
+    assert relay["description"] == StubRelaySettings.describe()
     assert there == []

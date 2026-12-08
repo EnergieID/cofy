@@ -6,11 +6,6 @@ export class AssetStore extends Collection<[slug: string], AssetSettings, string
   protected readonly path = "/management/communities/{slug}/assets";
   protected readonly itemPath = "/management/communities/{slug}/assets/{name}";
 
-  /** The assets of *slug* of *type*, for picking one. */
-  public ofType(slug: string, type: string): AssetSettings[] {
-    return (this.all(slug) ?? []).filter((asset) => asset.type === type);
-  }
-
   protected idOf(asset: AssetSettings): string {
     return asset.name;
   }
