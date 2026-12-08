@@ -1,10 +1,10 @@
 import re
 import zlib
+from datetime import UTC, timedelta, timezone
 from datetime import datetime as dt
-from datetime import timedelta, timezone
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -13,8 +13,19 @@ from opentelemetry.trace import SpanKind
 from pydantic import ValidationError
 from starlette.status import HTTP_401_UNAUTHORIZED
 
-from cofy.api import CofyAPI, TokenAuth, TokenAuthSettings, TokenInfo, generate_key, hash_key
-from cofy.api.errors import EXCEPTION_HANDLERS
+from cofy.api import (
+    COMMUNITY_TOKEN_KEY,
+    COMMUNITY_TOKEN_SLUG,
+    CofyAPI,
+    TokenAuth,
+    TokenAuthSettings,
+    TokenInfo,
+    generate_key,
+    hash_key,
+    issue_community_token,
+)
+from cofy.api.community_tokens import PREFIX, CommunityTokens, key_from_env
+from cofy.api.errors import EXCEPTION_HANDLERS, NotAuthenticatedError
 from cofy.api.token_auth import _base62
 
 # Example tokens for testing
@@ -172,3 +183,146 @@ def test_a_key_in_the_query_stays_out_of_the_trace(key: str):
 
     [request] = [span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER]
     assert (request.attributes or {})["url.query"] == "token=REDACTED&other=kept"
+
+
+KEY = "1f4b" * 16
+"""A 32-byte key as it is configured, shared by the signer and the verifier."""
+
+
+def token_for(slug: str = "test", *, key: str = KEY, **overrides) -> str:
+    return issue_community_token(
+        key=key, slug=slug, role="community_editor", sub="user-1", email="ann@example.com", name="Ann", **overrides
+    )
+
+
+class TestCommunityTokens:
+    def test_a_token_verifies_to_what_was_issued(self):
+        claims = CommunityTokens(KEY, "test").verify(token_for())
+
+        assert claims.slug == "test"
+        assert claims.role == "community_editor"
+        assert claims.sub == "user-1"
+        assert claims.email == "ann@example.com"
+        assert claims.name == "Ann"
+
+    def test_a_token_for_another_community_is_refused_here(self):
+        with pytest.raises(NotAuthenticatedError):
+            CommunityTokens(KEY, "other").verify(token_for(slug="test"))
+
+    def test_an_expired_token_is_refused(self):
+        token = token_for(now=dt.now(UTC) - timedelta(minutes=10))
+
+        with pytest.raises(NotAuthenticatedError, match="expired"):
+            CommunityTokens(KEY, "test").verify(token)
+
+    def test_a_token_signed_by_another_key_is_refused(self):
+        with pytest.raises(NotAuthenticatedError):
+            CommunityTokens(KEY, "test").verify(token_for(key="ab" * 32))
+
+    @pytest.mark.parametrize(
+        "tampered",
+        [
+            lambda token: token[:-2] + "aa",  # the MAC
+            lambda token: PREFIX + token[len(PREFIX) :][:-4] + "aaaa",  # the payload, re-signed by nothing
+            lambda token: PREFIX + "..",
+            lambda token: PREFIX + "not.base64!",
+            lambda token: token[len(PREFIX) :],  # the prefix removed, so it reads as an API key
+        ],
+        ids=["mac", "payload", "empty", "not-base64", "no-prefix"],
+    )
+    def test_a_tampered_token_is_refused(self, tampered):
+        with pytest.raises(NotAuthenticatedError):
+            CommunityTokens(KEY, "test").verify(tampered(token_for()))
+
+    def test_a_key_must_be_long_enough(self):
+        with pytest.raises(ValueError, match="32 bytes"):
+            key_from_env("ab" * 8)
+
+    def test_a_key_must_be_hexadecimal(self):
+        with pytest.raises(ValueError, match="hexadecimal"):
+            key_from_env("zz" * 32)
+
+
+class TestCommunityTokensBesideApiKeys:
+    """The community's own API keys keep working; a community token opens the same door."""
+
+    def setup_method(self):
+        settings = TokenAuthSettings.model_validate(
+            {"tokens": [{"name": "demo", "key": "demokey"}]},
+            context={COMMUNITY_TOKEN_KEY: KEY, COMMUNITY_TOKEN_SLUG: "test"},
+        )
+        self.auth = settings.convert()
+
+    def test_a_community_token_is_accepted(self):
+        app = FastAPI(dependencies=[Depends(self.auth.verify)], exception_handlers=EXCEPTION_HANDLERS)
+        app.add_api_route("/protected", lambda: {"ok": True})
+
+        response = TestClient(app).get("/protected", headers={"Authorization": f"Bearer {token_for()}"})
+
+        assert response.status_code == 200
+
+    def test_the_api_keys_keep_working(self):
+        app = FastAPI(dependencies=[Depends(self.auth.verify)], exception_handlers=EXCEPTION_HANDLERS)
+        app.add_api_route("/protected", lambda: {"ok": True})
+
+        response = TestClient(app).get("/protected", headers={"Authorization": "Bearer demokey"})
+
+        assert response.status_code == 200
+
+    def test_the_request_carries_what_the_token_says_not_the_token_itself(self):
+        state = {}
+
+        def read(request: Request):
+            state["token"] = request.state.token
+            state["auth_info"] = request.state.auth_info
+            state["claims"] = request.state.community_token
+            return {"ok": True}
+
+        app = FastAPI(dependencies=[Depends(self.auth.verify)], exception_handlers=EXCEPTION_HANDLERS)
+        app.add_api_route("/protected", read)
+
+        token = token_for()
+        TestClient(app).get("/protected", headers={"Authorization": f"Bearer {token}"})
+
+        assert token not in str(state)
+        assert state["claims"].sub == "user-1"
+        assert state["auth_info"] == {"scheme": "community-token", "subject": "user-1", "role": "community_editor"}
+
+    def test_without_the_key_a_community_token_is_refused(self):
+        settings = TokenAuthSettings.model_validate({"tokens": [{"name": "demo", "key": "demokey"}]})
+        auth = settings.convert()
+        app = FastAPI(dependencies=[Depends(auth.verify)], exception_handlers=EXCEPTION_HANDLERS)
+        app.add_api_route("/protected", lambda: {"ok": True})
+
+        response = TestClient(app).get("/protected", headers={"Authorization": f"Bearer {token_for()}"})
+
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+
+    def test_a_key_without_a_community_is_refused_at_build(self):
+        with pytest.raises(ValidationError, match="slug"):
+            TokenAuthSettings.model_validate(
+                {"tokens": []}, context={COMMUNITY_TOKEN_KEY: KEY, COMMUNITY_TOKEN_SLUG: None}
+            )
+
+
+def test_the_token_reaches_the_api_through_the_build_context():
+    """What the runner does: build from settings with the key and the slug in the context."""
+    from cofy.api import DECRYPTION_KEY
+
+    app = CofyAPI.create(
+        {
+            "type": "cofy_api",
+            "auth": {"type": "token", "tokens": [{"name": "demo", "key": "demokey"}]},
+            "modules": [],
+        },
+        context={DECRYPTION_KEY: None, COMMUNITY_TOKEN_KEY: KEY, COMMUNITY_TOKEN_SLUG: "test"},
+    )
+    app.add_api_route("/protected", lambda: {"ok": True})
+    client = TestClient(app)
+
+    assert client.get("/protected", headers={"Authorization": f"Bearer {token_for()}"}).status_code == 200
+    assert client.get("/protected", headers={"Authorization": "Bearer demokey"}).status_code == 200
+    expired = token_for(now=dt.now(UTC) - timedelta(days=1))
+    assert client.get("/protected", headers={"Authorization": f"Bearer {expired}"}).status_code == HTTP_401_UNAUTHORIZED
+    other = token_for(slug="other")
+    assert client.get("/protected", headers={"Authorization": f"Bearer {other}"}).status_code == HTTP_401_UNAUTHORIZED

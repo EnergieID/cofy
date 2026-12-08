@@ -1,5 +1,17 @@
 from .asset import Asset, AssetSettings
 from .cofy_api import CofyAPI
+from .community_tokens import (
+    COMMUNITY_TOKEN_KEY,
+    COMMUNITY_TOKEN_SLUG,
+    CommunityTokenClaims,
+    CommunityTokens,
+)
+from .community_tokens import (
+    issue as issue_community_token,
+)
+from .community_tokens import (
+    key_from_env as community_token_key_from_env,
+)
 from .docs_router import DocsRouter
 from .errors import (
     CofyError,
@@ -75,5 +87,11 @@ __all__ = [
     "AuthSettings",
     "generate_key",
     "hash_key",
+    "COMMUNITY_TOKEN_KEY",
+    "COMMUNITY_TOKEN_SLUG",
+    "CommunityTokenClaims",
+    "CommunityTokens",
+    "issue_community_token",
+    "community_token_key_from_env",
     "__version__",
 ]

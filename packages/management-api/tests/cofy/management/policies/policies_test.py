@@ -33,6 +33,7 @@ def users() -> dict[str, User]:
         "admin_of_b": user("bob", grants={"b": Role.community_admin}),
         "editor_of_a": user("eddie", grants={"a": Role.community_editor}),
         "installer_of_a": user("ivy", grants={"a": Role.installer}),
+        "operator_of_a": user("olga", grants={"a": Role.operator}),
         "nobody": User(identity("nobody"), None),
     }
 
@@ -92,14 +93,34 @@ def test_an_installer_may_do_anything_to_the_assets_of_their_community(users: di
 
 @pytest.mark.parametrize(
     "subject",
-    [Subject.community, Subject.modules, Subject.resources, Subject.integrations, Subject.tokens, Subject.grants],
+    [Subject.community, Subject.modules, Subject.resources, Subject.tokens, Subject.grants],
 )
 def test_an_installer_may_do_nothing_but_the_assets_of_their_community(subject: Subject, users: dict[str, User]):
     assert allowed(users["installer_of_a"], subject) == set()
 
 
+def test_an_installer_may_see_but_not_change_the_integrations_of_their_community(users: dict[str, User]):
+    assert allowed(users["installer_of_a"], Subject.integrations) == {"all", "get"}
+
+
 def test_an_installer_may_do_nothing_in_another_community(users: dict[str, User]):
     assert allowed(users["installer_of_a"], Subject.assets, "b") == set()
+
+
+def test_an_operator_may_only_see_their_community(users: dict[str, User]):
+    assert allowed(users["operator_of_a"], Subject.community) == {"all", "get"}
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [Subject.modules, Subject.resources, Subject.integrations, Subject.assets, Subject.tokens, Subject.grants],
+)
+def test_an_operator_may_change_nothing_in_their_community(subject: Subject, users: dict[str, User]):
+    assert allowed(users["operator_of_a"], subject) == set()
+
+
+def test_an_operator_may_do_nothing_in_another_community(users: dict[str, User]):
+    assert allowed(users["operator_of_a"], Subject.community, "b") == set()
 
 
 @pytest.mark.parametrize("subject", [Subject.tokens, Subject.grants, *ALLOWED_TYPES])

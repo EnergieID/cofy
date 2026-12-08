@@ -66,6 +66,16 @@ describe("cofy-grant-list", () => {
     expect(row(element, "dan@example.com")).not.toBeNull();
   });
 
+  it("offers every role a person can be granted in its dialog", async () => {
+    const element = await mount();
+
+    element.shadowRoot!.querySelector<HTMLElement>('cofy-heading wa-button[variant="brand"]')!.click();
+    await settle(element);
+
+    const options = [...dialog(element).shadowRoot!.querySelectorAll("wa-option")].map((o) => o.textContent.trim());
+    expect(options).toEqual(["Community admin", "Community editor", "Operator", "Installer"]);
+  });
+
   it("revokes a grant after asking", async () => {
     const state = community();
     const element = await mount(state);

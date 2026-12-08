@@ -1,7 +1,14 @@
 import os
 
 import httpx
-from cofy.api import AssetSettings, IntegrationSettings, ModuleSettings, ResourceSettings, encrypt_secret
+from cofy.api import (
+    AssetSettings,
+    IntegrationSettings,
+    ModuleSettings,
+    ResourceSettings,
+    community_token_key_from_env,
+    encrypt_secret,
+)
 from fastapi import FastAPI
 from pydantic import ValidationError
 
@@ -11,6 +18,7 @@ from .api.catalog import CatalogRouter
 from .api.communities import CommunitiesRouter
 from .api.community_allowed_types import CommunityAllowedTypesRouter
 from .api.community_status import StatusRouter
+from .api.community_tokens import CommunityTokensRouter
 from .api.grants import GrantsRouter, ManagedGrantsRouter
 from .api.integration_status import IntegrationStatusRouter
 from .api.integrations import IntegrationsRouter
@@ -19,7 +27,7 @@ from .api.resources import ResourcesRouter
 from .api.tokens import TokensRouter
 from .auth.access import Subject
 from .auth.browser_tokens import BrowserTokens, install_browser_tokens
-from .auth.config import OidcConfig
+from .auth.config import CommunityTokensConfig, OidcConfig
 from .auth.router import AuthRouter
 from .auth.user import install_users
 from .community_api import CommunityApi
@@ -42,6 +50,8 @@ STATIC_DIR_ENV_VAR = "COFY_MANAGEMENT_STATIC_DIR"
 COMMUNITIES_URL_ENV_VAR = "COFY_MANAGEMENT_COMMUNITIES_URL"
 ENCRYPTION_KEY_ENV_VAR = "COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY"
 DECRYPTION_KEY_ENV_VAR = "COFY_MANAGEMENT_SECRETS_DECRYPTION_KEY"
+COMMUNITY_TOKENS_KEY_ENV_VAR = "COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY"
+COMMUNITY_TOKENS_TTL_ENV_VAR = "COFY_MANAGEMENT_COMMUNITY_TOKENS_TTL"
 
 #: Each `OidcConfig` field, and the environment variable it is read from.
 OIDC_ENV_VARS = {
@@ -83,6 +93,28 @@ def decryption_key_from_env() -> str | None:
     """The private key to the public one, to check integrations with the secrets they hold; without it, an integration
     with an encrypted secret can't be checked."""
     return os.environ.get(DECRYPTION_KEY_ENV_VAR) or None
+
+
+def community_tokens_config_from_env() -> CommunityTokensConfig:
+    """How community tokens are signed, from the environment; by default, none are issued."""
+    values: dict[str, object] = {}
+    if key := os.environ.get(COMMUNITY_TOKENS_KEY_ENV_VAR):
+        values["key"] = key
+    if ttl := os.environ.get(COMMUNITY_TOKENS_TTL_ENV_VAR):
+        values["ttl"] = ttl
+    try:
+        config = CommunityTokensConfig.model_validate(values)
+    except ValidationError as exc:
+        raise RuntimeError(
+            f"Community tokens are not configured correctly, check "
+            f"{COMMUNITY_TOKENS_KEY_ENV_VAR} and {COMMUNITY_TOKENS_TTL_ENV_VAR}"
+        ) from exc
+    if config.key is not None:
+        try:
+            community_token_key_from_env(config.key.get_secret_value())
+        except ValueError as exc:
+            raise RuntimeError(f"{COMMUNITY_TOKENS_KEY_ENV_VAR} is not usable: {exc}") from exc
+    return config
 
 
 oidc_config = oidc_config_from_env()
@@ -149,6 +181,7 @@ app.include_router(IntegrationStatusRouter(FileIntegrationsPersistence(), decryp
 app.include_router(TokensRouter(FileTokensPersistence()).router)
 app.include_router(GrantsRouter(grants, FileCommunitiesPersistence()).router)
 app.include_router(ManagedGrantsRouter(grants, FileCommunitiesPersistence()).router)
+app.include_router(CommunityTokensRouter(community_tokens_config_from_env(), FileCommunitiesPersistence()).router)
 app.include_router(StatusRouter(FileCommunitiesPersistence(), community_api).router)
 
 # Serving the console's built files is optional and off by default, so the API stays usable

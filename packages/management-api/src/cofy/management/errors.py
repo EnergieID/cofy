@@ -30,6 +30,14 @@ class IdentityProviderUnavailableError(CofyError):
     code = "identity-provider-unavailable"
 
 
+class CommunityTokensNotConfiguredError(CofyError):
+    """A community token was asked for, but this deployment has no key to sign them with."""
+
+    status = 503
+    title = "Service Unavailable"
+    code = "community-tokens-not-configured"
+
+
 class ResourceNotFoundError(CofyError):
     status = 404
     title = "Not Found"

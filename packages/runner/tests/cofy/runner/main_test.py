@@ -21,6 +21,7 @@ def directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("COFY_RUNNER_COMMUNITIES", raising=False)
     monkeypatch.delenv("COFY_RUNNER_POLL_INTERVAL", raising=False)
     monkeypatch.delenv("COFY_RUNNER_SECRETS_DECRYPTION_KEY", raising=False)
+    monkeypatch.delenv("COFY_RUNNER_COMMUNITY_TOKEN_KEY", raising=False)
     return tmp_path
 
 
@@ -47,6 +48,12 @@ def test_decryption_key(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("COFY_RUNNER_SECRETS_DECRYPTION_KEY", "the-private-key")
 
     assert _import_main().app.decryption_key == "the-private-key"
+
+
+def test_community_token_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("COFY_RUNNER_COMMUNITY_TOKEN_KEY", "ab" * 32)
+
+    assert _import_main().app.community_token_key == "ab" * 32
 
 
 def test_does_not_start_without_a_directory(monkeypatch: pytest.MonkeyPatch):
