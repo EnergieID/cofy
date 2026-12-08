@@ -110,7 +110,12 @@ class CommunityRunner(Starlette):
             if previous is None or previous.signature != signature:
                 # In a thread, as building one may read files or wait on the network, which mustn't hold up requests.
                 built = await asyncio.to_thread(self._build, slug, path, signature, previous)
-                if built.app is not None and (previous is None or built.app is not previous.app):
+                if previous is not None and built.app is previous.app:
+                    # A failed build keeps serving the previous app: keep its record, so its inflight
+                    # accounting stays whole; only the file version this app was built for moves.
+                    built = previous
+                    built.signature = signature
+                elif built.app is not None:
                     try:
                         await built.app.start()
                     except Exception:
@@ -120,7 +125,11 @@ class CommunityRunner(Starlette):
                         )
                         with suppress(Exception):
                             await built.app.stop()
-                        built = Community(app=previous.app if previous else None, signature=signature)
+                        if previous is None:
+                            built = Community(app=None, signature=signature)
+                        else:
+                            built = previous
+                            built.signature = signature
                 self._served[slug] = built
                 if previous is not None and previous.app is not None and previous.app is not built.app:
                     await self._retire(previous)
@@ -130,8 +139,16 @@ class CommunityRunner(Starlette):
         if community.app is None or community.closed:
             return
         community.closed = True
-        if community.inflight == 0:
+        await self._stop_when_drained(community)
+
+    async def _stop_when_drained(self, community: Community) -> None:
+        """Stop a community's app once nothing is served on it, keeping a failing stop from breaking the caller."""
+        if community.app is None or community.inflight > 0:
+            return
+        try:
             await community.app.stop()
+        except Exception:
+            logger.exception("Stopping a retired community's app failed")
 
     def _build(self, slug: str, path: Path, signature: Signature, previous: Community | None) -> Community:
         try:
@@ -161,9 +178,9 @@ class CommunityRunner(Starlette):
             finally:
                 _serving.reset(serving)
                 community.inflight -= 1
-                if community.closed and community.inflight == 0:
-                    # This community was replaced mid-request; its app waited for the last one it held.
-                    await community.app.stop()
+                if community.closed:
+                    # This community was replaced mid-request; its app waits for the last one it held.
+                    await self._stop_when_drained(community)
             return
         await response(scope, receive, send)
 

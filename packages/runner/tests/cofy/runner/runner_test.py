@@ -332,7 +332,7 @@ def test_a_new_app_that_fails_to_start_keeps_the_previous_serving(tmp_path: Path
     asyncio.run(runner.refresh())
 
     assert events == ["start Before", "stop After"]
-    assert runner.community("demo") is not previous
+    assert runner.community("demo") is previous
     assert not previous.closed
     assert client.get("/demo/health").json() == {"status": "ok", "revision": 1}
 
@@ -351,6 +351,63 @@ def test_retiring_a_community_with_a_request_in_flight_leaves_the_stopping_to_di
 
     asyncio.run(runner._retire(replaced))
     assert events == []
+
+
+def test_retiring_twice_stops_once_and_retiring_a_never_built_community_stops_nothing(tmp_path: Path):
+    from cofy.runner.runner import Community
+
+    events: list[str] = []
+
+    class StubApp:
+        async def stop(self):
+            events.append("stop")
+
+    replaced = Community(app=StubApp(), signature=(0, 0, 0))  # ty: ignore[invalid-argument-type]
+    never_built = Community(app=None, signature=(0, 0, 0))
+    runner = CommunityRunner(tmp_path)
+
+    asyncio.run(runner._retire(replaced))
+    asyncio.run(runner._retire(replaced))
+    asyncio.run(runner._retire(never_built))
+
+    assert events == ["stop"]
+
+
+def test_a_failed_build_keeps_the_previous_records_inflight_accounting(tmp_path: Path):
+    from cofy.runner.runner import Community
+
+    events: list[str] = []
+    runner = CommunityRunner(tmp_path)
+
+    class StubApp:
+        async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+            events.append("serve")
+            write(tmp_path, "demo", BROKEN)
+            await runner.refresh()  # the rebuild fails, mid-request
+
+            assert runner.community("demo") is replaced
+
+            write(tmp_path, "demo", community(3))
+            await runner.refresh()  # a good build swaps in and retires this app
+
+            assert runner.community("demo") is not replaced
+            assert events == ["serve"]
+
+        async def stop(self):
+            events.append("stop")
+
+    replaced = Community(app=StubApp(), signature=(0, 0, 0))  # ty: ignore[invalid-argument-type]
+    runner._served["demo"] = replaced
+
+    async def receive():
+        return {"type": "http.request"}
+
+    async def send(message):
+        pass
+
+    asyncio.run(runner.dispatch({"type": "http", "path_params": {"slug": "demo"}}, receive, send))
+
+    assert events == ["serve", "stop"]
 
 
 def test_a_community_replaced_mid_request_stops_once_its_last_request_is_done(tmp_path: Path):
