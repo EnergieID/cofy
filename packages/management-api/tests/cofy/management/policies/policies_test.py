@@ -93,7 +93,15 @@ def test_an_installer_may_do_anything_to_the_assets_of_their_community(users: di
 
 @pytest.mark.parametrize(
     "subject",
-    [Subject.community, Subject.modules, Subject.resources, Subject.tokens, Subject.grants],
+    [
+        Subject.community,
+        Subject.modules,
+        Subject.resources,
+        Subject.tokens,
+        Subject.grants,
+        Subject.managed_grants,
+        *ALLOWED_TYPES,
+    ],
 )
 def test_an_installer_may_do_nothing_but_the_assets_of_their_community(subject: Subject, users: dict[str, User]):
     assert allowed(users["installer_of_a"], subject) == set()
@@ -113,7 +121,16 @@ def test_an_operator_may_only_see_their_community(users: dict[str, User]):
 
 @pytest.mark.parametrize(
     "subject",
-    [Subject.modules, Subject.resources, Subject.integrations, Subject.assets, Subject.tokens, Subject.grants],
+    [
+        Subject.modules,
+        Subject.resources,
+        Subject.integrations,
+        Subject.assets,
+        Subject.tokens,
+        Subject.grants,
+        Subject.managed_grants,
+        *ALLOWED_TYPES,
+    ],
 )
 def test_an_operator_may_change_nothing_in_their_community(subject: Subject, users: dict[str, User]):
     assert allowed(users["operator_of_a"], subject) == set()

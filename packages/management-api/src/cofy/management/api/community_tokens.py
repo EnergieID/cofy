@@ -2,8 +2,8 @@
 API keys.
 
 The management API signs them; it never verifies one, so it holds only the key. Whoever is logged in - by session or
-by a host's token - mints one for a community they have a role in, and acts on the community's API as themselves,
-carrying that role.
+by a host's token - mints one for a community they have a role in. A token's power at the community's API is that of
+one of its own API keys, whichever role it carries, so only the roles that may hold that power are minted for.
 """
 
 from __future__ import annotations
@@ -15,19 +15,27 @@ from cofy.api import community_token_key_from_env, issue_community_token
 from fastapi import Depends, Path
 from pydantic import BaseModel, Field
 
-from ..auth.access import Role
+from ..auth.access import CLIENT_ROLES, Role
 from ..auth.config import CommunityTokensConfig
 from ..auth.user import Principal, User, current_principal
 from ..errors import CommunityTokensNotConfiguredError, ForbiddenError
 from ..persitance.communities import CommunitiesPersistence
 from ..policies.policy import Policy, PolicyRouter
 
+MINTED_ROLES = frozenset(Role) - CLIENT_ROLES - {Role.operator, Role.installer}
+"""The roles a token may carry: the community API does not enforce the role yet, so only the roles whose bearers
+hold full community-API power anyway are minted for. Widen it when the community API enforces the role."""
+
 
 class CommunityTokenPolicy(Policy):
-    """Minting a token for a community: for people with a role in it, never for clients."""
+    """Minting a token for a community: for people with a mintable role in it, never for clients."""
 
     def mint(self) -> bool:
-        return isinstance(self.user, User) and self.slug in self.user.communities()
+        return (
+            isinstance(self.user, User)
+            and self.slug in self.user.communities()
+            and self.user.role_in(self.slug) in MINTED_ROLES
+        )
 
 
 class IssuedToken(BaseModel):
@@ -55,11 +63,7 @@ class CommunityTokensRouter:
         slug: Annotated[str, Path(description="Community slug")],
         principal: Annotated[Principal, Depends(current_principal)],
     ) -> IssuedToken:
-        """A token for the community, carrying the role the person asking has there.
-
-        The policy lets a system admin through without a grant; here the grant is required after all, so a system
-        admin who is not part of the community gets no token for it.
-        """
+        """A token for the community, carrying the role you have there; a system admin needs a grant here too."""
         key = self.key
         if key is None:
             raise CommunityTokensNotConfiguredError(
@@ -69,6 +73,7 @@ class CommunityTokensRouter:
         user = cast(User, principal)
         role = user.role_in(slug)
         if role is None:
+            # A system admin without a grant in the community passes the policy; minting still wants the grant.
             raise ForbiddenError("You are not allowed to do this")
         return self._issue(key, slug, role, user)
 
@@ -79,8 +84,6 @@ class CommunityTokensRouter:
             slug=slug,
             role=role.value,
             sub=user.identity.subject,
-            email=user.identity.email,
-            name=user.identity.name,
             ttl=self.ttl,
             now=issued_at,
         )

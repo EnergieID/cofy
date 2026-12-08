@@ -45,4 +45,9 @@ class CommunityTokensConfig(BaseModel):
         description="The key tokens are signed with, hexadecimal, shared with the runner that serves the communities' "
         "APIs. Without it, no tokens are issued.",
     )
-    ttl: ISOTimedelta = Field(dt.timedelta(minutes=5), description="How long an issued token works.")
+    # Capped, since expiry is the only revocation: a config mistake must not mint long-lived tokens.
+    ttl: ISOTimedelta = Field(
+        dt.timedelta(minutes=5),
+        le=dt.timedelta(hours=1),
+        description="How long an issued token works; at most an hour.",
+    )

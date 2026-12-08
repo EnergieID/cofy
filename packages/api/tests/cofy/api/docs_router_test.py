@@ -66,6 +66,23 @@ class TestDocsRouter:
         assert response.status_code == 200
         assert 'ui.preauthorizeApiKey("bar", "bearer foo")' in response.text
 
+    def test_docs_html_with_community_token_authorizes_nothing(self):
+        class CommunityTokenMiddleware(BaseHTTPMiddleware):
+            async def dispatch(self, request: Request, call_next):
+                # the shape TokenAuth sets for a community token: no "content", no key to preauthorize
+                request.state.auth_info = {
+                    "scheme": "community-token",
+                    "subject": "jorg@example.com",
+                    "role": "community_admin",
+                }
+                return await call_next(request)
+
+        # ty can't handle this type properly, see https://github.com/Kludex/starlette/discussions/2451 and https://github.com/astral-sh/ty/issues/903
+        self.app.add_middleware(CommunityTokenMiddleware)
+        response = self.client.get("/docs")
+        assert response.status_code == 200
+        assert "preauthorizeApiKey" not in response.text
+
     def test_openapi_requires_security_when_token_and_auth_scheme_present(self):
         app = FastAPI(
             dependencies=[Depends(TokenAuth([TokenInfo(name="demo", key="foo")]).verify)],

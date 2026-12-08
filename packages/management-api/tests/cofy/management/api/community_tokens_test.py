@@ -19,10 +19,10 @@ from cofy.api import (
 from cofy.api.errors import NotAuthenticatedError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from cofy.management.api.community_tokens import CommunityTokensRouter
-from cofy.management.auth.access import Role
+from cofy.management.auth.access import Role, UserRecord
 from cofy.management.auth.config import CommunityTokensConfig
 from cofy.management.auth.host_tokens import HostTokens, install_host_tokens
 from cofy.management.auth.user import install_users
@@ -72,7 +72,6 @@ def test_a_person_with_a_role_mints_a_token_for_that_community(data: Path):
     assert r.status_code == 200
     claims = CommunityTokens(KEY, "test").verify(r.json()["token"])
     assert (claims.slug, claims.role, claims.sub) == ("test", "community_editor", "ann-sub")
-    assert (claims.email, claims.name) == ("ann@example.com", "ann")
     reported = dt.datetime.fromisoformat(r.json()["expires_at"])
     expected = dt.datetime.now(dt.UTC) + dt.timedelta(minutes=5)
     assert abs((reported - expected).total_seconds()) < 5
@@ -88,6 +87,11 @@ def test_the_ttl_is_the_configured_one(data: Path):
     claims = CommunityTokens(KEY, "test").verify(r.json()["token"])
     expected = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=90)
     assert abs((claims.expires_at - expected).total_seconds()) < 5
+
+
+def test_the_ttl_is_capped_since_expiry_is_the_only_revocation():
+    with pytest.raises(ValidationError, match="less_than_equal|le"):
+        CommunityTokensConfig(key=SecretStr(KEY), ttl=dt.timedelta(days=1))
 
 
 def test_a_token_stop_working_when_its_ttl_is_up(data: Path):
@@ -106,6 +110,21 @@ def test_no_token_for_a_community_without_a_role(data: Path):
     log_in(client.app, user("ann", grants={"other": Role.community_editor}))
 
     assert mint(client).status_code == 403
+
+
+@pytest.mark.parametrize("role", [Role.operator, Role.installer])
+def test_no_token_for_a_role_whose_bearer_does_not_hold_full_community_api_power(data: Path, role: Role):
+    """A token's power at the community's API is that of one of its own API keys, whichever role it carries; the
+    roles that may not hold that power get none, until the community's API enforces the role."""
+    client = client_for(data)
+    log_in(client.app, user("ann", grants={"test": role}))
+
+    assert mint(client).status_code == 403
+
+
+def test_a_client_role_in_a_persons_grants_is_refused():
+    with pytest.raises(ValueError, match="client roles"):
+        UserRecord(email="ann@example.com", grants={"test": Role.integration})
 
 
 def test_a_client_is_refused(data: Path):

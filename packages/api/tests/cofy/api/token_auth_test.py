@@ -190,9 +190,7 @@ KEY = "1f4b" * 16
 
 
 def token_for(slug: str = "test", *, key: str = KEY, **overrides) -> str:
-    return issue_community_token(
-        key=key, slug=slug, role="community_editor", sub="user-1", email="ann@example.com", name="Ann", **overrides
-    )
+    return issue_community_token(key=key, slug=slug, role="community_editor", sub="user-1", **overrides)
 
 
 class TestCommunityTokens:
@@ -202,8 +200,6 @@ class TestCommunityTokens:
         assert claims.slug == "test"
         assert claims.role == "community_editor"
         assert claims.sub == "user-1"
-        assert claims.email == "ann@example.com"
-        assert claims.name == "Ann"
 
     def test_a_token_for_another_community_is_refused_here(self):
         with pytest.raises(NotAuthenticatedError):
