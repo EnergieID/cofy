@@ -7,10 +7,11 @@ other; both import this.
 
 from .engine import create_engine
 from .recording import SeriesRecorder
-from .repository import PostgresSeriesRepository, SeriesRepository, SeriesRow
+from .repository import JsonValue, PostgresSeriesRepository, SeriesRepository, SeriesRow
 from .settings import StoreSettings
 
 __all__ = [
+    "JsonValue",
     "PostgresSeriesRepository",
     "SeriesRecorder",
     "SeriesRepository",

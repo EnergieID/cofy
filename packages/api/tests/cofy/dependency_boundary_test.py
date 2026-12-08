@@ -48,6 +48,7 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "evo": {"integrations/evo/"},
     "elia": {"integrations/elia/"},
     "ned": {"integrations/ned/"},
+    "forecast-push": {"integrations/forecast_push/"},
     "demo": {"integrations/demo/"},
     "debug": {"api/debug_"},
 }
@@ -210,9 +211,16 @@ def _classify(module: str, level: int, relpath: str, third_party: set[str], inte
 
 # ── Test ─────────────────────────────────────────────────────────────────
 def _collect() -> list[tuple[str, str]]:
-    # cofy is a namespace package, spread over every directory on its path
-    roots = [Path(path) for path in cofy.__path__]
-    return [(str(f.relative_to(root)), f.read_text()) for root in roots for f in sorted(root.rglob("*.py"))]
+    # cofy is a namespace package, spread over every directory on its path; this test governs
+    # this package's own sources only - sibling distributions like cofy.store are installed
+    # alongside it and declare their own dependencies in their own pyproject.toml
+    own = (Path(__file__).resolve().parents[2] / "src" / "cofy").resolve()
+    return [
+        (str(f.relative_to(root)), f.read_text())
+        for root in (Path(path).resolve() for path in cofy.__path__)
+        if root == own
+        for f in sorted(root.rglob("*.py"))
+    ]
 
 
 _CASES = _collect()
