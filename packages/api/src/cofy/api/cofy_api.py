@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -123,7 +124,7 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
             await integration.stop()
 
     @asynccontextmanager
-    async def _lifespan(self, app: FastAPI):
+    async def _lifespan(self, app: FastAPI) -> AsyncGenerator[None]:
         await self.start()
         try:
             yield
