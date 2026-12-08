@@ -5,9 +5,12 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from cofy.store.identifiers import validate_schema_name
+
 config = context.config
 
-SCHEMA = config.get_main_option("cofy.schema") or "public"
+# interpolated into quoted DDL below, so it must be a plain identifier
+SCHEMA = validate_schema_name(config.get_main_option("cofy.schema") or "public")
 target_metadata = sa.MetaData()
 
 

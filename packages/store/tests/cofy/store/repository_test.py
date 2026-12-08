@@ -35,7 +35,7 @@ async def reachable(dsn: str) -> bool:
 
     try:
         connection = await asyncpg.connect(dsn.replace("+asyncpg", ""))
-    except OSError:
+    except (OSError, asyncpg.PostgresError):
         return False
     await connection.close()
     return True
@@ -52,15 +52,19 @@ async def store():
     store_settings = settings()
     if not await reachable(store_settings.dsn):
         pytest.skip("no Postgres reachable on COFY_STORE_TEST_DSN")
-    # alembic's env runs its own asyncio.run; give it a thread with a fresh loop
-    await asyncio.to_thread(migrate, store_settings)
-    engine = create_engine(store_settings)
-    repository = PostgresSeriesRepository(engine, store_settings.schema)
-    yield repository
-    await engine.dispose()
-    connection = await asyncpg.connect(store_settings.dsn.replace("+asyncpg", ""))
-    await connection.execute(f'DROP SCHEMA "{store_settings.schema}" CASCADE')
-    await connection.close()
+    try:
+        # alembic's env runs its own asyncio.run; give it a thread with a fresh loop
+        await asyncio.to_thread(migrate, store_settings)
+        engine = create_engine(store_settings)
+        try:
+            yield PostgresSeriesRepository(engine, store_settings.schema)
+        finally:
+            await engine.dispose()
+    finally:
+        # also on failure, so a broken test does not leak its schema
+        connection = await asyncpg.connect(store_settings.dsn.replace("+asyncpg", ""))
+        await connection.execute(f'DROP SCHEMA IF EXISTS "{store_settings.schema}" CASCADE')
+        await connection.close()
 
 
 def rows(*timestamps: dt.datetime, **columns) -> list[SeriesRow]:
@@ -206,6 +210,47 @@ def test_the_cli_without_a_dsn_fails_cleanly(capsys):
     finally:
         os.environ.clear()
         os.environ.update(environment_backup)
+
+
+@pytest.mark.asyncio
+async def test_duplicate_timestamp_and_issue_in_one_save_keeps_the_last(store):
+    await store.save("s", [SeriesRow(START, ISSUED, {"value": 1.0}), SeriesRow(START, ISSUED, {"value": 2.0})])
+
+    assert await store.read("s", START, START + QUARTER) == [SeriesRow(START, ISSUED, {"value": 2.0})]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_first_writes_to_the_same_new_month_both_land():
+    """Regression: the partition DDL used to run inside the insert transaction, so a writer
+    that lost the 42P07 race aborted its own insert with it."""
+    import asyncpg
+
+    store_settings = settings()
+    if not await reachable(store_settings.dsn):
+        pytest.skip("no Postgres reachable on COFY_STORE_TEST_DSN")
+    await asyncio.to_thread(migrate, store_settings)
+
+    engine_a = create_engine(store_settings)
+    engine_b = create_engine(store_settings)
+    # separate repositories, like two processes: both see the month as new and race the DDL
+    repos = [
+        PostgresSeriesRepository(engine_a, store_settings.schema),
+        PostgresSeriesRepository(engine_b, store_settings.schema),
+    ]
+    month = dt.datetime(2031, 5, 1, tzinfo=dt.UTC)
+    try:
+        await asyncio.gather(
+            repos[0].save("a", [SeriesRow(month, ISSUED, {"value": 1.0})]),
+            repos[1].save("b", [SeriesRow(month, ISSUED, {"value": 2.0})]),
+        )
+        assert len(await repos[0].read("a", month, month + QUARTER)) == 1
+        assert len(await repos[1].read("b", month, month + QUARTER)) == 1
+    finally:
+        await engine_a.dispose()
+        await engine_b.dispose()
+        connection = await asyncpg.connect(store_settings.dsn.replace("+asyncpg", ""))
+        await connection.execute(f'DROP SCHEMA IF EXISTS "{store_settings.schema}" CASCADE')
+        await connection.close()
 
 
 @pytest.mark.asyncio

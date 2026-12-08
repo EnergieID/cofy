@@ -32,6 +32,23 @@ def test_rejects_non_string_column_names():
         SeriesRow(dt.datetime(2026, 12, 8, tzinfo=dt.UTC), dt.datetime(2026, 12, 8, tzinfo=dt.UTC), {1: 1.0})  # ty: ignore[invalid-argument-type]
 
 
+def test_rejects_non_datetime_timestamp():
+    with pytest.raises(TypeError):
+        SeriesRow("2026-12-08", dt.datetime(2026, 12, 8, tzinfo=dt.UTC), {})  # ty: ignore[invalid-argument-type]
+
+
+def test_rejects_non_finite_floats():
+    with pytest.raises(TypeError):
+        SeriesRow(
+            dt.datetime(2026, 12, 8, tzinfo=dt.UTC), dt.datetime(2026, 12, 8, tzinfo=dt.UTC), {"value": float("nan")}
+        )
+
+    with pytest.raises(TypeError):
+        SeriesRow(
+            dt.datetime(2026, 12, 8, tzinfo=dt.UTC), dt.datetime(2026, 12, 8, tzinfo=dt.UTC), {"value": float("inf")}
+        )
+
+
 def test_rows_with_the_same_content_are_equal():
     a = SeriesRow(
         dt.datetime(2026, 12, 8, 10, tzinfo=dt.UTC), dt.datetime(2026, 12, 8, 9, tzinfo=dt.UTC), {"value": 1.0}

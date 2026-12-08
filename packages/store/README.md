@@ -21,7 +21,9 @@ frame = await recorder.read("elia/ods162", as_of=known_at)
   column name the returned revisions used, `None` where a revision did not
   name it.
 - The table is RANGE-partitioned by month (`TIMESERIES_PARTITION_MONTHS`); a
-  partition covering a write is created on demand (races are handled).
+  partition covering a write is created on demand. Two writers racing on the
+  same new month both succeed: the `CREATE ... PARTITION OF` runs on its own
+  autocommit connection, so the loser's `42P07` costs it nothing.
 
 Run the migrations with `cofy-store-migrate` (a thin `alembic upgrade head`).
 The app never migrates: run it as a one-off container against the mounted
@@ -44,9 +46,7 @@ compatible with the release that is running when it is applied.
   get its lock fails immediately; retry it — a queued lock behind a long
   migration is the outage.
 - **`CREATE INDEX CONCURRENTLY` only** on live tables, in an autocommit block
-  (`op.execute` outside the transaction — see env `transaction_per_migration`
-  notes; Alembic runs in a transaction by default, so use
-  `with op.get_context().autocommit_block():`). No in-place renames and no
+  (`with op.get_context().autocommit_block():`). No in-place renames and no
   `ALTER COLUMN TYPE` on live tables: add a column, dual-write, copy, switch,
   drop.
 - **Backfills are batched, resumable and idempotent** (progress keyed on the
@@ -55,6 +55,43 @@ compatible with the release that is running when it is applied.
 - Runbook: `pg_dump` → `compose run --rm migrate` with services running →
   roll the services. No stop-before-migrate. Purely additive changes and the
   contract phase follow the same runbook.
+
+## Retention
+
+Partitioned months are dropped whole, by hand, on the server (containers never
+touch server data):
+
+```sql
+-- candidates: partitions older than the horizon you want
+SELECT inhrelid::regclass AS partition,
+       pg_get_expr(c.relpartbound, c.oid) AS range
+FROM pg_inherits i
+JOIN pg_class c ON c.oid = inhrelid
+WHERE inhparent = 'cofy.series'::regclass
+ORDER BY 1;
+
+DROP TABLE cofy.series_2026_06;  -- gone with everything in it, no vacuum, no bloat
+```
+
+Plain `DROP TABLE`, no background worker, no Timescale-licensed feature: the
+audit-trail tables that follow in later chunks get the same treatment.
+
+## Roles (the pattern later chunks build on)
+
+The schema is the unit of isolation; roles arrive with the consumers that need
+separation (chunk 7: the community API's role writes overrides and reads
+twins, the dispatcher's role writes twins/leases/decisions). The convention
+they will follow, one login role per service per community:
+
+```sql
+CREATE ROLE cofy_dispatch_<community> LOGIN PASSWORD ...;
+GRANT USAGE ON SCHEMA cofy_<community> TO cofy_dispatch_<community>;
+GRANT SELECT, INSERT, UPDATE ON cofy_<community>.twins TO cofy_dispatch_<community>;  -- table-level, never schema-wide
+```
+
+Migrations run as the schema's owner role, not as any service role. Nothing
+here creates roles yet — this is the pattern, written down before it is
+needed.
 
 ## Conventions
 
