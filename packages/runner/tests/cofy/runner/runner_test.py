@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from cofy.api import encrypt_secret, generate_keypair
+from cofy.api import CofyAPI, encrypt_secret, generate_keypair
 from fastapi.testclient import TestClient
 from opentelemetry import trace
 from opentelemetry.trace import NonRecordingSpan, SpanContext
@@ -18,6 +18,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.types import Receive, Scope, Send
 
 from cofy.runner import CommunityRunner
 from cofy.runner.runner import log_communities
@@ -191,8 +192,13 @@ def logging_api(settings: dict, context: dict | None = None) -> Starlette:
         logging.getLogger("test").warning("checked")
         return JSONResponse({})
 
+    async def noop() -> None:
+        return None
+
     api = Starlette(routes=[Route("/health", health)])
     api.revision = settings["revision"]  # ty: ignore[missing-attribute]
+    api.start = noop  # ty: ignore[missing-attribute]
+    api.stop = noop  # ty: ignore[missing-attribute]
     return api
 
 
@@ -264,3 +270,112 @@ def test_serving_builds_every_community_and_keeps_checking_for_changes(tmp_path:
         while client.get("/demo/health").json()["revision"] != 2:
             assert time.monotonic() < deadline, "the change was never picked up"
             time.sleep(0.02)
+
+
+ENTSOE = {"type": "entsoe", "api_key": {"value": "k"}}
+
+
+def lifecycled(revision: int, title: str) -> dict:
+    """Settings holding an integration with a connection, so its start/stop shows in the swap."""
+    return {
+        "type": "cofy_api",
+        "title": title,
+        "revision": revision,
+        "integrations": [ENTSOE],
+        "modules": [{"type": "tariff", "name": "spot", "source": {"type": "entsoe_day_ahead"}}],
+    }
+
+
+def spy_lifecycle(monkeypatch: pytest.MonkeyPatch, events: list[str]) -> None:
+    async def start(self: CofyAPI):
+        events.append(f"start {self.title}")
+
+    async def stop(self: CofyAPI):
+        events.append(f"stop {self.title}")
+
+    monkeypatch.setattr(CofyAPI, "start", start)
+    monkeypatch.setattr(CofyAPI, "stop", stop)
+
+
+def test_a_swap_starts_the_new_app_and_stops_the_replaced_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    events: list[str] = []
+    spy_lifecycle(monkeypatch, events)
+    write(tmp_path, "demo", lifecycled(1, "Before"))
+    runner = CommunityRunner(tmp_path)
+    client = refreshed(runner)
+    previous = runner.community("demo")
+    assert previous is not None and previous.app is not None
+
+    write(tmp_path, "demo", lifecycled(2, "After"))
+    asyncio.run(runner.refresh())
+
+    assert events == ["start Before", "start After", "stop Before"]
+    assert runner.community("demo") is not previous
+    assert previous.closed
+    assert client.get("/demo/health").json() == {"status": "ok", "revision": 2}
+
+
+def test_a_new_app_that_fails_to_start_keeps_the_previous_serving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    events: list[str] = []
+    spy_lifecycle(monkeypatch, events)
+    write(tmp_path, "demo", lifecycled(1, "Before"))
+    runner = CommunityRunner(tmp_path)
+    client = refreshed(runner)
+    previous = runner.community("demo")
+    assert previous is not None and previous.app is not None
+
+    async def refusing(self: CofyAPI):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(CofyAPI, "start", refusing)
+    write(tmp_path, "demo", lifecycled(2, "After"))
+    asyncio.run(runner.refresh())
+
+    assert events == ["start Before", "stop After"]
+    assert runner.community("demo") is not previous
+    assert not previous.closed
+    assert client.get("/demo/health").json() == {"status": "ok", "revision": 1}
+
+
+def test_retiring_a_community_with_a_request_in_flight_leaves_the_stopping_to_dispatch(tmp_path: Path):
+    from cofy.runner.runner import Community
+
+    events: list[str] = []
+
+    class StubApp:
+        async def stop(self):
+            events.append("stop")
+
+    replaced = Community(app=StubApp(), signature=(0, 0, 0), inflight=1)  # ty: ignore[invalid-argument-type]
+    runner = CommunityRunner(tmp_path)
+
+    asyncio.run(runner._retire(replaced))
+    assert events == []
+
+
+def test_a_community_replaced_mid_request_stops_once_its_last_request_is_done(tmp_path: Path):
+    from cofy.runner.runner import Community
+
+    events: list[str] = []
+    runner = CommunityRunner(tmp_path)
+
+    class StubApp:
+        async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+            events.append("serve")
+            await runner._retire(replaced)
+
+        async def stop(self):
+            events.append("stop")
+
+    replaced = Community(app=StubApp(), signature=(0, 0, 0))  # ty: ignore[invalid-argument-type]
+    runner._served["demo"] = replaced
+
+    async def receive():
+        return {"type": "http.request"}
+
+    async def send(message):
+        pass
+
+    asyncio.run(runner.dispatch({"type": "http", "path_params": {"slug": "demo"}}, receive, send))
+
+    assert events == ["serve", "stop"]

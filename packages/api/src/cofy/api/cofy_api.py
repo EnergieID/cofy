@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from fastapi import Depends, FastAPI, Request
@@ -7,7 +8,7 @@ from pydantic import ConfigDict, model_validator
 from .docs_router import DocsRouter
 from .errors import EXCEPTION_HANDLERS
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
-from .integration import IntegrationSettings
+from .integration import Integration, IntegrationSettings
 from .module import Module, ModuleSettings
 from .references import check_references, resolving
 from .resource import ResourceSettings
@@ -53,8 +54,12 @@ class CofyAPISettings(BaseSettingsModel):
         return self
 
     def convert(self) -> Any:
-        with resolving(self.resources, self.integrations):
-            return super().convert()
+        with resolving(self.resources, self.integrations) as resolver:
+            app = super().convert()
+        # Adopt what the build resolved, so the app's lifespan starts and stops the integrations its
+        # modules' sources actually share. Integrations nothing references were never built.
+        app.register_integrations(resolver.resolved_integrations)
+        return app
 
 
 class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
@@ -76,16 +81,54 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
             kwargs["version"] = f"{kwargs.get('version', DEFAULT_ARGS['version'])}+{revision}"
         # Problem documents for every failure, unless the caller handles an exception class its own way.
         kwargs["exception_handlers"] = EXCEPTION_HANDLERS | kwargs.get("exception_handlers", {})
+        kwargs.setdefault("lifespan", self._lifespan)
         super().__init__(**(DEFAULT_ARGS | kwargs))
         self.revision = revision
         self.add_middleware(RedactQueryToken)
         self._modules: list[Module] = []
+        self._integrations: list[Integration] = []
+        self._started = False
         self.include_router(DocsRouter(self.openapi))
         self.add_route("/health", self.health_check, methods=["GET"])
 
         if modules is not None:
             for module in modules:
                 self.register_module(module)
+
+    def register_integrations(self, integrations: list[Integration]) -> None:
+        """Adopt the integrations this configuration's sources resolve to, for the lifespan to start and stop."""
+        self._integrations = integrations
+
+    async def start(self) -> None:
+        """Open what the API holds: its integrations, then its modules.
+
+        The runner calls this when it swaps a community in; served standalone, the ASGI lifespan does. Runs once.
+        """
+        if self._started:
+            return
+        self._started = True
+        for integration in self._integrations:
+            await integration.start()
+        for module in self._modules:
+            await module.start()
+
+    async def stop(self) -> None:
+        """Release what start() opened, modules first, in reverse; safe to run when it never started."""
+        if not self._started:
+            return
+        self._started = False
+        for module in reversed(self._modules):
+            await module.stop()
+        for integration in reversed(self._integrations):
+            await integration.stop()
+
+    @asynccontextmanager
+    async def _lifespan(self, app: FastAPI):
+        await self.start()
+        try:
+            yield
+        finally:
+            await self.stop()
 
     def openapi(self, request: Request | None = None) -> dict[str, Any]:
         """The schema, with the path *request* was served under as its first server, as it may be mounted in another."""
@@ -111,3 +154,8 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
     @property
     def modules(self) -> tuple[Module, ...]:
         return tuple(self._modules)
+
+    @property
+    def integrations(self) -> tuple[Integration, ...]:
+        """The integrations this configuration's sources resolve to, each once however many references share it."""
+        return tuple(self._integrations)
