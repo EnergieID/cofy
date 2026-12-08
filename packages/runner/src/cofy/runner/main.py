@@ -13,6 +13,7 @@ DIRECTORY_ENV_VAR = "COFY_RUNNER_DIRECTORY"
 COMMUNITIES_ENV_VAR = "COFY_RUNNER_COMMUNITIES"
 POLL_INTERVAL_ENV_VAR = "COFY_RUNNER_POLL_INTERVAL"
 DECRYPTION_KEY_ENV_VAR = "COFY_RUNNER_SECRETS_DECRYPTION_KEY"
+COMMUNITY_TOKEN_KEY_ENV_VAR = "COFY_RUNNER_COMMUNITY_TOKEN_KEY"
 
 
 def directory_from_env() -> Path:
@@ -48,6 +49,11 @@ def decryption_key_from_env() -> str | None:
     return os.environ.get(DECRYPTION_KEY_ENV_VAR) or None
 
 
+def community_token_key_from_env() -> str | None:
+    """The key the management API signs its short-lived community tokens with, if any."""
+    return os.environ.get(COMMUNITY_TOKEN_KEY_ENV_VAR) or None
+
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s%(context)s: %(message)s%(trace)s")
 log_communities()
 setup_tracing()
@@ -55,4 +61,10 @@ setup_tracing()
 # Register every installed module, source and format type, so the settings can use any of them.
 discover_all_types()
 
-app = CommunityRunner(directory_from_env(), communities_from_env(), poll_interval_from_env(), decryption_key_from_env())
+app = CommunityRunner(
+    directory_from_env(),
+    communities_from_env(),
+    poll_interval_from_env(),
+    decryption_key_from_env(),
+    community_token_key_from_env(),
+)

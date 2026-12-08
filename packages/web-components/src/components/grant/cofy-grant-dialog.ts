@@ -16,8 +16,8 @@ import { CofyElement } from "../../cofy-element.js";
 import { communitySlugContext } from "../../context.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
 
-/** The roles a person can be granted. */
-export const ROLES: readonly Role[] = ["community_admin", "community_editor"];
+/** The roles a person can be granted; clients' roles are not among them. */
+export const ROLES: readonly Role[] = ["community_admin", "community_editor", "operator", "installer"];
 
 /**
  * Grants a role on the community to a person, by email.

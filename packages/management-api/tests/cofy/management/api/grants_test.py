@@ -171,6 +171,23 @@ def test_a_client_grants_whom_it_lists(tmp_data: Path):
     }
 
 
+def test_a_client_grants_the_people_roles_too(tmp_data: Path):
+    """EnergyID's grant sync maps workspace roles to operator and installer as well."""
+    r = as_client(tmp_data).put(
+        MANAGED,
+        json=[
+            {"email": "bob@example.com", "role": "operator"},
+            {"email": "carol@example.com", "role": "installer"},
+        ],
+    )
+
+    assert r.status_code == 200
+    assert [(grant["email"], grant["role"]) for grant in r.json()["grants"]] == [
+        ("bob@example.com", "operator"),
+        ("carol@example.com", "installer"),
+    ]
+
+
 def test_a_managed_grant_is_tied_to_an_account_only_by_a_login(tmp_data: Path):
     as_client(tmp_data).put(MANAGED, json=[{"email": "bob@example.com", "role": EDITOR, "subject": "forged"}])
 

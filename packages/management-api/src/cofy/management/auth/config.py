@@ -35,3 +35,14 @@ class OidcConfig(BaseModel):
 def metadata_url(issuer: str) -> str:
     """Where *issuer*'s discovery document lives."""
     return f"{issuer.rstrip('/')}/.well-known/openid-configuration"
+
+
+class CommunityTokensConfig(BaseModel):
+    """The short-lived tokens the management API issues for one community, and the key it signs them with."""
+
+    key: SecretStr | None = Field(
+        None,
+        description="The key tokens are signed with, hexadecimal, shared with the runner that serves the communities' "
+        "APIs. Without it, no tokens are issued.",
+    )
+    ttl: ISOTimedelta = Field(dt.timedelta(minutes=5), description="How long an issued token works.")

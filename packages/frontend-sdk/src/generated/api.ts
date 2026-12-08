@@ -580,6 +580,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/communities/{slug}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint
+         * @description A token for the community, carrying the role the person asking has there.
+         *
+         *     The policy lets a system admin through without a grant; here the grant is required after all, so a system
+         *     admin who is not part of the community gets no token for it.
+         */
+        post: operations["mint_management_communities__slug__token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/communities/{slug}/status": {
         parameters: {
             query?: never;
@@ -2648,6 +2671,23 @@ export interface components {
             detail?: string | null;
         };
         /**
+         * IssuedToken
+         * @description A community token, with the moment it stops working.
+         */
+        IssuedToken: {
+            /**
+             * Token
+             * @description The token, sent as `Authorization: Bearer` to the community's API.
+             */
+            token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description When it stops working; ask for a new one after that.
+             */
+            expires_at: string;
+        };
+        /**
          * JSONFormatSettings
          * @description The data as JSON, with its unit and resolution alongside.
          */
@@ -3292,7 +3332,7 @@ export interface components {
          * @description A named set of permissions, granted on a community.
          * @enum {string}
          */
-        Role: "community_admin" | "community_editor" | "installer" | "integration";
+        Role: "community_admin" | "community_editor" | "operator" | "installer" | "integration";
         /**
          * ScheduledFormula
          * @description A formula that only applies during the given time windows.
@@ -5827,6 +5867,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedGrants"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mint_management_communities__slug__token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Community slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedToken"];
                 };
             };
             /** @description Validation Error */
