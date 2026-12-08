@@ -23,12 +23,11 @@ from cofy.modules.timeseries import (
     Unit,
 )
 
+from .ingest import QUANTILES
 from .integration import ForecastPushIntegration, ForecastPushIntegrationSettings
 
 if TYPE_CHECKING:
     from cofy.store import SeriesRow
-
-QUANTILE_COLUMNS = ("p10", "p50", "p90")
 
 
 class PushedForecastSourceSettings(NumericSourceSettings):
@@ -111,7 +110,7 @@ class PushedForecastSource(NumericSource, settings=PushedForecastSourceSettings)
         data["value"] = [
             row.columns.get("value") if row.columns.get("value") is not None else row.columns.get("p50") for row in rows
         ]
-        for name in QUANTILE_COLUMNS:
+        for name in QUANTILES:
             data[name] = [row.columns.get(name) for row in rows]
         return nw.from_dict(data, backend="polars")
 
@@ -119,6 +118,9 @@ class PushedForecastSource(NumericSource, settings=PushedForecastSourceSettings)
         metadata: dict = {}
         if self.unit is not None:
             metadata["unit"] = self.unit
+        elif rows and (pushed_unit := max(rows, key=lambda row: row.issued_at).columns.get("unit")) is not None:
+            # The configured unit wins when there is one; otherwise what the newest push carried is reported
+            metadata["unit"] = pushed_unit
         if rows:
             metadata["issued_at"] = max(row.issued_at for row in rows)
         return metadata
@@ -140,13 +142,19 @@ class PushedForecastSource(NumericSource, settings=PushedForecastSourceSettings)
                     unit=unit,
                     aggregation=Aggregation.MEAN,
                 )
-                for name in QUANTILE_COLUMNS
+                for name in QUANTILES
             ),
         ]
 
     @property
     def supported_resolutions(self) -> list[str]:
         return [strftime(self.resolution, "P%P")]
+
+    @property
+    def max_age(self) -> dt.timedelta:
+        # Pushes arrive continuously; a minute keeps a cached read close to the newest known forecast while
+        # sparing the store the repeated reads
+        return dt.timedelta(minutes=1)
 
     @property
     def extra_args(self) -> dict:

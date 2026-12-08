@@ -5,7 +5,11 @@ import datetime as dt
 from fastapi.testclient import TestClient
 
 from cofy.integrations.forecast_push import ForecastPushIntegration
-from cofy.integrations.forecast_push.ingest import MAX_PUSHES_PER_MINUTE, ingest_app
+from cofy.integrations.forecast_push.ingest import (
+    MAX_FAILED_AUTH_PER_MINUTE,
+    MAX_PUSHES_PER_MINUTE,
+    ingest_app,
+)
 from tests.mocks.series_repository import MemorySeriesRepository
 
 KEY = "ingest-key"
@@ -162,3 +166,37 @@ def test_too_many_pushes_get_a_retry_after():
 
     assert throttled.status_code == 429
     assert int(throttled.headers["Retry-After"]) >= 1
+
+
+def test_failed_authentications_have_their_own_smaller_budget():
+    client = TestClient(ingest_app(integration()))
+
+    for _ in range(MAX_FAILED_AUTH_PER_MINUTE):
+        assert client.post("/", json=record(), headers={"Authorization": "Bearer wrong"}).status_code == 401
+    throttled = client.post("/", json=record(), headers={"Authorization": "Bearer wrong"})
+
+    assert throttled.status_code == 429
+
+
+def test_failed_authentications_do_not_spend_the_pushers_budget():
+    client = TestClient(ingest_app(integration()))
+
+    for _ in range(MAX_FAILED_AUTH_PER_MINUTE):
+        client.post("/", json=record(), headers={"Authorization": "Bearer wrong"})
+
+    assert client.post("/", json=record(), headers={"Authorization": f"Bearer {KEY}"}).status_code == 202
+
+
+def test_a_bearer_scheme_is_taken_in_any_case():
+    repository = MemorySeriesRepository()
+    client = TestClient(ingest_app(integration(repository)))
+
+    response = client.post("/", json=record(), headers={"Authorization": f"bearer {KEY}"})
+
+    assert response.status_code == 202
+
+
+def test_a_start_far_from_its_issue_time_is_refused():
+    response = push(record(start=(NOW + dt.timedelta(days=400)).isoformat()))
+
+    assert response.status_code == 422

@@ -11,6 +11,7 @@ integration starts; without it the integration cannot start and the community ke
 from typing import TYPE_CHECKING, Literal
 
 from cofy.store import PostgresSeriesRepository, SeriesRepository, StoreSettings, create_engine
+from fastapi import FastAPI
 from pydantic import Field
 from sqlalchemy import text
 
@@ -87,5 +88,5 @@ class ForecastPushIntegration(Integration, settings=ForecastPushIntegrationSetti
             self._engine = None
             self._repository = None
 
-    def routes(self):
+    def routes(self) -> FastAPI:
         return ingest_app(self)

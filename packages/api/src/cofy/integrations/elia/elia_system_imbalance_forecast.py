@@ -133,7 +133,7 @@ class EliaSystemImbalanceForecastSource(NumericSource, settings=EliaSystemImbala
     async def _fetch_dataset(
         self, client: httpx.AsyncClient, dataset: str, start: dt.datetime, end: dt.datetime
     ) -> list[dict]:
-        return await self._export(
+        return await self.integration.export(
             client,
             dataset,
             where=(
@@ -143,12 +143,6 @@ class EliaSystemImbalanceForecastSource(NumericSource, settings=EliaSystemImbala
             select=SELECTED_FIELDS,
             order_by="predictiontimeutc",
         )
-
-    @staticmethod
-    async def _export(client: httpx.AsyncClient, dataset: str, **params) -> list[dict]:
-        response = await client.get(f"/{dataset}/exports/json", params=params)
-        response.raise_for_status()
-        return response.json()
 
     def _build_frame(self, records: list[dict]) -> pl.DataFrame:
         frame = pl.DataFrame(schema=SCHEMA)
@@ -168,8 +162,9 @@ class EliaSystemImbalanceForecastSource(NumericSource, settings=EliaSystemImbala
                     **{name: pl.col(field) for name, (field, _) in BANDS.items()},
                 )
                 # The newest prediction of each forecasted quarter-hour wins; the next quarter's (ods147) predicts
-                # it before the running quarter's (ods136) does
-                .sort("issued_at", descending=True)
+                # it before the running quarter's (ods136) does. maintain_order settles an (implausible) tie on
+                # the input order: the running quarter's record came first.
+                .sort("issued_at", descending=True, maintain_order=True)
                 .unique(subset=["timestamp"], keep="first", maintain_order=True)
                 .drop("issued_at")
                 .sort("timestamp")

@@ -98,6 +98,25 @@ async def test_the_configured_unit_is_reported():
 
 
 @pytest.mark.asyncio
+async def test_without_a_configured_unit_the_newest_push_carries_it():
+    repository = MemorySeriesRepository()
+    repository.rows[series_id()] = [
+        row(START, START - dt.timedelta(hours=1), {"value": 1.0, "unit": "kWh"}),
+        row(START, START - dt.timedelta(minutes=5), {"value": 42.0, "unit": "EUR/MWh"}),
+        row(START + QUARTER, START - dt.timedelta(minutes=5), {"value": 14.0}),
+    ]
+
+    timeseries = await source(repository).fetch_timeseries(START, START + 2 * QUARTER, QUARTER)
+
+    assert timeseries.metadata["unit"] == "EUR/MWh"
+
+
+@pytest.mark.asyncio
+async def test_the_source_names_how_long_its_reads_may_be_cached():
+    assert source(MemorySeriesRepository()).max_age == dt.timedelta(minutes=1)
+
+
+@pytest.mark.asyncio
 async def test_another_resolution_than_the_pushes_come_at_is_refused():
     with pytest.raises(ValidationFailedError, match="resolution"):
         await source(MemorySeriesRepository()).fetch_timeseries(START, START + QUARTER, dt.timedelta(hours=1))

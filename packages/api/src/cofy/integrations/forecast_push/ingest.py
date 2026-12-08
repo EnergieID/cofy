@@ -9,7 +9,7 @@ import datetime as dt
 import hmac
 import time
 from collections import deque
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from cofy.store import JsonValue, SeriesRow
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -21,6 +21,9 @@ from cofy.api.errors import EXCEPTION_HANDLERS
 from cofy.api.secret import NAME_PATTERN
 from cofy.modules.timeseries import ISOTimedelta
 
+if TYPE_CHECKING:
+    from .integration import ForecastPushIntegration
+
 ISSUED_AT_PAST_LIMIT = dt.timedelta(days=7)
 """How far in the past a record's `issued_at` may be: a forecast issued longer ago is never pushed now. Backfilling
 older history is a deliberate relaxation of this constant, not a shape the route takes."""
@@ -29,7 +32,11 @@ ISSUED_AT_FUTURE_LIMIT = dt.timedelta(days=1)
 """How far in the future a record's `issued_at` may be: a guard against clock errors, not a feature."""
 
 MAX_PUSHES_PER_MINUTE = 60
-"""The most pushes an ingest route takes per minute, failed ones included; each push may hold any number of records."""
+"""The most pushes an ingest route takes per minute; each push may hold any number of records."""
+
+MAX_FAILED_AUTH_PER_MINUTE = 10
+"""The most failed authentications a minute may bring. Garbage stays throttled, but cannot starve the real pusher's
+budget: an unauthenticated flood that counted against the push limit would silence the legitimate signal for free."""
 
 QUANTILES = ("p10", "p50", "p90")
 
@@ -77,6 +84,10 @@ class PushedRecord(BaseModel):
             raise ValueError("A record carries a value, or a p50 to read as one")
         if self.duration <= dt.timedelta(0):
             raise ValueError("A record's duration must be positive")
+        # The store partitions series by month, so an extreme start cannot be stored; and a record forecasting a
+        # year away from the moment it was issued is not a push this route means to take.
+        if not dt.timedelta(days=-366) <= self.start - self.issued_at <= dt.timedelta(days=366):
+            raise ValueError("A record's start must be within a year of its issued_at")
         return self
 
 
@@ -98,7 +109,7 @@ class _RateLimiter:
         self._seen.append(now)
 
 
-def ingest_app(integration) -> FastAPI:
+def ingest_app(integration: "ForecastPushIntegration") -> FastAPI:
     """The ingest route for *integration*, mounted at `/ingest/<name>`.
 
     A push is a record, or a list of them, stored as it came: one row per record under the series its `source` names.
@@ -106,15 +117,24 @@ def ingest_app(integration) -> FastAPI:
     known value for that timestamp.
     """
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, exception_handlers=EXCEPTION_HANDLERS)
-    limiter = _RateLimiter()
+    pushes = _RateLimiter(limit=MAX_PUSHES_PER_MINUTE)
+    failed_auth = _RateLimiter(limit=MAX_FAILED_AUTH_PER_MINUTE)
 
-    def admit(request: Request) -> None:
-        limiter.admit()
+    async def authenticate(request: Request) -> None:
         authorization = request.headers.get("Authorization", "")
-        if not authorization.startswith("Bearer "):
+        if authorization[:7].lower() != "bearer ":
             raise NotAuthenticatedError("The ingest route takes the ingest key as a bearer token.")
         if not hmac.compare_digest(authorization[7:].encode(), integration.ingest_key.encode()):
             raise NotAuthenticatedError("Invalid ingest key.")
+
+    async def admit(request: Request) -> None:
+        try:
+            await authenticate(request)
+        except NotAuthenticatedError:
+            # A failure costs its own budget, so brute force is throttled but cannot spend the pushers' budget
+            failed_auth.admit()
+            raise
+        pushes.admit()
 
     async def ingest(records: PushedRecord | list[PushedRecord]) -> dict[str, int]:
         by_series: dict[str, list[SeriesRow]] = {}

@@ -96,19 +96,13 @@ class _EliaImbalancePriceSource(NumericSource, settings=EliaImbalancePriceSource
     async def _fetch_dataset(
         self, client: httpx.AsyncClient, dataset: str, start: dt.datetime, end: dt.datetime
     ) -> list[dict]:
-        return await self._export(
+        return await self.integration.export(
             client,
             dataset,
             where=f'datetime>="{start.isoformat()}" and datetime<"{end.isoformat()}"',
             select="datetime,imbalanceprice",
             order_by="datetime",
         )
-
-    @staticmethod
-    async def _export(client: httpx.AsyncClient, dataset: str, **params) -> list[dict]:
-        response = await client.get(f"/{dataset}/exports/json", params=params)
-        response.raise_for_status()
-        return response.json()
 
     def _build_frame(self, records: list[dict], resolution: ISODuration) -> pl.DataFrame:
         frame = pl.DataFrame(schema=SCHEMA)
