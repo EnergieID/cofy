@@ -20,6 +20,13 @@ class EliaIntegration(Integration, settings=EliaIntegrationSettings):
         """A client of Elia's open data API."""
         return httpx.AsyncClient(base_url=ELIA_BASE_URL, timeout=ELIA_TIMEOUT)
 
+    @staticmethod
+    async def export(client: httpx.AsyncClient, dataset: str, **params) -> list[dict]:
+        """One dataset's export API, as its rows."""
+        response = await client.get(f"/{dataset}/exports/json", params=params)
+        response.raise_for_status()
+        return response.json()
+
     async def check(self) -> bool:
         async with self.client() as client:
             try:
