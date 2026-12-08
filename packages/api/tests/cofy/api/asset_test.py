@@ -22,13 +22,13 @@ from cofy.modules.discovery import discover_installed_types
 discover_installed_types()
 
 
-class TestDeviceSettings(IntegrationSettings):
+class StubDeviceSettings(IntegrationSettings):
     """A test device integration, standing in for the broker integrations chunk 8 brings."""
 
     type: Literal["test_device"] = "test_device"
 
 
-class TestDevice(Integration, settings=TestDeviceSettings):
+class StubDevice(Integration, settings=StubDeviceSettings):
     """A test device integration."""
 
 
@@ -36,11 +36,11 @@ class PowerLimitAssetSettings(AssetSettings):
     """Settings of the test power-limit family member."""
 
     type: Literal["test_relay"] = "test_relay"
-    integration: IntegrationRef[TestDeviceSettings] = integration_field("The device integration this relay is on.")
+    integration: IntegrationRef[StubDeviceSettings] = integration_field("The device integration this relay is on.")
     rated_kw: float | None = None
 
 
-class TestRelay(Asset, settings=PowerLimitAssetSettings):
+class StubRelay(Asset, settings=PowerLimitAssetSettings):
     """A test asset of the power-limit family."""
 
     def __init__(self, name, integration=None, fallback="device", fallback_waiver=None, rated_kw=None):
@@ -48,15 +48,15 @@ class TestRelay(Asset, settings=PowerLimitAssetSettings):
         self.rated_kw = rated_kw
 
 
-class TestCloudAssetSettings(AssetSettings):
+class StubCloudAssetSettings(AssetSettings):
     """A test asset on a cloud API that cannot release: its fallback is nowhere."""
 
     type: Literal["test_cloud"] = "test_cloud"
-    integration: IntegrationRef[TestDeviceSettings] = integration_field("The device integration this asset is on.")
+    integration: IntegrationRef[StubDeviceSettings] = integration_field("The device integration this asset is on.")
     fallback: Fallback = "nowhere"
 
 
-class TestCloudAsset(Asset, settings=TestCloudAssetSettings):
+class StubCloudAsset(Asset, settings=StubCloudAssetSettings):
     """A test asset whose fallback is enforced nowhere."""
 
 
@@ -71,7 +71,7 @@ def asset(payload: dict):
 
 def test_an_asset_type_is_offered_by_the_integration_its_settings_read_from():
     assert integration_of(PowerLimitAssetSettings) == "test_device"
-    assert integration_of(TestCloudAssetSettings) == "test_device"
+    assert integration_of(StubCloudAssetSettings) == "test_device"
     # A type of another family, for contrast.
     assert integration_of(DemoIntegrationSettings) is None
 
@@ -95,12 +95,12 @@ def test_an_asset_builds_with_the_integration_it_is_on():
 
     from cofy.api.references import resolving
 
-    with resolving([], [TestDeviceSettings(type="test_device", name="site-broker")], [settings]):
+    with resolving([], [StubDeviceSettings(type="test_device", name="site-broker")], [settings]):
         built = settings.convert()
 
-    assert isinstance(built, TestRelay)
+    assert isinstance(built, StubRelay)
     assert built.name == "pv-depot"
-    assert isinstance(built.integration, TestDevice)
+    assert isinstance(built.integration, StubDevice)
 
 
 def test_a_config_holding_assets_validates_and_round_trips():
@@ -159,11 +159,20 @@ def test_the_fallback_default_comes_from_the_type_and_the_asset_records_another(
         ("site", None, True),
         ("nowhere", None, False),
         ("nowhere", "the site agent is planned for March", True),
+        ("nowhere", "", False),
+        ("nowhere", "   ", False),
     ],
-    ids=["device", "site", "nowhere_refused", "nowhere_waived"],
+    ids=["device", "site", "nowhere_refused", "nowhere_waived", "nowhere_empty_waiver", "nowhere_blank_waiver"],
 )
 def test_an_asset_only_leaves_its_default_with_a_fallback_or_a_waiver(fallback, waiver, expected):
-    assert TestCloudAsset("turbine", fallback=fallback, fallback_waiver=waiver).may_leave_default is expected
+    assert StubCloudAsset("turbine", fallback=fallback, fallback_waiver=waiver).may_leave_default is expected
+
+
+def test_an_empty_or_blank_waiver_is_not_a_waiver():
+    with pytest.raises(ValidationError):
+        asset({"type": "test_cloud", "name": "turbine", "fallback": "nowhere", "fallback_waiver": ""})
+    with pytest.raises(ValidationError):
+        asset({"type": "test_cloud", "name": "turbine", "fallback": "nowhere", "fallback_waiver": "  "})
 
 
 def test_a_config_with_assets_builds_an_api():
