@@ -54,6 +54,14 @@ class Module(APIRouter, FromSettingsMixin, ABC, settings=ModuleSettings, abstrac
     def init_routes(self):
         """Initialize the routes of the module."""
 
+    async def start(self) -> None:
+        """Open what this module holds for its lifetime, such as a cache or a client, before anything uses it."""
+        return None
+
+    async def stop(self) -> None:
+        """Release what start() opened; safe to run when it never started."""
+        return None
+
     def add_api_route(
         self,
         path: str,
