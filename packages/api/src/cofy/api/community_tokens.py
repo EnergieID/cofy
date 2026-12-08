@@ -1,8 +1,11 @@
 """The short-lived tokens the management API issues to a logged-in person for one community.
 
 A community API accepts one beside its own API keys: whoever is logged in at the management API - by session or by
-an app embedding the console - reaches the community's API as themselves, carrying the role their grant gives them
-there. The token is verified from a shared key, never looked up, so no community API needs the management API to be
+an app embedding the console - reaches the community's API as themselves. Today that power is the same whichever
+role the token carries, the power of one of the community's own API keys; the management API only mints tokens for
+the roles that may hold it, until the community's API learns to enforce the role.
+
+The token is verified from a shared key, never looked up, so no community API needs the management API to be
 reachable; it stops working when its short lifetime is up, and revoking a grant waits out at most that long.
 
 The key is a deployment secret, shared by the management API that signs and the runner that serves; like the
@@ -52,9 +55,8 @@ class CommunityTokenClaims:
     """The role their grant gives them in this community, as the management API names it."""
     sub: str
     """The person as their identity provider knows them."""
-    email: str | None
-    name: str | None
     issued_at: datetime
+    """When it was minted; informational - expiry is what gates."""
     expires_at: datetime
 
 
@@ -64,8 +66,6 @@ def issue(
     slug: str,
     role: str,
     sub: str,
-    email: str | None = None,
-    name: str | None = None,
     ttl: timedelta = DEFAULT_TTL,
     now: datetime | None = None,
 ) -> str:
@@ -77,8 +77,6 @@ def issue(
         "sub": sub,
         "iat": int(issued.timestamp()),
         "exp": int((issued + ttl).timestamp()),
-        **({"email": email} if email is not None else {}),
-        **({"name": name} if name is not None else {}),
     }
     body = json.dumps(payload, separators=(",", ":")).encode()
     mac = hmac.new(_as_bytes(key), body, hashlib.sha256).digest()
@@ -112,8 +110,6 @@ class CommunityTokens:
                 slug=payload["slug"],
                 role=payload["role"],
                 sub=payload["sub"],
-                email=payload.get("email"),
-                name=payload.get("name"),
                 issued_at=datetime.fromtimestamp(payload["iat"], UTC),
                 expires_at=datetime.fromtimestamp(payload["exp"], UTC),
             )

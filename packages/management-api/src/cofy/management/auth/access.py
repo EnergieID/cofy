@@ -155,6 +155,13 @@ class UserRecord(BaseModel):
             raise ValueError(f"{self.email} has managed grants in {', '.join(unknown)}, but no role there")
         return self
 
+    @model_validator(mode="after")
+    def _check_no_client_roles(self):
+        client = sorted(role.value for role in self.grants.values() if role in CLIENT_ROLES)
+        if client:
+            raise ValueError(f"{self.email} is a person, and cannot hold the client roles {', '.join(client)}")
+        return self
+
     @property
     def bound(self) -> bool:
         return self.subject is not None

@@ -19,19 +19,19 @@ from cofy.api import (
 from cofy.api.errors import NotAuthenticatedError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from cofy.management.api.community_tokens import CommunityTokensRouter
-from cofy.management.auth.access import Role
+from cofy.management.auth.access import Role, UserRecord
+from cofy.management.auth.browser_tokens import BrowserTokens, install_browser_tokens
 from cofy.management.auth.config import CommunityTokensConfig
-from cofy.management.auth.host_tokens import HostTokens, install_host_tokens
 from cofy.management.auth.user import install_users
 from cofy.management.errors import EXCEPTION_HANDLERS
 from cofy.management.persitance.file.communities import FileCommunitiesPersistence
 from cofy.management.persitance.file.users import FileUsersPersistence
 
 from ..access_fixture import OIDC_CONFIG, api_client, log_in, log_in_as_system_admin, user
-from ..auth.host_tokens_test import HOST, Provider
+from ..auth.browser_tokens_test import Provider
 
 KEY = "1f4b" * 16
 CONFIG = CommunityTokensConfig(key=SecretStr(KEY), ttl=dt.timedelta(minutes=5))
@@ -72,7 +72,6 @@ def test_a_person_with_a_role_mints_a_token_for_that_community(data: Path):
     assert r.status_code == 200
     claims = CommunityTokens(KEY, "test").verify(r.json()["token"])
     assert (claims.slug, claims.role, claims.sub) == ("test", "community_editor", "ann-sub")
-    assert (claims.email, claims.name) == ("ann@example.com", "ann")
     reported = dt.datetime.fromisoformat(r.json()["expires_at"])
     expected = dt.datetime.now(dt.UTC) + dt.timedelta(minutes=5)
     assert abs((reported - expected).total_seconds()) < 5
@@ -88,6 +87,11 @@ def test_the_ttl_is_the_configured_one(data: Path):
     claims = CommunityTokens(KEY, "test").verify(r.json()["token"])
     expected = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=90)
     assert abs((claims.expires_at - expected).total_seconds()) < 5
+
+
+def test_the_ttl_is_capped_since_expiry_is_the_only_revocation():
+    with pytest.raises(ValidationError, match="less_than_equal|le"):
+        CommunityTokensConfig(key=SecretStr(KEY), ttl=dt.timedelta(days=1))
 
 
 def test_a_token_stop_working_when_its_ttl_is_up(data: Path):
@@ -106,6 +110,21 @@ def test_no_token_for_a_community_without_a_role(data: Path):
     log_in(client.app, user("ann", grants={"other": Role.community_editor}))
 
     assert mint(client).status_code == 403
+
+
+@pytest.mark.parametrize("role", [Role.operator, Role.installer])
+def test_no_token_for_a_role_whose_bearer_does_not_hold_full_community_api_power(data: Path, role: Role):
+    """A token's power at the community's API is that of one of its own API keys, whichever role it carries; the
+    roles that may not hold that power get none, until the community's API enforces the role."""
+    client = client_for(data)
+    log_in(client.app, user("ann", grants={"test": role}))
+
+    assert mint(client).status_code == 403
+
+
+def test_a_client_role_in_a_persons_grants_is_refused():
+    with pytest.raises(ValueError, match="client roles"):
+        UserRecord(email="ann@example.com", grants={"test": Role.integration})
 
 
 def test_a_client_is_refused(data: Path):
@@ -201,33 +220,27 @@ def test_the_communitys_own_api_keys_keep_working(data: Path):
     assert api.get("/protected", headers={"Authorization": "Bearer demokey"}).status_code == 200
 
 
-# ── minting from a host-token login ───────────────────────────────────────
+# ── minting from a browser-token login ────────────────────────────────────
 
 
-def host_client(data: Path, monkeypatch: pytest.MonkeyPatch, provider: Provider) -> TestClient:
+def browser_client(data: Path, provider: Provider) -> TestClient:
     app = FastAPI(exception_handlers=EXCEPTION_HANDLERS)
     users = FileUsersPersistence(data / "access" / "users.yaml")
     install_users(app, users)
-    install_host_tokens(
+    install_browser_tokens(
         app,
-        HostTokens(
-            OIDC_CONFIG.model_copy(update={"host_clients": [HOST]}),
-            users,
-            httpx.Client(transport=httpx.MockTransport(provider.handle)),
-        ),
+        BrowserTokens(OIDC_CONFIG, users, httpx.Client(transport=httpx.MockTransport(provider.handle))),
     )
     app.include_router(CommunityTokensRouter(CONFIG, FileCommunitiesPersistence(data)).router)
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_a_token_minted_from_a_host_token_login_reaches_the_community_api(
-    data: Path, monkeypatch: pytest.MonkeyPatch, provider: Provider
-):
+def test_a_token_minted_from_a_browser_token_login_reaches_the_community_api(data: Path, provider: Provider):
     (data / "access").mkdir()
     users = [{"email": "ann@example.com", "grants": {"test": "community_editor"}}]
     (data / "access" / "users.yaml").write_text(yaml.safe_dump({"users": users}))
     api = TestClient(community_api())
-    client = host_client(data, monkeypatch, provider)
+    client = browser_client(data, provider)
 
     r = client.post(ROUTE, headers={"Authorization": f"Bearer {provider.token()}"})
 
@@ -237,12 +250,10 @@ def test_a_token_minted_from_a_host_token_login_reaches_the_community_api(
     assert api.get("/protected", headers={"Authorization": f"Bearer {r.json()['token']}"}).status_code == 200
 
 
-def test_from_a_host_token_login_too_no_token_without_a_role(
-    data: Path, monkeypatch: pytest.MonkeyPatch, provider: Provider
-):
+def test_from_a_browser_token_login_too_no_token_without_a_role(data: Path, provider: Provider):
     (data / "access").mkdir()
     (data / "access" / "users.yaml").write_text(yaml.safe_dump({"users": []}))
-    client = host_client(data, monkeypatch, provider)
+    client = browser_client(data, provider)
 
     r = client.post(ROUTE, headers={"Authorization": f"Bearer {provider.token()}"})
 

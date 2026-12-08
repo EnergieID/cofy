@@ -39,7 +39,9 @@ class DocsRouter(APIRouter):
             },
         )
 
-        if hasattr(request.state, "auth_info"):
+        # A short-lived token a person carries - a community token - is not worth baking into the page, and its
+        # auth_info names no key to preauthorize with.
+        if hasattr(request.state, "auth_info") and "content" in request.state.auth_info:
             assert isinstance(response.body, bytes)
             content = response.body.decode()
             content = content.replace(
