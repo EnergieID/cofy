@@ -16,6 +16,7 @@ tasks:
     desc: Run tests for all packages
     cmds:
       - uv run --project packages/api --directory packages/api poe test
+      - uv run --project packages/store --directory packages/store poe test
       - uv run --project packages/management-api --directory packages/management-api poe test
       - uv run --project packages/runner --directory packages/runner poe test
       - task: test-frontend
@@ -36,6 +37,7 @@ tasks:
     deps: [build]
     cmds:
       - uv run --project packages/api --directory packages/api poe lint
+      - uv run --project packages/store --directory packages/store poe lint
       - uv run --project packages/management-api --directory packages/management-api poe lint
       - uv run --project packages/runner --directory packages/runner poe lint
       - |
@@ -49,6 +51,7 @@ tasks:
     desc: Format all packages
     cmds:
       - uv run --project packages/api --directory packages/api poe format
+      - uv run --project packages/store --directory packages/store poe format
       - uv run --project packages/management-api --directory packages/management-api poe format
       - uv run --project packages/runner --directory packages/runner poe format
       - |
@@ -63,6 +66,7 @@ tasks:
     deps: [build]
     cmds:
       - uv run --project packages/api --directory packages/api poe check
+      - uv run --project packages/store --directory packages/store poe check
       - uv run --project packages/management-api --directory packages/management-api poe check
       - uv run --project packages/runner --directory packages/runner poe check
       - |
