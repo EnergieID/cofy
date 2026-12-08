@@ -1,6 +1,5 @@
-import asyncio
 import datetime as dt
-import re
+import math
 from typing import Any, Protocol, runtime_checkable
 
 import sqlalchemy as sa
@@ -9,10 +8,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from .identifiers import validate_schema_name
 from .settings import StoreSettings
 from .tables import series_table
 
-_SCHEMA_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 JsonValue = str | bool | int | float | None
 
 
@@ -26,6 +25,8 @@ class SeriesRow:
     __slots__ = ("timestamp", "issued_at", "columns")
 
     def __init__(self, timestamp: dt.datetime, issued_at: dt.datetime, columns: dict[str, JsonValue]):
+        if not isinstance(timestamp, dt.datetime) or not isinstance(issued_at, dt.datetime):
+            raise TypeError("A series row needs datetime `timestamp` and `issued_at`")
         self.timestamp = _to_utc(timestamp)
         self.issued_at = _to_utc(issued_at)
         self.columns = _checked(columns)
@@ -66,24 +67,25 @@ class PostgresSeriesRepository:
     """The Postgres implementation, one community schema per repository."""
 
     def __init__(self, engine: AsyncEngine, schema: str = "public"):
-        if not _SCHEMA_PATTERN.fullmatch(schema):
-            raise ValueError(f"Not a usable schema name: {schema!r}")
+        self._schema = validate_schema_name(schema)
         self._engine = engine
-        self._schema = schema
         self._table = series_table(schema)
-        self._partition_locks: dict[str, asyncio.Lock] = {}
+        self._known_partitions: set[tuple[int, int]] = set()
 
     @classmethod
     def from_settings(cls, settings: StoreSettings, engine: AsyncEngine) -> "PostgresSeriesRepository":
         return cls(engine, settings.schema)
 
     async def save(self, series_id: str, rows: list[SeriesRow]) -> None:
-        """Insert the rows, or replace those already stored with the same timestamp and issue time."""
+        """Insert the rows, or replace those already stored with the same timestamp and issue time.
+
+        A duplicate (timestamp, issued_at) inside one call keeps the last row.
+        """
         if not rows:
             return
+        deduped = list({(row.timestamp, row.issued_at): row for row in rows}.values())
+        await self._ensure_partitions({(row.timestamp.year, row.timestamp.month) for row in deduped})
         async with self._engine.begin() as conn:
-            for month in sorted({(row.timestamp.year, row.timestamp.month) for row in rows}):
-                await self._ensure_partition(conn, *month)
             await conn.execute(
                 pg_insert(self._table)
                 .values(
@@ -94,7 +96,7 @@ class PostgresSeriesRepository:
                             "issued_at": row.issued_at,
                             "columns": row.columns,
                         }
-                        for row in rows
+                        for row in deduped
                     ]
                 )
                 .on_conflict_do_update(
@@ -132,26 +134,37 @@ class PostgresSeriesRepository:
     async def close(self) -> None:
         await self._engine.dispose()
 
-    async def _ensure_partition(self, conn: AsyncConnection, year: int, month: int) -> None:
-        """The month's partition, created on demand; retention later drops these whole."""
+    async def _ensure_partitions(self, months: set[tuple[int, int]]) -> None:
+        """The months' partitions, created on demand; retention later drops these whole."""
+        todo = sorted(month for month in months if month not in self._known_partitions)
+        if not todo:
+            return
+        # the DDL runs on its own autocommit connection, outside save's transaction: a
+        # CREATE that loses a race against another writer's identical one must not abort
+        # the insert it is a preparation for - standalone it only means "already exists"
+        async with self._engine.connect() as conn:
+            await conn.execution_options(isolation_level="AUTOCOMMIT")
+            for year, month in todo:
+                await self._create_partition(conn, year, month)
+                self._known_partitions.add((year, month))
+
+    async def _create_partition(self, conn: AsyncConnection, year: int, month: int) -> None:
         name = f"series_{year}_{month:02d}"
-        lock = self._partition_locks.setdefault(name, asyncio.Lock())
-        async with lock:
-            start = dt.datetime(year, month, 1, tzinfo=dt.UTC)
-            end = dt.datetime(year + (month == 12), (month % 12) + 1, 1, tzinfo=dt.UTC)
-            try:
-                await conn.execute(
-                    sa.text(
-                        f'CREATE TABLE IF NOT EXISTS "{self._schema}"."{name}" '
-                        f'PARTITION OF "{self._schema}"."series" '
-                        f"FOR VALUES FROM ('{start.isoformat()}') TO ('{end.isoformat()}')"
-                    )
+        start = dt.datetime(year, month, 1, tzinfo=dt.UTC)
+        end = dt.datetime(year + (month == 12), (month % 12) + 1, 1, tzinfo=dt.UTC)
+        try:
+            await conn.execute(
+                sa.text(
+                    f'CREATE TABLE IF NOT EXISTS "{self._schema}"."{name}" '
+                    f'PARTITION OF "{self._schema}"."series" '
+                    f"FOR VALUES FROM ('{start.isoformat()}') TO ('{end.isoformat()}')"
                 )
-            except ProgrammingError as exc:
-                # two writers racing on the same new partition: `IF NOT EXISTS` does not cover
-                # this one, but the partition existing is the outcome both were after
-                if getattr(getattr(exc, "orig", None), "sqlstate", None) != "42P07":
-                    raise
+            )
+        except ProgrammingError as exc:
+            # two writers racing on the same new partition: `IF NOT EXISTS` does not cover
+            # this one, but the partition existing is the outcome both were after
+            if getattr(getattr(exc, "orig", None), "sqlstate", None) != "42P07":
+                raise
 
 
 def _to_utc(value: dt.datetime) -> dt.datetime:
@@ -162,4 +175,7 @@ def _checked(columns: dict[str, Any]) -> dict[str, JsonValue]:
     for name, value in columns.items():
         if not isinstance(name, str) or not isinstance(value, str | bool | int | float | type(None)):
             raise TypeError(f"A series column must be a JSON-serialisable scalar: {name!r} is {type(value).__name__}")
+        # NaN and infinities are not valid JSON; Postgres would reject them with an obscure error
+        if isinstance(value, float) and not math.isfinite(value):
+            raise TypeError(f"A series column must be a finite number: {name!r} is {value!r}")
     return columns
