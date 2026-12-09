@@ -109,9 +109,7 @@ def test_a_config_holding_assets_validates_and_round_trips():
         config([{"type": "test_relay", "name": "pv-depot", "rated_kw": 250}], [{"type": "test_device"}])
     )
 
-    dumped = settings.model_dump(
-        mode="json", exclude_none=True, exclude_unset=True, polymorphic_serialization=True, round_trip=True
-    )
+    dumped = settings.model_dump(mode="json", exclude_none=True, exclude_unset=True, round_trip=True)
     assert CofyAPISettings.model_validate(dumped) == settings
 
 
