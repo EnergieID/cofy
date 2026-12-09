@@ -105,17 +105,6 @@ def _columns_for(dataset: str, grouping: str | None) -> list[TimeseriesColumn]:
     """
     unit = DATASET_UNITS.get(dataset)
     agg = Aggregation.SUM if unit in (Unit.KWH, "kg") else Aggregation.MEAN
-
-    def value_column() -> list[TimeseriesColumn]:
-        return [
-            TimeseriesColumn(
-                name="value",
-                description=f"The `{dataset}` value at the timestamp.",
-                unit=unit,
-                aggregation=agg,
-            )
-        ]
-
     values = ENERGY_CARRIERS if (grouping or "carrier") == "carrier" else ENERGY_TYPES
 
     if dataset in BALANCE_DATASETS:
@@ -141,7 +130,14 @@ def _columns_for(dataset: str, grouping: str | None) -> list[TimeseriesColumn]:
             for value in values
         ]
 
-    return value_column()
+    return [
+        TimeseriesColumn(
+            name="value",
+            description=f"The `{dataset}` value at the timestamp.",
+            unit=unit,
+            aggregation=agg,
+        )
+    ]
 
 
 class EnergyIDDatasetSettings(NumericSourceSettings):
