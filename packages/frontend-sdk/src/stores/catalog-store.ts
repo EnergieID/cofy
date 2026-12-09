@@ -3,7 +3,7 @@ import { ReadonlyCollection } from "../core/collection.js";
 import type { CatalogEntry } from "../types.js";
 
 /** What a catalog lists: the module types, resource kinds or integration types a community may configure. */
-export type CatalogFamily = "modules" | "resources" | "integrations";
+export type CatalogFamily = "modules" | "resources" | "integrations" | "assets";
 
 /**
  * What each community may configure of one family - module types or resource kinds - with their schemas, identified

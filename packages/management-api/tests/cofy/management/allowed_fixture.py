@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cofy.api import IntegrationSettings, ModuleSettings, ResourceSettings
+from cofy.api import AssetSettings, IntegrationSettings, ModuleSettings, ResourceSettings
 from fastapi import FastAPI
 
 from cofy.management.api.catalog import CatalogRouter
@@ -23,12 +23,13 @@ def allowed_in(data: Path) -> AllowedTypes:
 
 
 def include_catalogs(app: FastAPI, allowed: AllowedTypes, data: Path) -> None:
-    """Have *app* serve the module, resource and integration catalogs of the communities in *data*, as the management
-    API does."""
+    """Have *app* serve the module, resource, integration and asset catalogs of the communities in *data*, as the
+    management API does."""
     for family, subject, path in (
         (ModuleSettings, Subject.modules, "modules"),
         (ResourceSettings, Subject.resources, "resources"),
         (IntegrationSettings, Subject.integrations, "integrations"),
+        (AssetSettings, Subject.assets, "assets"),
     ):
         catalog = CatalogRouter(
             allowed, FileIntegrationsPersistence(data), family, subject=subject, path=path, tag=f"{path} catalog"

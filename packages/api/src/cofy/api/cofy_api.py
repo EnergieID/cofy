@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, model_validator
 
+from .asset import AssetSettings
 from .docs_router import DocsRouter
 from .errors import EXCEPTION_HANDLERS
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     AnyAuthSettings = AuthSettings
     AnyResourceSettings = ResourceSettings
     AnyIntegrationSettings = IntegrationSettings
+    AnyAssetSettings = AssetSettings
 
 DEFAULT_ARGS: dict[str, Any] = {
     "title": "COFY API",
@@ -44,18 +46,19 @@ class CofyAPISettings(BaseSettingsModel):
     modules: "list[AnyModuleSettings]" = []
     auth: "AnyAuthSettings | None" = None
     integrations: "list[AnyIntegrationSettings]" = []
+    assets: "list[AnyAssetSettings]" = []
     resources: "list[AnyResourceSettings]" = []
 
-    # Integrations and resources are only built when referenced, see convert().
-    _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "integrations", "resources"})
+    # Integrations, assets and resources are only built when referenced, see convert().
+    _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "integrations", "assets", "resources"})
 
     @model_validator(mode="after")
     def _check_references(self):
-        check_references(self.resources, self.integrations, self.modules, self.auth)
+        check_references(self.resources, self.integrations, self.assets, self.modules, self.auth)
         return self
 
     def convert(self) -> Any:
-        with resolving(self.resources, self.integrations) as resolver:
+        with resolving(self.resources, self.integrations, self.assets) as resolver:
             app = super().convert()
         # Adopt what the build resolved, so the app's lifespan starts and stops the integrations its
         # modules' sources actually share. Integrations nothing references were never built.

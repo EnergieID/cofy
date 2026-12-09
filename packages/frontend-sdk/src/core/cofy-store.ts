@@ -1,5 +1,6 @@
 import type { ApiClient } from "../api-client.js";
 import { CatalogStore } from "../stores/catalog-store.js";
+import { AssetStore } from "../stores/asset-store.js";
 import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
 import { CommunityTypeAvailabilityStore } from "../stores/community-type-availability-store.js";
@@ -30,6 +31,8 @@ export class CofyStore {
   public readonly integrations: IntegrationStore;
   public readonly integrationCatalog: CatalogStore;
   public readonly integrationStatus: IntegrationStatusStore;
+  public readonly assets: AssetStore;
+  public readonly assetCatalog: CatalogStore;
   public readonly typeAvailability: TypeAvailabilityStore;
   public readonly communityTypeAvailability: CommunityTypeAvailabilityStore;
   public readonly tokens: TokenStore;
@@ -45,16 +48,19 @@ export class CofyStore {
     this.moduleCatalog = new CatalogStore(api, "modules");
     this.resourceCatalog = new CatalogStore(api, "resources");
     this.integrationCatalog = new CatalogStore(api, "integrations");
+    this.assetCatalog = new CatalogStore(api, "assets");
     this.typeAvailability = new TypeAvailabilityStore(api, () => {
       this.moduleCatalog.invalidateAll();
       this.resourceCatalog.invalidateAll();
       this.integrationCatalog.invalidateAll();
+      this.assetCatalog.invalidateAll();
       this.communityTypeAvailability.invalidateAll();
     });
     this.communityTypeAvailability = new CommunityTypeAvailabilityStore(api, (slug) => {
       this.moduleCatalog.invalidate(slug);
       this.resourceCatalog.invalidate(slug);
       this.integrationCatalog.invalidate(slug);
+      this.assetCatalog.invalidate(slug);
       this.typeAvailability.invalidate();
     });
 
@@ -81,10 +87,13 @@ export class CofyStore {
     this.integrations = new IntegrationStore(api, ({ scope: [slug], id }) => {
       this.status.invalidate(slug);
       this.integrationStatus.invalidate(slug, id);
-      // What a community can configure follows from the integrations it has.
+      // What a community can configure follows from the integrations it has, and a device
+      // integration's departure takes the asset types it offered with it.
       this.moduleCatalog.invalidate(slug);
       this.resourceCatalog.invalidate(slug);
+      this.assetCatalog.invalidate(slug);
     });
+    this.assets = new AssetStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
     this.tokens = new TokenStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
 
     // A grant may be to the person logged in, which changes what they may do - and which
@@ -118,6 +127,8 @@ export class CofyStore {
       this.resourceCatalog,
       this.integrations,
       this.integrationCatalog,
+      this.assets,
+      this.assetCatalog,
       this.communityTypeAvailability,
       this.tokens,
       this.grants,

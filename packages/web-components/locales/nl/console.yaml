@@ -15,6 +15,7 @@ menu:
   items:
     communities: Gemeenschappen
     integrations: Integraties
+    assets: Installaties
     sources: Berekeningen
     modules: Modules
     tokens: API-tokens
@@ -31,6 +32,9 @@ newModule:
 
 newIntegration:
   crumb: "Nieuwe {{type}}-integratie"
+
+newAsset:
+  crumb: "Nieuwe {{type}}-installatie"
 
 newSource:
   crumb: "Nieuwe {{type}}"

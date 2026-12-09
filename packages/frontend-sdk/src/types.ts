@@ -133,6 +133,24 @@ export function integrationName(integration: IntegrationSettings): string {
   return integration.name ?? integration.type;
 }
 
+/**
+ * An asset's settings as stored: one installation on a device integration, referred to by its name.
+ *
+ * Opaque beyond its identity and its fallback, for the same reason as {@link ModuleSettings}: its
+ * fields depend on its type, which its {@link CatalogEntry} describes. Its credentials are only
+ * read as the ids of the ones stored, which keep them.
+ */
+export interface AssetSettings {
+  type: string;
+  name: string;
+  description?: string | null;
+  /** Where the asset falls back when COFY stops dispatching it: the device itself, the site, or nowhere. */
+  fallback?: "device" | "site" | "nowhere";
+  /** Why dispatching this asset anyway is accepted, when its fallback is `nowhere`. */
+  fallback_waiver?: string | null;
+  [field: string]: unknown;
+}
+
 /** What a secret field holds: the id of the one stored, which keeps it, and a value typed, which replaces it. */
 export interface SecretValue {
   stored?: string;

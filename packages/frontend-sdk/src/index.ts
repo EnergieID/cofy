@@ -4,6 +4,7 @@ export {
   integrationName,
   moduleKey,
   type Action,
+  type AssetSettings,
   type Availability,
   type CatalogEntry,
   type CommunityBody,
@@ -47,6 +48,7 @@ export { CatalogStore, type CatalogFamily } from "./stores/catalog-store.js";
 export { TypeAvailabilityStore } from "./stores/type-availability-store.js";
 export { CommunityTypeAvailabilityStore } from "./stores/community-type-availability-store.js";
 export { ResourceStore } from "./stores/resource-store.js";
+export { AssetStore } from "./stores/asset-store.js";
 export { IntegrationStore } from "./stores/integration-store.js";
 export { TokenStore } from "./stores/token-store.js";
 export { GrantStore } from "./stores/grant-store.js";
@@ -55,4 +57,5 @@ export { EditableValue } from "./drafts/editable-value.js";
 export { ModuleDraft } from "./drafts/module-draft.js";
 export { ResourceDraft } from "./drafts/resource-draft.js";
 export { IntegrationDraft } from "./drafts/integration-draft.js";
+export { AssetDraft } from "./drafts/asset-draft.js";
 export type { components, operations, paths } from "./generated/api.js";
