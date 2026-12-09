@@ -61,6 +61,14 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
         return False when there is nothing to check."""
         return False
 
+    async def start(self) -> None:
+        """Open what this integration holds for its lifetime, such as a client or a pool, before anything uses it."""
+        return None
+
+    async def stop(self) -> None:
+        """Release what start() opened; safe to run when it never started."""
+        return None
+
 
 S = TypeVar("S", bound=IntegrationSettings)
 
