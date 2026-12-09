@@ -28,7 +28,7 @@ class BoundarySource(TimeseriesSource, settings=BoundarySourceSettings, abstract
         return [
             TimeseriesColumn(
                 name=f"b{i}",
-                description=f"The value above which the directive moves up from step {i - 2} to step {i - 1}.",
+                description=f"The value on or above which the directive moves up from step {i - 2} to step {i - 1}.",
             )
             for i in range(4)
         ]

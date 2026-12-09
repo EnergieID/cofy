@@ -42,6 +42,7 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "members": {"modules/members/"},
     "directive": {"modules/directive/"},
     "simultaneity": {"modules/simultaneity/"},
+    "dispatch": {"modules/dispatch/"},
     "entsoe": {"integrations/entsoe/"},
     "energy-cost": {"integrations/energy_cost/"},
     "energyid": {"integrations/energyid/"},

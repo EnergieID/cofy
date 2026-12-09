@@ -8,13 +8,16 @@ by.
 
 from __future__ import annotations
 
-from abc import ABC
-from typing import ClassVar, Literal
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pydantic import Field
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .integration import Integration
+
+if TYPE_CHECKING:
+    from .families import Capability
 
 NAME_PATTERN = r"^[a-z0-9_-]+$"
 """The same rule a resource's name follows: assets are named collection items too."""
@@ -49,12 +52,20 @@ class AssetSettings(BaseSettingsModel):
 
     _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "description"})
 
+    def resolve(self) -> Any:
+        """What a reference to this asset stands for: the asset, built."""
+        return self.convert()
+
 
 class Asset(FromSettingsMixin, ABC, settings=AssetSettings, abstract=True):
     """An installation a device integration can command: what it can be told depends on its family."""
 
     name: str
     """The name this asset is configured under; modules refer to it by."""
+
+    @abstractmethod
+    def capability(self) -> Capability:
+        """What this asset can be told: one of the family capabilities, which the family base classes provide."""
 
     fallback: Fallback = "device"
     fallback_waiver: str | None = None
