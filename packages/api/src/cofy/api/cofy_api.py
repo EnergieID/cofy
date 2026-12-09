@@ -97,8 +97,12 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
                 self.register_module(module)
 
     def register_integrations(self, integrations: list[Integration]) -> None:
-        """Adopt the integrations this configuration's sources resolve to, for the lifespan to start and stop."""
+        """Adopt the integrations this configuration's sources resolve to, for the lifespan to start and stop, and
+        mount the routes those that receive data offer, under `/ingest/<name>`."""
         self._integrations = integrations
+        for integration in integrations:
+            if (routes := integration.routes()) is not None:
+                self.mount(f"/ingest/{integration.name}", routes)
 
     async def start(self) -> None:
         """Open what the API holds: its integrations, then its modules.

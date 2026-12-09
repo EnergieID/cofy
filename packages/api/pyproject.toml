@@ -71,6 +71,11 @@ elia = [
     "httpx>=0.28.0",
     "polars>=1.38.1",
 ]
+forecast-push = [
+    "cofy-api[timeseries]",
+    "cofy-store>=0.0.0",
+    "sqlalchemy[asyncio]>=2.1.0",
+]
 ned = [
     "cofy-api[timeseries]",
     "httpx>=0.28.0",
@@ -81,7 +86,10 @@ demo = [
     "polars>=1.38.1",
     "uvicorn[standard]>=0.30.0",
 ]
-all = ["cofy-api[timeseries,tariff,members,production,directive,simultaneity,billing,entsoe,energy-cost,energyid,evo,elia,ned,demo]"]
+all = ["cofy-api[timeseries,tariff,members,production,directive,simultaneity,billing,entsoe,energy-cost,energyid,evo,elia,ned,forecast-push,demo]"]
+
+[tool.uv.sources]
+cofy-store = { path = "../store", editable = true }
 
 [project.urls]
 Source = "https://github.com/EnergieID/cofy"
