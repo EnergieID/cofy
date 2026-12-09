@@ -45,6 +45,9 @@ simultaneity = [
     "cofy-api[timeseries]",
     "narwhals>=2.22.0"
 ]
+dispatch = [
+    "cofy-api[timeseries]",
+]
 entsoe = [
     "cofy-api[tariff]",
     "entsoe-py>=0.7.10",
@@ -86,7 +89,7 @@ demo = [
     "polars>=1.38.1",
     "uvicorn[standard]>=0.30.0",
 ]
-all = ["cofy-api[timeseries,tariff,members,production,directive,simultaneity,billing,entsoe,energy-cost,energyid,evo,elia,ned,forecast-push,demo]"]
+all = ["cofy-api[timeseries,tariff,members,production,directive,simultaneity,dispatch,billing,entsoe,energy-cost,energyid,evo,elia,ned,forecast-push,demo]"]
 
 [tool.uv.sources]
 cofy-store = { path = "../store", editable = true }

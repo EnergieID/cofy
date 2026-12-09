@@ -25,7 +25,7 @@ class DynamicBoundaryDirectiveSourceSettings(DirectiveSeriesSourceSettings):
         description="The values to turn into directive steps, e.g. a price or a forecast."
     )
     boundary_source: "AnyBoundarySourceSettings" = Field(
-        description="The four values, in ascending order, above which the directive moves up a step, at each moment."
+        description="The four values, in ascending order, on or above which the directive moves up a step, at each moment."
     )
     reverse: bool = Field(
         default=False,
@@ -82,8 +82,10 @@ class DynamicBoundaryDirectiveSource(DirectiveSeriesSource, settings=DynamicBoun
         steps = DIRECTIVE_STEPS if not self.reverse else list(reversed(DIRECTIVE_STEPS))
 
         expr = nw.lit(steps[0])
+        # [lower, upper): a value exactly on a boundary belongs to the step above it - the one boundary rule,
+        # shared with the dispatch strategies.
         for col_name, step in zip(BOUNDARY_COLUMNS, steps[1:], strict=True):
-            expr = nw.when(nw.col("value") > nw.col(col_name)).then(nw.lit(step)).otherwise(expr)
+            expr = nw.when(nw.col("value") >= nw.col(col_name)).then(nw.lit(step)).otherwise(expr)
 
         combined = combined.with_columns(value=expr).select(["timestamp", "value"])
 

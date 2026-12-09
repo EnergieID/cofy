@@ -20,7 +20,8 @@ async def test_fetch_timeseries_maps_values_to_directive_steps():
         dt.timedelta(hours=1),
     )
 
-    assert [row["value"] for row in result.to_arr()] == ["--", "-", "0", "+", "+", "++", "++"]
+    # [lower, upper): a value exactly on a boundary is in the step above it.
+    assert [row["value"] for row in result.to_arr()] == ["-", "0", "+", "+", "++", "++", "++"]
     assert result.metadata["unit"] == "directive"
 
 
@@ -38,7 +39,8 @@ async def test_fetch_timeseries_maps_values_to_reversed_directive_steps():
         dt.timedelta(hours=1),
     )
 
-    assert [row["value"] for row in result.to_arr()] == ["++", "+", "0", "-", "--"]
+    # Reversed, [lower, upper): 0 sits on the first boundary, so it is already in the step above "--".
+    assert [row["value"] for row in result.to_arr()] == ["+", "0", "-", "--", "--"]
 
 
 def test_supported_resolutions_and_extra_args_are_forwarded():
