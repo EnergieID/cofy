@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from cofy.api import DECRYPTION_KEY, CofyAPI
+from cofy.api import COMMUNITY_TOKEN_KEY, COMMUNITY_TOKEN_SLUG, DECRYPTION_KEY, CofyAPI
 from opentelemetry import trace
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
@@ -65,7 +65,9 @@ class CommunityRunner(Starlette):
     The directory is checked every *poll_interval*, and a community whose file changed is rebuilt and swapped in; one
     that fails to build keeps serving what it served before. *communities* limits which slugs are served, so several
     runners can share one directory. *decryption_key* is the private key the communities' encrypted secrets are
-    decrypted with; without it, only their plain ones can be used.
+    decrypted with; without it, only their plain ones can be used. *community_token_key* is the key the management
+    API signs its short-lived community tokens with; with it, every community served also takes those tokens, beside
+    its own API keys.
     """
 
     def __init__(
@@ -74,11 +76,13 @@ class CommunityRunner(Starlette):
         communities: frozenset[str] | None = None,
         poll_interval: dt.timedelta = dt.timedelta(seconds=2),
         decryption_key: str | None = None,
+        community_token_key: str | None = None,
     ):
         self.directory = directory
         self.communities = communities
         self.poll_interval = poll_interval
         self.decryption_key = decryption_key
+        self.community_token_key = community_token_key
         self._served: dict[str, Community] = {}
         super().__init__(
             routes=[Mount("/{slug}", app=self.dispatch)],
@@ -155,7 +159,11 @@ class CommunityRunner(Starlette):
             settings = yaml.safe_load(path.read_text(encoding="utf-8"))
             if not isinstance(settings, dict):
                 raise ValueError(f"{path.name} must be a YAML mapping")
-            app = CofyAPI.create(settings, context={DECRYPTION_KEY: self.decryption_key})
+            context = {DECRYPTION_KEY: self.decryption_key}
+            if self.community_token_key is not None:
+                context[COMMUNITY_TOKEN_KEY] = self.community_token_key
+                context[COMMUNITY_TOKEN_SLUG] = slug
+            app = CofyAPI.create(settings, context=context)
         except Exception:
             logger.exception("Community %r failed to build from %s", slug, path.name, extra={"community": slug})
             return Community(app=previous.app if previous else None, signature=signature)

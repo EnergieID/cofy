@@ -54,6 +54,7 @@ class Role(StrEnum):
 
     community_admin = "community_admin"
     community_editor = "community_editor"
+    operator = "operator"
     installer = "installer"
     integration = "integration"
 
@@ -78,8 +79,12 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     | _permissions(Subject.resources, *Action)
     | _permissions(Subject.integrations, *Action)
     | _permissions(Subject.assets, *Action),
-    # Installing and servicing the community's devices: its assets, and nothing else.
-    Role.installer: _permissions(Subject.assets, *Action),
+    # Installing and servicing the community's devices: its assets, and which integrations offer their types -
+    # reading those is what fills the asset forms' pickers.
+    Role.installer: _permissions(Subject.assets, *Action) | _permissions(Subject.integrations, Action.read),
+    # Watching how their community runs: seeing it, and nothing else - the dispatch overrides it will grow in the
+    # dispatcher's chunk are the reason this role exists.
+    Role.operator: _permissions(Subject.community, Action.read),
     # A program looking after a community it created for someone else: its tokens, and who has access to it - through
     # the grants it manages only.
     Role.integration: _permissions(Subject.community, Action.read, Action.delete)
@@ -148,6 +153,13 @@ class UserRecord(BaseModel):
         unknown = sorted(set(self.managed_by) - set(self.grants))
         if unknown:
             raise ValueError(f"{self.email} has managed grants in {', '.join(unknown)}, but no role there")
+        return self
+
+    @model_validator(mode="after")
+    def _check_no_client_roles(self):
+        client = sorted(role.value for role in self.grants.values() if role in CLIENT_ROLES)
+        if client:
+            raise ValueError(f"{self.email} is a person, and cannot hold the client roles {', '.join(client)}")
         return self
 
     @property

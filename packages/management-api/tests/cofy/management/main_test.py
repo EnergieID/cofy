@@ -66,3 +66,30 @@ def test_does_not_start_without_a_key_to_encrypt_secrets_with(monkeypatch: pytes
 
     with pytest.raises(RuntimeError, match="COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY"):
         _import_main(monkeypatch, None)
+
+
+def test_does_not_start_with_an_unusable_community_tokens_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY", "zz")
+
+    with pytest.raises(RuntimeError, match="COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY"):
+        _import_main(monkeypatch, None)
+
+
+def test_the_community_tokens_configuration_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY", "ab" * 32)
+    monkeypatch.setenv("COFY_MANAGEMENT_COMMUNITY_TOKENS_TTL", "PT10M")
+
+    config = _import_main(monkeypatch, None).community_tokens_config_from_env()
+
+    assert config.key is not None and config.key.get_secret_value() == "ab" * 32
+    assert config.ttl.total_seconds() == 600
+
+
+def test_no_tokens_are_issued_without_a_community_tokens_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY", raising=False)
+    monkeypatch.delenv("COFY_MANAGEMENT_COMMUNITY_TOKENS_TTL", raising=False)
+
+    config = _import_main(monkeypatch, None).community_tokens_config_from_env()
+
+    assert config.key is None
+    assert config.ttl.total_seconds() == 300

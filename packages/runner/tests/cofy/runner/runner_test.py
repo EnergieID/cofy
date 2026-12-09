@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from cofy.api import CofyAPI, encrypt_secret, generate_keypair
+from cofy.api import CofyAPI, encrypt_secret, generate_keypair, issue_community_token
 from fastapi.testclient import TestClient
 from opentelemetry import trace
 from opentelemetry.trace import NonRecordingSpan, SpanContext
@@ -163,6 +163,23 @@ def test_encrypted_secrets_dont_build_without_the_runners_key(tmp_path: Path, ca
 
     assert client.get("/demo/health").status_code == 503
     assert "is encrypted, but no key was given" in caplog.text
+
+
+def test_a_community_token_is_accepted_on_its_own_community_only(tmp_path: Path):
+    """The runner gives each build its key and its slug, so a management-issued token works there and nowhere else."""
+    key = "ab" * 32
+    with_token_auth = community(1) | {"auth": {"type": "token", "tokens": [{"name": "demo", "key": "demokey"}]}}
+    write(tmp_path, "demo", with_token_auth)
+    write(tmp_path, "other", with_token_auth)
+    client = refreshed(CommunityRunner(tmp_path, community_token_key=key))
+    mine = issue_community_token(key=key, slug="demo", role="community_editor", sub="person")
+    other = issue_community_token(key=key, slug="other", role="community_editor", sub="person")
+
+    # 422: the request reaches the billing route's body validation, so it authenticated.
+    assert client.post("/demo/billing/default/v2", headers={"Authorization": f"Bearer {mine}"}).status_code == 422
+    assert client.post("/demo/billing/default/v2", headers={"Authorization": f"Bearer {other}"}).status_code == 401
+    # The community's own API keys keep working beside it.
+    assert client.post("/demo/billing/default/v2", headers={"Authorization": "Bearer demokey"}).status_code == 422
 
 
 def test_a_removed_community_is_no_longer_served(tmp_path: Path):

@@ -94,6 +94,24 @@ anyone here.
 The sites listed may call the API and load the console's files from their pages. They never get the cookies: an
 app on another site always brings its token.
 
+### Community tokens
+
+The console also reaches a community's own API, served under its slug by the
+[runner](../runner). For that, whoever is logged in here - by session or by a host's token - asks
+this API for a short-lived token for one community they have a role in:
+`POST /management/communities/{slug}/token`. The community's API accepts it beside its own API keys,
+acting as the person it names, with the role their grant gives them there. It stops working when its
+short lifetime is up - ask for a new one - so revoking a grant takes at most that long to bite, and
+the community's API never needs this API to be reachable to check a token.
+
+| Variable                            | Meaning                                                                        |
+|-------------------------------------|--------------------------------------------------------------------------------|
+| `COFY_MANAGEMENT_COMMUNITY_TOKENS_KEY` | The key tokens are signed with, hexadecimal, at least 32 bytes; make one with `openssl rand -hex 32`. Shared with the runner, which checks it; without it, no tokens are issued. |
+| `COFY_MANAGEMENT_COMMUNITY_TOKENS_TTL` | Optional, how long an issued token works, as an ISO 8601 duration; `PT5M` by default. |
+
+The key never enters community settings: it reaches both sides through their environment. Give the
+runner the same value as `COFY_RUNNER_COMMUNITY_TOKEN_KEY`.
+
 ### Who may do what
 
 Everyone who may do something is listed in `access/users.yaml` in the data directory, each with
@@ -116,6 +134,10 @@ users:
 - **Community editors** may manage the modules, resources and integrations of the communities they
   are granted. Their tokens and who has access are
   out of their reach.
+- **Operators** may see the communities they are granted, and nothing else; the dispatch work will
+  grow their overrides into this role.
+- **Installers** may manage the assets of the communities they are granted - the devices they install
+  and service - and read those communities' integrations, which the asset forms' pickers read.
 
 - **Clients** are programs, such as an app that creates communities for its users. See [Clients](#clients).
 

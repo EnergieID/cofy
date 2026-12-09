@@ -102,8 +102,14 @@ def test_a_community_editor_can_see_their_community_and_manage_what_is_configure
     }
 
 
-def test_an_installer_may_only_touch_the_assets():
-    assert ROLE_PERMISSIONS[Role.installer] == {Permission(action=action, subject=Subject.assets) for action in Action}
+def test_an_installer_touches_the_assets_and_reads_the_integrations():
+    assert ROLE_PERMISSIONS[Role.installer] == {
+        Permission(action=action, subject=Subject.assets) for action in Action
+    } | {Permission(action=Action.read, subject=Subject.integrations)}
+
+
+def test_an_operator_may_only_see_their_community():
+    assert ROLE_PERMISSIONS[Role.operator] == {Permission(action=Action.read, subject=Subject.community)}
 
 
 def test_the_integration_role_looks_after_tokens_and_grants_but_not_the_configuration():
