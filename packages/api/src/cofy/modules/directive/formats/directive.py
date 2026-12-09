@@ -3,14 +3,12 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel
 
+from cofy.api.directive_steps import DIRECTIVE_STEPS, DirectiveSteps  # noqa: F401  (re-exported)
 from cofy.modules.timeseries import BaseJSONFormat, TimeseriesFormatSettings
 
 from ..format import DirectiveSeriesFormat
 
 MetadataType = TypeVar("MetadataType", bound=BaseModel)
-
-DirectiveSteps = Literal["--", "-", "0", "+", "++"]
-DIRECTIVE_STEPS = DirectiveSteps.__args__
 
 
 class DirectiveRecord(BaseModel):
