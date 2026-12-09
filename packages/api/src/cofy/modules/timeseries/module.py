@@ -243,8 +243,12 @@ class TimeseriesModule(Module, Generic[S], settings=TimeseriesModuleSettings):
             if "expires" not in timeseries.metadata and max_age is not None:
                 timeseries.metadata["expires"] = now + max_age
 
-            # return in requested format
-            result = format.format(timeseries)
+            # return in requested format, built for the columns this response actually has
+            result = (
+                format.for_columns(columns).format(timeseries)
+                if isinstance(format, GenericTimeseriesFormat)
+                else format.format(timeseries)
+            )
 
             expires = timeseries.metadata.get("expires")
             if expires is not None:

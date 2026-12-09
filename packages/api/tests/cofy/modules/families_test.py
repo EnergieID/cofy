@@ -14,7 +14,7 @@ from tests.cofy.integrations_context import with_integrations
 discover_installed_types()
 
 ENTSOE = {"type": "entsoe_day_ahead"}
-ENERGYID = {"type": "energyid_production", "record_id": "record"}
+ENERGYID = {"type": "energyid_dataset", "record_id": "record", "dataset": "energyProduction"}
 EVO = {"type": "evo_forecast", "ean": "541234567890123456"}
 ENTSOE_INTEGRATION = {"type": "entsoe", "api_key": {"value": "real"}}
 
@@ -49,9 +49,8 @@ def source_branches(module_type: str) -> set[str]:
         module("tariff", ENTSOE),
         module("tariff", cached(ENTSOE), formats=[{"type": "kiwatt"}, {"type": "json"}]),
         module("timeseries", ENTSOE),
+        module("timeseries", cached(ENERGYID)),
         module("timeseries", cached(ENTSOE), formats=[{"type": "kiwatt"}, {"type": "csv"}]),
-        module("production", cached(ENERGYID)),
-        module("production", ENERGYID, formats=[{"type": "kiwatt"}]),
         module("directive", directive(cached(ENTSOE)), formats=[{"type": "directive"}, {"type": "csv"}]),
         module("directive", directive(cached({"type": "simultaneity", "sources": [EVO]}))),
         module("simultaneity", {"type": "simultaneity", "sources": [cached(EVO)]}),
@@ -60,9 +59,8 @@ def source_branches(module_type: str) -> set[str]:
         "tariff_entsoe",
         "tariff_cached_with_kiwatt_format",
         "timeseries_entsoe",
+        "timeseries_energyid",
         "timeseries_cached_with_kiwatt_format",
-        "production_energyid",
-        "production_with_kiwatt_format",
         "directive_of_price",
         "directive_of_simultaneity",
         "simultaneity_of_energy_balances",
@@ -77,7 +75,6 @@ def test_valid_combinations_are_accepted(data):
     [
         module("tariff", ENERGYID),
         module("tariff", cached(ENERGYID)),
-        module("production", directive(ENERGYID)),
         module("directive", directive(directive(ENTSOE))),
         module("directive", directive(cached(directive(ENTSOE)))),
         module("simultaneity", {"type": "simultaneity", "sources": [ENTSOE]}),
@@ -85,13 +82,12 @@ def test_valid_combinations_are_accepted(data):
         module("tariff", ENTSOE, formats=[{"type": "directive"}]),
     ],
     ids=[
-        "production_as_price",
-        "cached_production_as_price",
-        "directive_as_production",
+        "energyid_as_price",
+        "cached_energyid_as_price",
         "directive_of_directive",
         "directive_of_cached_directive",
         "price_as_energy_balance",
-        "production_as_energy_balance",
+        "energyid_as_energy_balance",
         "directive_format_for_prices",
     ],
 )
@@ -102,7 +98,6 @@ def test_invalid_combinations_are_rejected(data):
 
 def test_a_module_only_offers_the_sources_of_its_family():
     assert source_branches("tariff") == {"entsoe_day_ahead", "energy_cost", "demo_tariff"}
-    assert source_branches("production") == {"energyid_production", "demo_production"}
     assert source_branches("simultaneity") == {"simultaneity", "demo_ratio"}
     assert source_branches("directive") == {"directive", "dynamic_boundary_directive"}
 
@@ -120,7 +115,7 @@ def test_the_boundary_family_only_offers_generated_boundaries():
 
 
 def test_the_root_family_holds_every_source():
-    assert {"entsoe_day_ahead", "energyid_production", "evo_forecast", "directive"} <= set(
+    assert {"entsoe_day_ahead", "energyid_dataset", "evo_forecast", "directive"} <= set(
         TimeseriesSourceSettings.registry()
     )
 

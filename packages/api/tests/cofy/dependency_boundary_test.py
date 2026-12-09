@@ -38,7 +38,6 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "timeseries": {"modules/timeseries/"},
     "tariff": {"modules/tariff/"},
     "billing": {"modules/billing/"},
-    "production": {"modules/production/"},
     "members": {"modules/members/"},
     "directive": {"modules/directive/"},
     "simultaneity": {"modules/simultaneity/"},

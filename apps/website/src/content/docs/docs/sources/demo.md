@@ -13,7 +13,7 @@ Install: `pip install "cofy-api[demo]"`
 | Source | Data | Fits |
 | --- | --- | --- |
 | `demo_tariff` | Tariffs, in EUR/MWh | `tariff`, `directive` |
-| `demo_production` | Solar production, in kWh | `production`, `directive` |
+| `demo_production` | Solar production, in kWh | `timeseries`, `directive` |
 | `demo_energy_balance` | What a connection consumes and injects, in kWh | the `simultaneity` source |
 | `demo_ratio` | Simultaneity, in % | `simultaneity`, `directive` |
 | `demo_boundary` | Four directive boundaries that change through the day | the `dynamic_boundary_directive` source |

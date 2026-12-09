@@ -112,7 +112,7 @@ def test_lists_each_type_of_source_in_place_of_the_source_kind(client: TestClien
         == "Day-ahead electricity prices of a bidding zone, from ENTSO-E."
     )
     assert entries[("resource", "tariff")]["description"] == "An energy cost tariff."
-    assert {("source", "energyid_production"), ("source", "evo_forecast")} <= set(entries)
+    assert {("source", "energyid_dataset"), ("source", "evo_forecast")} <= set(entries)
     assert list(entries)[0][0] == "module"
 
 

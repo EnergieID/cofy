@@ -46,7 +46,7 @@ modules:
   source:
     noise: 0.2
     type: demo_production
-  type: production
+  type: timeseries
 - description: Generated simultaneity.
   name: demo
   source:

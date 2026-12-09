@@ -14,7 +14,7 @@ A [source](/docs/concepts/#source) is where a module gets its data from. Each so
 | --- | --- | --- | --- |
 | [`entsoe_day_ahead`](/docs/sources/entsoe/) | Day-ahead electricity prices | `tariff`, `directive` | `entsoe` |
 | [`energy_cost`](/docs/sources/energy-cost/) | Prices from your own tariff | `tariff`, `directive` | `energy-cost` |
-| [`energyid_production`](/docs/sources/energyid/) | Production of a meter | `production`, `directive` | `energyid` |
+| [`energyid_dataset`](/docs/sources/energyid/) | Any dataset of an EnergyID record | `timeseries`, `directive` | `energyid` |
 | [`evo_forecast`, `evo_allocation`](/docs/sources/evo/) | Forecast or measured energy balance of a connection, from EvO | `simultaneity` source | `evo` |
 | [`elia_solar_forecast`](/docs/sources/elia/) | Solar forecast of a Belgian region | `timeseries`, `directive` | `elia` |
 | [`ned_production_forecast`](/docs/sources/ned/) | Production forecast of Dutch installations | `timeseries`, `directive` | `ned` |
@@ -47,7 +47,7 @@ modules:
 | Integration | Settings | Sources |
 | --- | --- | --- |
 | `entsoe` | `api_key` | [`entsoe_day_ahead`](/docs/sources/entsoe/) |
-| `energyid` | `api_key` | [`energyid_production`](/docs/sources/energyid/) |
+| `energyid` | `api_key` | [`energyid_dataset`](/docs/sources/energyid/) |
 | `ned` | `api_key` | [`ned_production_forecast`](/docs/sources/ned/) |
 | `evo` | `credentials` | [`evo_forecast`, `evo_allocation`](/docs/sources/evo/) |
 | `elia` | none | [`elia_solar_forecast`](/docs/sources/elia/) |

@@ -547,8 +547,47 @@ def test_a_source_declares_its_kind():
 
 def test_specialized_sources_declare_their_kind():
     from cofy.integrations.demo.demo_production import DemoProductionSource
-    from cofy.modules.production import ProductionModule
 
-    module = ProductionModule(source=DemoProductionSource())
+    module = TimeseriesModule(source=DemoProductionSource())
     assert module.kind == TimeseriesKind.PRODUCTION
     assert module.tag["x-kind"] == "production"
+
+
+def test_json_format_is_rebuilt_for_the_columns_a_response_actually_has():
+    """A source whose columns change after a fetch (e.g. multi-series) must not crash the JSON format."""
+    import datetime as dt
+
+    import polars as pl
+
+    from cofy.modules.timeseries import Timeseries, TimeseriesColumn
+
+    class DynamicColumnsSource(DummyTimeseriesSource):
+        @property
+        def columns(self):
+            return [
+                TimeseriesColumn(name="a", unit="kWh"),
+                TimeseriesColumn(name="b", unit="kWh"),
+            ]
+
+        async def _fetch_timeseries(self, start, end, resolution=dt.timedelta(hours=1), **kwargs):
+            frame = pl.DataFrame(
+                {
+                    "timestamp": [start, start + resolution],
+                    "a": [1.0, 2.0],
+                    "b": [3.0, None],
+                }
+            )
+            return Timeseries(frame=frame, metadata={"unit": "kWh"})
+
+    app = CofyAPI()
+    app.register_module(TimeseriesModule(source=DynamicColumnsSource()))
+    client = TestClient(app)
+    r = client.get(
+        "/timeseries/default/v1",
+        params={"start": "2026-01-01T00:00:00Z", "end": "2026-01-01T02:00:00Z", "resolution": "PT1H"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body["data"][0].keys()) == {"timestamp", "a", "b"}
+    assert body["data"][0]["a"] == 1.0
+    assert body["data"][1]["b"] is None

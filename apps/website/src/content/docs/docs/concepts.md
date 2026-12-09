@@ -16,7 +16,6 @@ A **module** is one thing a community's API can do. You switch on only the modul
 | Module | What it does |
 | --- | --- |
 | `members` | The community's members |
-| `production` | Local energy production, as time series |
 | `tariff` | Energy prices, as time series |
 | `billing` | Calculates energy costs from meter data and a contract |
 | `simultaneity` | How much consumption overlaps with local production, as time series |
