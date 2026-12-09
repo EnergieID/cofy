@@ -8,6 +8,9 @@ WORKDIR /app
 # Copy dependency files first (better layer caching)
 COPY packages/api/pyproject.toml ./packages/api/pyproject.toml
 COPY packages/api/uv.lock* ./packages/api/uv.lock
+# cofy-api depends on cofy-store through an editable local path, whose build needs its
+# source tree before `uv sync` can resolve the locked dependency
+COPY packages/store ./packages/store
 
 # install git, to get git dependencies
 RUN apk add --no-cache git
