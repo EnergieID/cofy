@@ -1,4 +1,5 @@
-"""Logging in with the access token of an app embedding the console, with the identity provider stood in for."""
+"""Logging in with an access token a browser got from the identity provider, with the provider's side stood in
+for."""
 
 from __future__ import annotations
 
@@ -13,34 +14,29 @@ import httpx
 import pytest
 import yaml
 
-from cofy.management.auth.host_tokens import HostTokens
+from cofy.management.auth.browser_tokens import BrowserTokens
 from cofy.management.persitance.file.users import FileUsersPersistence
 
 from ..access_fixture import ISSUER, OIDC_CONFIG
-from .router_test import client_for, log_in, stored_user, with_client
-
-HOST = "EnergyID-WebApp"
-STAGING = "https://identity.staging.example"
-CONFIG = OIDC_CONFIG.model_copy(update={"host_clients": [HOST], "host_issuers": [STAGING]})
+from .router_test import client_for, stored_user, with_client
 
 
 class Provider:
-    """The identity providers' side, of the login's and of its staging copy sharing its users: their discovery
-    documents, and userinfo endpoints each answering for the tokens it issued that haven't expired."""
+    """The identity provider's side: its discovery document, and a userinfo endpoint answering for the tokens it
+    issued that haven't expired."""
 
     def __init__(self) -> None:
         self.issued: set[str] = set()
         self.userinfo: dict[str, Any] = {"sub": "ann-sub", "email": "ann@example.com", "email_verified": True}
         self.userinfo_calls = 0
-        self.userinfo_asked: list[str] = []
         # Set to answer every userinfo request with this status instead, or to not answer at all.
         self.userinfo_status: int | None = None
         self.down = False
 
     def token(self, *, issued: bool = True, **claims: Any) -> str:
-        """An access token for Ann, issued to the app - unless *issued* is false: then only made to look like one."""
+        """An access token for Ann, minted for this API - unless *issued* is false: then only made to look like one."""
         now = int(time.time())
-        payload = {"iss": ISSUER, "sub": "ann-sub", "client_id": HOST, "exp": now + 3600} | claims
+        payload = {"iss": ISSUER, "sub": "ann-sub", "client_id": "cofy-console", "exp": now + 3600} | claims
         token = ".".join(
             base64.urlsafe_b64encode(json.dumps(part).encode()).decode().rstrip("=")
             for part in ({"alg": "RS256", "typ": "at+jwt"}, payload)
@@ -58,7 +54,6 @@ class Provider:
             return httpx.Response(200, json={"issuer": issuer, "userinfo_endpoint": f"{issuer}/userinfo"})
         if request.url.path == "/userinfo":
             self.userinfo_calls += 1
-            self.userinfo_asked.append(issuer)
             if self.userinfo_status is not None:
                 return httpx.Response(self.userinfo_status)
             token = request.headers["Authorization"].removeprefix("Bearer ")
@@ -86,15 +81,15 @@ def provider() -> Provider:
 
 def client(data: Path, monkeypatch: pytest.MonkeyPatch, provider: Provider):
     users = FileUsersPersistence(data / "access" / "users.yaml")
-    tokens = HostTokens(CONFIG, users, httpx.Client(transport=httpx.MockTransport(provider.handle)))
-    return client_for(data, monkeypatch, host_tokens=tokens)
+    tokens = BrowserTokens(OIDC_CONFIG, users, httpx.Client(transport=httpx.MockTransport(provider.handle)))
+    return client_for(data, monkeypatch, browser_tokens=tokens)
 
 
 def me(api, token: str) -> httpx.Response:
     return api.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
 
 
-def test_a_token_of_a_listed_app_logs_in_whom_it_was_issued_to(data: Path, monkeypatch, provider: Provider):
+def test_a_token_for_this_api_logs_in_whom_it_was_issued_to(data: Path, monkeypatch, provider: Provider):
     r = me(client(data, monkeypatch, provider), provider.token())
 
     assert r.status_code == 200
@@ -118,11 +113,18 @@ def test_the_identity_provider_is_asked_once_per_token(data: Path, monkeypatch, 
     assert provider.userinfo_calls == 1
 
 
-def test_a_token_of_another_app_is_refused_without_asking(data: Path, monkeypatch, provider: Provider):
+def test_a_token_of_another_client_is_refused_without_asking(data: Path, monkeypatch, provider: Provider):
     r = me(client(data, monkeypatch, provider), provider.token(client_id="someone-else"))
 
     assert r.status_code == 401
     assert provider.userinfo_calls == 0
+
+
+def test_a_token_without_any_audience_is_taken_when_its_client_is_ours(data: Path, monkeypatch, provider: Provider):
+    # The client the token was issued to is what says it is COFY's; no audience is needed.
+    r = me(client(data, monkeypatch, provider), provider.token(aud=None))
+
+    assert r.status_code == 200
 
 
 def test_a_token_of_another_identity_provider_is_refused_without_asking(data: Path, monkeypatch, provider: Provider):
@@ -132,42 +134,14 @@ def test_a_token_of_another_identity_provider_is_refused_without_asking(data: Pa
     assert provider.userinfo_calls == 0
 
 
-def test_a_token_of_a_provider_sharing_the_users_is_asked_there(data: Path, monkeypatch, provider: Provider):
-    r = me(client(data, monkeypatch, provider), provider.token(iss=STAGING))
-
-    assert r.status_code == 200
-    assert r.json()["email"] == "ann@example.com"
-    assert provider.userinfo_asked == [STAGING]
-
-
-def test_a_provider_sharing_the_users_binds_them_as_the_logins(data: Path, monkeypatch, provider: Provider):
-    me(client(data, monkeypatch, provider), provider.token(iss=STAGING))
-
-    assert stored_user(data, "ann@example.com")["issuer"] == ISSUER
-
-
-def test_whom_a_login_bound_is_the_same_person_at_a_provider_sharing_the_users(
-    data: Path, monkeypatch, provider: Provider
-):
-    api = client(data, monkeypatch, provider)
-    me(api, provider.token())
-
-    r = me(api, provider.token(iss=STAGING))
-
-    assert [entry["slug"] for entry in r.json()["permissions"]] == ["test"]
-
-
 def test_a_token_the_identity_provider_did_not_issue_is_refused(data: Path, monkeypatch, provider: Provider):
     r = me(client(data, monkeypatch, provider), provider.token(issued=False))
 
     assert r.status_code == 401
 
 
-def test_an_expired_token_is_refused_even_beside_a_login(data: Path, monkeypatch, provider: Provider):
-    api = client(data, monkeypatch, provider)
-    log_in(api)
-
-    r = me(api, provider.token(exp=int(time.time()) - 60))
+def test_an_expired_token_is_refused(data: Path, monkeypatch, provider: Provider):
+    r = me(client(data, monkeypatch, provider), provider.token(exp=int(time.time()) - 60))
 
     assert r.status_code == 401
 
@@ -200,8 +174,5 @@ def test_an_api_key_goes_before_a_token(data: Path, monkeypatch, provider: Provi
     assert me(client(data, monkeypatch, provider), "energyid-key").json()["name"] == "energyid"
 
 
-def test_without_a_token_the_login_still_counts(data: Path, monkeypatch, provider: Provider):
-    api = client(data, monkeypatch, provider)
-    log_in(api)
-
-    assert api.get("/auth/me").json()["email"] == "ann@example.com"
+def test_without_a_bearer_me_is_401(data: Path, monkeypatch, provider: Provider):
+    assert client(data, monkeypatch, provider).get("/auth/me").status_code == 401

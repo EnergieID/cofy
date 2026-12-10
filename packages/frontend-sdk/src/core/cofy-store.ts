@@ -1,4 +1,5 @@
 import type { ApiClient } from "../api-client.js";
+import type { OidcSession } from "../auth/oidc-session.js";
 import { CatalogStore } from "../stores/catalog-store.js";
 import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
@@ -35,8 +36,8 @@ export class CofyStore {
   public readonly tokens: TokenStore;
   public readonly grants: GrantStore;
 
-  public constructor(api: ApiClient, location: Location = window.location) {
-    this.session = new SessionStore(api, location);
+  public constructor(api: ApiClient, oidc?: OidcSession) {
+    this.session = new SessionStore(api, oidc);
     this.status = new CommunityStatusStore(api);
 
     // What a community may configure follows from the availability of each type, which a module or resource may

@@ -24,8 +24,7 @@ from .access import (
     Subject,
     UserRecord,
 )
-from .host_tokens import host_tokens
-from .session import current_identity
+from .browser_tokens import browser_tokens
 
 
 class Principal(ABC):
@@ -131,14 +130,14 @@ _authorization = APIKeyHeader(name="Authorization", auto_error=False, scheme_nam
 
 
 def current_principal(request: Request, authorization: Annotated[str | None, Depends(_authorization)]) -> Principal:
-    """Who makes this request: the client whose API key it carries, the person whose access token from an app
-    embedding the console it carries, or else the person logged in.
+    """Who makes this request: the client whose API key it carries, or the person whose access token from the
+    identity provider it carries.
 
-    A token that doesn't hold is refused, even with a login beside it, so whoever sent it knows to get a fresh one.
+    There is no session to fall back on - a browser logs in at the identity provider itself - so a request without a
+    bearer is refused, and a token that doesn't hold is refused too, so whoever sent it knows to get a fresh one.
     """
     if authorization is None:
-        identity = current_identity(request)
-        return User(identity, _users(request).match(identity))
+        raise NotAuthenticatedError("Missing token")
     scheme, _, key = authorization.partition(" ")
     if scheme.lower() != "bearer" or not key:
         raise NotAuthenticatedError("Invalid token format")
@@ -146,7 +145,7 @@ def current_principal(request: Request, authorization: Annotated[str | None, Dep
     record = _users(request).client(hash_key(key))
     if record is not None:
         return Client(record)
-    tokens = host_tokens(request)
+    tokens = browser_tokens(request)
     if tokens is None:
         raise NotAuthenticatedError("Invalid token")
     identity = tokens.identity(key)

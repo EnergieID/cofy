@@ -36,18 +36,20 @@ services:
       CLIENTS_CONFIGURATION_INLINE: |
         [
           {
-            "ClientId": "cofy-management",
-            "ClientSecrets": ["cofy-management-secret"],
-            "Description": "The COFY management console",
+            "ClientId": "cofy-console",
+            "Description": "The COFY management console, a public client logging in with PKCE",
             "AllowedGrantTypes": ["authorization_code"],
             "RequirePkce": true,
+            "RequireClientSecret": false,
             "RequireConsent": false,
+            "AccessTokenType": "JWT",
+            "AllowAccessTokensViaBrowser": true,
             "RedirectUris": [
-              "http://localhost:5173/auth/callback",
-              "http://localhost:8000/auth/callback",
-              "http://localhost:8080/auth/callback"
+              "http://localhost:5173/console/auth/callback",
+              "http://localhost:5173/host/demo/auth/callback"
             ],
-            "PostLogoutRedirectUris": ["http://localhost:5173/", "http://localhost:8000/", "http://localhost:8080/"],
+            "PostLogoutRedirectUris": ["http://localhost:5173/console", "http://localhost:5173/host/demo"],
+            "AllowedCorsOrigins": ["http://localhost:5173"],
             "AllowedScopes": ["openid", "profile", "email"]
           }
         ]

@@ -45,54 +45,28 @@ outside system accepts them. Without it, an integration with an encrypted secret
 
 ## Logging in
 
-Every route needs a login, except the login itself. The API doesn't keep accounts: it logs people
-in through an OpenID Connect provider of your choice - Keycloak, Authentik, Entra ID, Duende
-IdentityServer, ... - as a confidential client using the authorization code flow with PKCE, and
-keeps who logged in in a signed, HTTP-only session cookie. The browser never holds a token.
+Every route needs a bearer token; there are no sessions or cookies. The API doesn't keep accounts: browsers log
+people in at an OpenID Connect provider of your choice - Keycloak, Authentik, Entra ID, Duende IdentityServer, ...
+- themselves, using the authorization code flow with PKCE as a public client, and send the resulting access token
+as `Authorization: Bearer`. The console can be hosted on any site: the API answers `Access-Control-Allow-Origin: *`,
+which exposes nothing without a token in the request.
 
-| Variable                             | Meaning                                                       |
-|--------------------------------------|---------------------------------------------------------------|
-| `COFY_MANAGEMENT_OIDC_ISSUER`        | The provider's issuer URL, where its discovery document is.   |
-| `COFY_MANAGEMENT_OIDC_CLIENT_ID`     | This API's client id at the provider.                         |
-| `COFY_MANAGEMENT_OIDC_CLIENT_SECRET` | Its client secret.                                            |
-| `COFY_MANAGEMENT_OIDC_SCOPES`        | Optional, `openid profile email` by default.                  |
-| `COFY_MANAGEMENT_SESSION_SECRET`     | A long random value the session cookie is signed with.        |
-| `COFY_MANAGEMENT_SESSION_LIFETIME`   | Optional, how long a login lasts, as an ISO 8601 duration; `PT8H` by default. |
-| `COFY_MANAGEMENT_SECURE_COOKIES`     | Optional, `true` by default; `false` only to develop over plain HTTP. |
+| Variable                       | Meaning                                                              |
+|--------------------------------|----------------------------------------------------------------------|
+| `COFY_MANAGEMENT_OIDC_ISSUER`  | The provider's issuer URL, where its discovery document lives.          |
+| `COFY_MANAGEMENT_OIDC_CLIENT_ID` | Optional, the public client whose access tokens are taken; `cofy-console` by default. |
 
-The API won't start without the first four. At the provider, register the redirect URI
-`https://<host>/auth/callback`, and have it report a verified `email` claim, in the ID token or
-from its userinfo endpoint.
+The API won't start without the issuer. At the provider, register a public client with PKCE required (S256), the
+`authorization_code` grant, JWT access tokens, browser access tokens allowed, the scopes `openid`, `profile` and
+`email`, and the redirect URIs of everywhere the console is hosted. No refresh tokens: when the access token runs
+out, the console logs in again, which the provider's own session hands straight back. No API resource is needed. Have the
+provider report a verified `email` claim, in the ID token or from its userinfo endpoint.
 
-Behind a TLS-terminating proxy, run uvicorn with `--proxy-headers` so that callback URL is built
-with the public scheme and host.
+Only tokens issued to that client are taken, by the `client_id` claim. Such a token, a JWT from this issuer, goes to
+the provider's userinfo endpoint, once per token: the provider only answers for a token it issued that still holds,
+and the answer says whose it is, with their email. So the client has to ask for the `email` scope, or nothing granted
+by email is theirs. A token that doesn't hold is refused, so the browser knows to get a fresh one.
 
-### Logged in by another app
-
-An app embedding the console (see [apps/management-web](../../apps/management-web#embedding-the-console)) that logs
-its users in at the same provider hands the console its own access token, which the console sends as
-`Authorization: Bearer`. Then the console is whoever is logged in to that app, without a login or a session here.
-
-| Variable                         | Meaning                                                                          |
-|----------------------------------|----------------------------------------------------------------------------------|
-| `COFY_MANAGEMENT_HOST_CLIENTS`   | The client ids of such apps at the provider, comma-separated; none by default.    |
-| `COFY_MANAGEMENT_HOST_ISSUERS`   | More providers whose tokens for those apps are taken, comma-separated; optional.  |
-| `COFY_MANAGEMENT_CORS_ORIGINS`   | The sites their pages are on, such as `https://app.example`, comma-separated.      |
-
-Only the clients listed are taken, by the `client_id` of their tokens - not their audience, which is the app's own
-APIs. Such a token, a JWT from this issuer, goes to the provider's userinfo endpoint, once per token: the provider
-only answers for a token it issued that still holds, and the answer says whose it is, with their email. So the app's
-client has to ask for the `email` scope, or nothing granted by email is theirs. A token that doesn't hold is refused,
-even beside a session cookie, so the app knows to renew it.
-
-`COFY_MANAGEMENT_HOST_ISSUERS` is for providers that share this provider's users, such as a staging copy of it on the
-same user database, so an app's staging site can embed this console. Their tokens go to their own userinfo endpoint,
-but their people are recorded as this provider's: a subject there is taken to be the same person here. So only list a
-provider that shares the users, and that you trust as much as this one - whoever can get a token from it can act as
-anyone here.
-
-The sites listed may call the API and load the console's files from their pages. They never get the cookies: an
-app on another site always brings its token.
 
 ### Who may do what
 
@@ -205,16 +179,16 @@ Deleting a community drops it from every type's exceptions.
 ### EnergyID
 
 EnergyID's identity server is a Duende IdentityServer, configured in its database. The
-management API needs a client there with:
+management API needs one public client for the console, e.g. `cofy-console`:
 
-- a client secret, the `authorization_code` grant, PKCE required and consent off;
-- the redirect URI `https://<host>/auth/callback`, and `https://<host>/` as post-logout redirect URI;
-- the scopes `openid`, `profile` and `email`, with the `email` identity resource present.
+- no client secret, PKCE required (S256), the `authorization_code` grant (no refresh tokens);
+- JWT access tokens, allowed via browser, consent off;
+- the scopes `openid`, `profile` and `email`;
+- the redirect and post-logout redirect URIs of everywhere the console is hosted
+  (`https://app.cofy.cloud/console/auth/callback`, `https://dev.cofy.cloud/console/auth/callback`, ...);
+- CORS origins of those sites, so their pages may call the provider's token endpoint.
 
-Each such client counts towards the clients the Duende license allows. EnergyID's own web app needs none: it embeds
-the console with its own tokens, as `EnergyID-WebApp` in `COFY_MANAGEMENT_HOST_CLIENTS` - see
-[Logged in by another app](#logged-in-by-another-app). Its tokens have to be JWTs, not reference tokens, and it has
-to ask for the `email` scope.
+No API resource or audience is needed: the API takes tokens by the `client_id` of this one client.
 
 For development, `task dev-idp` runs a local provider built on Duende as well - see
 [apps/demo_multitenant](../../apps/demo_multitenant).

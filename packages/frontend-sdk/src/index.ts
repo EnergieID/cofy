@@ -1,5 +1,6 @@
 export { asProblem, ProblemError, type ProblemDetails, type ProblemErrorEntry } from "./errors.js";
 export { ApiClient, type ApiClientOptions } from "./api-client.js";
+export { OidcSession, type OidcSessionOptions } from "./auth/oidc-session.js";
 export {
   integrationName,
   moduleKey,

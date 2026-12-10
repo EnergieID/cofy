@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import { ApiClient, CofyStore } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import type { Resource } from "i18next";
 
@@ -26,9 +26,9 @@ export type { ConsoleMenuItem } from "./states/console-state.js";
  * makes from its attributes, once it has rendered.
  *
  * The console's pages lie under *base-path* on the host's site, and it asks the host to go elsewhere with a
- * `cofy-navigate` event (see `HostLocation`). COFY's API is at *api-path*. A host that logs its users in at COFY's
- * identity provider hands the console its {@link accessToken}. Without a login that holds, the console shows nothing
- * and fires `cofy-unauthenticated`: the host renews its token and sets {@link accessToken} again, or logs in itself.
+ * `cofy-navigate` event (see `HostLocation`). COFY's API is at *api-path*. The console logs in itself at
+ * *oidc-authority* as client *oidc-client-id*, with PKCE, and sends the access token with every request; without a
+ * login that holds, it shows nothing and logs in again.
  */
 @customElement("cofy-console")
 export class CofyConsole extends LitElement {
@@ -61,10 +61,13 @@ export class CofyConsole extends LitElement {
   @property({ attribute: false }) public translations?: Resource;
 
   /**
-   * The host's own access token, from the identity provider COFY logs in at, asked for before every request: the
-   * console is then whoever the host has logged in. Set again, the console starts over, as after a renewed login.
+   * The identity provider the console logs in at, its issuer URL, where its discovery document lives - the one the
+   * management API takes tokens from.
    */
-  @property({ attribute: false }) public accessToken?: () => string | undefined | Promise<string | undefined>;
+  @property({ attribute: "oidc-authority" }) public oidcAuthority?: string;
+
+  /** The public client the console logs in as, at {@link oidcAuthority}: PKCE required, no secret. */
+  @property({ attribute: "oidc-client-id" }) public oidcClientId?: string;
 
   /** The console's state: handed in by a host, or made from the attributes above. */
   @property({ attribute: false }) public state?: ConsoleState;
@@ -98,9 +101,11 @@ export class CofyConsole extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    const attributes = (["community", "basePath", "apiPath", "accessToken"] as const).some((name) => changed.has(name));
+    const attributes = (
+      ["community", "basePath", "apiPath", "oidcAuthority", "oidcClientId"] as const
+    ).some((name) => changed.has(name));
     if (changed.has("state") && this.state !== this.own) this.adopt();
-    else if (attributes && (this.state === undefined || this.state === this.own)) this.makeState();
+    else if (attributes && (this.state === undefined || this.state === this.own)) void this.makeState();
     if (changed.has("lang") && this.lang !== "") void this.state?.i18n.changeLanguage(this.lang);
     if (changed.has("translations") && this.translations !== undefined) this.state?.i18n.overrideStrings(this.translations);
     if (changed.has("path") && this.path !== undefined) this.state?.show(this.path);
@@ -129,17 +134,21 @@ export class CofyConsole extends LitElement {
   }
 
   /** The console's own state, from its attributes, replacing any earlier one. */
-  private makeState(): void {
+  private async makeState(): Promise<void> {
     this.unfollow();
+    if (this.oidcAuthority === undefined || this.oidcClientId === undefined) return;
+    // The console's own login at the identity provider, done with PKCE as a public client.
+    const oidc = await OidcSession.create({
+      authority: this.oidcAuthority,
+      clientId: this.oidcClientId,
+      redirectUri: new URL(`${this.basePath}/auth/callback`, window.location.href).href,
+    });
     const api = new ApiClient({
       baseUrl: this.apiPath,
-      // Read on every request, so a getter the host sets after this is used as well.
-      accessToken: (): string | undefined | Promise<string | undefined> => this.accessToken?.(),
-      onUnauthenticated: (): void => {
-        this.dispatchEvent(new CustomEvent("cofy-unauthenticated", { bubbles: true, composed: true }));
-      },
+      accessToken: (): Promise<string | undefined> => oidc.accessToken(),
+      onUnauthenticated: (): void => void oidc.login(),
     });
-    const store = new CofyStore(api);
+    const store = new CofyStore(api, oidc);
     const i18n = createI18n({
       language: this.lang || document.documentElement.lang || undefined,
       overrides: this.translations,
@@ -149,6 +158,8 @@ export class CofyConsole extends LitElement {
     this.state = this.own;
     this.provide(this.own);
     this.follow(this.own);
+    // Set before the state existed, as the login it waits for came first.
+    if (this.path !== undefined) this.state.show(this.path);
   }
 
   /** The state a host handed in, replacing the console's own if it had made one. */

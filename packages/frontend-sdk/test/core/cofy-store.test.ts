@@ -29,7 +29,7 @@ function answer(call: Call): StubResponse {
 
 function cofy(): { store: CofyStore; calls: Call[] } {
   const { api, calls } = stubbedApi(answer);
-  return { store: new CofyStore(api, { pathname: "/", search: "", hash: "" } as Location), calls };
+  return { store: new CofyStore(api), calls };
 }
 
 /** The requests made since *from*, as `METHOD path`. */

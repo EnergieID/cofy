@@ -61,11 +61,14 @@
         throw new Error("No community in the address");
       }
       const base = `/host/${slug}`;
-      Object.assign(console_, { community: slug, basePath: base, path: location.pathname.slice(base.length) });
-
-      // The host logs in, here through COFY's own login on this same site, as it sets no access token.
-      console_.addEventListener("cofy-unauthenticated", () => {
-        location.assign(`/auth/login?return_to=${encodeURIComponent(location.pathname)}`);
+      // The host sets no access token, so the console logs in itself at the local dev IdP, as public client
+      // `cofy-console` (see `task dev-idp`), coming back to this page's own callback address.
+      Object.assign(console_, {
+        community: slug,
+        basePath: base,
+        path: location.pathname.slice(base.length),
+        oidcAuthority: "http://localhost:8081",
+        oidcClientId: "cofy-console",
       });
 
       // The host routes: it follows a navigation the console asks for, and the back button.

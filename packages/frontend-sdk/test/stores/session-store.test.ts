@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SessionStore } from "../../src/stores/session-store.js";
-import { ApiClient } from "../../src/api-client.js";
-import { ORIGIN, stubbedApi } from "../support/api.js";
+import type { OidcSession } from "../../src/auth/oidc-session.js";
+import { stubbedApi } from "../support/api.js";
 
 const me = {
   email: "ann@example.com",
@@ -20,17 +20,10 @@ const me = {
   ],
 };
 
-/** A page at *hash*, under *pathname*, recording where it was sent. */
-function page(hash: string, pathname = "/", search = ""): Location & { assigned: string[] } {
-  const assigned: string[] = [];
-  const location = { pathname, search, hash, assign: (url: string): number => assigned.push(url), assigned };
-  return location as unknown as Location & { assigned: string[] };
-}
-
 describe("SessionStore", () => {
   it("loads who is logged in", async () => {
     const { api, calls } = stubbedApi(() => ({ body: me }));
-    const store = new SessionStore(api, page(""));
+    const store = new SessionStore(api);
 
     await store.fetch();
 
@@ -40,7 +33,7 @@ describe("SessionStore", () => {
 
   it("keeps the failure when nobody is logged in", async () => {
     const { api } = stubbedApi(() => ({ status: 401, body: { status: 401, code: "not-authenticated" } }));
-    const store = new SessionStore(api, page(""));
+    const store = new SessionStore(api);
 
     await store.fetch().catch(() => {});
 
@@ -50,7 +43,7 @@ describe("SessionStore", () => {
 
   it("asks again who is logged in once invalidated", async () => {
     const { api, calls } = stubbedApi(() => ({ body: me }));
-    const store = new SessionStore(api, page(""));
+    const store = new SessionStore(api);
     await store.fetch();
 
     store.invalidate();
@@ -60,26 +53,36 @@ describe("SessionStore", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("logs in by sending the browser to the API, to come back to the page shown", () => {
-    const location = page("#/communities/test");
+  it("logs in at the identity provider", () => {
     const { api } = stubbedApi(() => undefined);
+    const login = vi.fn(async () => {});
+    const oidc = { login } as unknown as OidcSession;
 
-    new SessionStore(api, location).login();
+    new SessionStore(api, oidc).login();
 
-    expect(location.assigned).toEqual([`${ORIGIN}/auth/login?return_to=%2F%23%2Fcommunities%2Ftest`]);
+    expect(login).toHaveBeenCalledOnce();
   });
 
-  it("logs in through the API wherever it is served, coming back to the page it is on", () => {
-    const location = page("", "/w/1/cofy/modules", "?a=1");
+  it("logs out at the identity provider", () => {
+    const { api } = stubbedApi(() => undefined);
+    const logout = vi.fn(async () => {});
+    const oidc = { logout } as unknown as OidcSession;
 
-    new SessionStore(new ApiClient({ baseUrl: "/cofy/" }), location).login();
+    new SessionStore(api, oidc).logout();
 
-    expect(location.assigned).toEqual(["/cofy/auth/login?return_to=%2Fw%2F1%2Fcofy%2Fmodules%3Fa%3D1"]);
+    expect(logout).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing without a login of its own, as when a host brings the token", () => {
+    const { api } = stubbedApi(() => undefined);
+
+    new SessionStore(api).login();
+    new SessionStore(api).logout();
   });
 
   it("answers whether an action on a subject is allowed in a community", async () => {
     const { api } = stubbedApi(() => ({ body: me }));
-    const store = new SessionStore(api, page(""));
+    const store = new SessionStore(api);
     await store.fetch();
 
     expect(store.can("read", "grants", "demo")).toBe(true);
@@ -89,7 +92,7 @@ describe("SessionStore", () => {
 
   it("answers for outside any one community under a null slug", async () => {
     const { api } = stubbedApi(() => ({ body: me }));
-    const store = new SessionStore(api, page(""));
+    const store = new SessionStore(api);
     await store.fetch();
 
     expect(store.can("read", "community", null)).toBe(true);
@@ -99,6 +102,6 @@ describe("SessionStore", () => {
   it("allows nothing before anyone is known to be logged in", () => {
     const { api } = stubbedApi(() => ({ body: me }));
 
-    expect(new SessionStore(api, page("")).can("read", "community", null)).toBe(false);
+    expect(new SessionStore(api).can("read", "community", null)).toBe(false);
   });
 });

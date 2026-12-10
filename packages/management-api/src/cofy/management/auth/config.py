@@ -1,35 +1,19 @@
 from __future__ import annotations
 
-import datetime as dt
-
-from cofy.modules.timeseries.model import ISOTimedelta
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field
 
 
 class OidcConfig(BaseModel):
-    """How the management API logs people in: the OpenID Connect provider it trusts, and the session it keeps."""
+    """How the management API knows who calls it: the OpenID Connect provider whose access tokens it takes.
+
+    There is no login flow here anymore - browsers log in at the provider themselves (PKCE) and send the access
+    token as a bearer; only the client it was issued to says the token is COFY's.
+    """
 
     issuer: str = Field(description="The identity provider's issuer URL, where its discovery document lives.")
-    client_id: str = Field(description="This application's client id at the identity provider.")
-    client_secret: SecretStr = Field(description="This application's client secret at the identity provider.")
-    scopes: str = Field("openid profile email", description="The scopes asked for at login.")
-    session_secret: SecretStr = Field(description="The key session cookies are signed with.")
-    session_lifetime: ISOTimedelta = Field(dt.timedelta(hours=8), description="How long a login lasts.")
-    secure_cookies: bool = Field(True, description="Whether the session cookie is only sent over HTTPS.")
-    host_clients: list[str] = Field(
-        [],
-        description="The client ids of apps embedding the console whose access tokens, from this identity provider, "
-        "log in whoever they were issued to.",
+    client_id: str = Field(
+        "cofy-console", description="The public client whose access tokens are taken, by the `client_id` claim."
     )
-    host_issuers: list[str] = Field(
-        [],
-        description="More identity providers whose access tokens, issued to those apps, are taken too. They must share "
-        "this provider's users: a subject there is the same person here.",
-    )
-
-    @property
-    def server_metadata_url(self) -> str:
-        return metadata_url(self.issuer)
 
 
 def metadata_url(issuer: str) -> str:

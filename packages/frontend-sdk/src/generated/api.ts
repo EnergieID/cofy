@@ -4,66 +4,6 @@
  */
 
 export interface paths {
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Auth Login
-         * @description Send the browser to the identity provider, to come back to *return_to* once logged in.
-         */
-        get: operations["auth_login_auth_login_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Auth Callback
-         * @description Where the identity provider sends the browser back to after a login.
-         */
-        get: operations["auth_callback_auth_callback_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Logout
-         * @description End the session here, and at the identity provider if it lets clients do that.
-         */
-        post: operations["logout_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -71,8 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
-        get: operations["me_auth_me_get"];
+        /** Auth Me */
+        get: operations["auth_me_auth_me_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1764,7 +1704,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1798,7 +1738,7 @@ export interface components {
              * Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundaries
              * @description The four values, in ascending order, above which the directive moves up a step.
@@ -1832,7 +1772,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -1861,7 +1801,7 @@ export interface components {
              * Signal Source
              * @description The values to turn into directive steps, e.g. a price or a forecast.
              */
-            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            signal_source: (components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Boundary Source
              * @description The four values, in ascending order, above which the directive moves up a step, at each moment.
@@ -2007,6 +1947,76 @@ export interface components {
             cost_group?: components["schemas"]["CostGroup"] | null;
         };
         /**
+         * EnergyIDDatasetSettings
+         * @description Any dataset of an EnergyID record, as a time series.
+         *
+         *     The columns are known upfront from the dataset and grouping, so the OpenAPI document describes them correctly:
+         *     single-series datasets get one `value` column; multi-series datasets get one column per possible series name,
+         *     as EnergyID's own enums define them.
+         */
+        "EnergyIDDatasetSettings-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "energyid_dataset";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Input"] | null;
+            /** @description The EnergyID integration to read the record with. */
+            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
+            /**
+             * Record Id
+             * @description The ID of the EnergyID record whose data to serve.
+             */
+            record_id: string;
+            /**
+             * Dataset
+             * @description The EnergyID dataset to fetch. See EnergyID's API documentation for what each holds.
+             * @enum {string}
+             */
+            dataset: "energyBalance" | "energyEmissions" | "energyEmissionsBalance" | "energyGridOfftake" | "energyGridInjection" | "energyProduction" | "energyUse" | "selfConsumption" | "selfConsumptionRatio" | "selfSufficiency" | "selfSufficiencyRatio";
+            /**
+             * Grouping
+             * @description How to split the dataset into one series per value: by `carrier` (electricity, naturalGas, solarPhotovoltaic, …) or by `type` (electric, nonElectric). Applies to `energyBalance`, `energyEmissionsBalance`, `energyEmissions`, `energyProduction` and `energyUse`; left out for the rest. Balance datasets default to `carrier`.
+             */
+            grouping?: ("carrier" | "type") | null;
+        };
+        /**
+         * EnergyIDDatasetSettings
+         * @description Any dataset of an EnergyID record, as a time series.
+         *
+         *     The columns are known upfront from the dataset and grouping, so the OpenAPI document describes them correctly:
+         *     single-series datasets get one `value` column; multi-series datasets get one column per possible series name,
+         *     as EnergyID's own enums define them.
+         */
+        "EnergyIDDatasetSettings-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "energyid_dataset";
+            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
+            cache?: components["schemas"]["CacheSettings-Output"] | null;
+            /** @description The EnergyID integration to read the record with. */
+            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
+            /**
+             * Record Id
+             * @description The ID of the EnergyID record whose data to serve.
+             */
+            record_id: string;
+            /**
+             * Dataset
+             * @description The EnergyID dataset to fetch. See EnergyID's API documentation for what each holds.
+             * @enum {string}
+             */
+            dataset: "energyBalance" | "energyEmissions" | "energyEmissionsBalance" | "energyGridOfftake" | "energyGridInjection" | "energyProduction" | "energyUse" | "selfConsumption" | "selfConsumptionRatio" | "selfSufficiency" | "selfSufficiencyRatio";
+            /**
+             * Grouping
+             * @description How to split the dataset into one series per value: by `carrier` (electricity, naturalGas, solarPhotovoltaic, …) or by `type` (electric, nonElectric). Applies to `energyBalance`, `energyEmissionsBalance`, `energyEmissions`, `energyProduction` and `energyUse`; left out for the rest. Balance datasets default to `carrier`.
+             */
+            grouping?: ("carrier" | "type") | null;
+        };
+        /**
          * EnergyIDIntegrationSettings
          * @description EnergyID, with the meter data of its records.
          */
@@ -2029,46 +2039,6 @@ export interface components {
             description?: string | null;
             /** @description An EnergyID API key with access to the records to read. */
             api_key: components["schemas"]["Secret"];
-        };
-        /**
-         * EnergyIDProductionSettings
-         * @description Production of a meter, from an EnergyID record.
-         */
-        "EnergyIDProductionSettings-Input": {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "energyid_production";
-            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
-            cache?: components["schemas"]["CacheSettings-Input"] | null;
-            /** @description The EnergyID integration to read the record with. */
-            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
-            /**
-             * Record Id
-             * @description The ID of the EnergyID record whose production to serve.
-             */
-            record_id: string;
-        };
-        /**
-         * EnergyIDProductionSettings
-         * @description Production of a meter, from an EnergyID record.
-         */
-        "EnergyIDProductionSettings-Output": {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "energyid_production";
-            /** @description Keep what this source fetches, to answer repeated requests faster and spare the upstream service. */
-            cache?: components["schemas"]["CacheSettings-Output"] | null;
-            /** @description The EnergyID integration to read the record with. */
-            integration?: components["schemas"]["IntegrationRef_EnergyIDIntegrationSettings_"];
-            /**
-             * Record Id
-             * @description The ID of the EnergyID record whose production to serve.
-             */
-            record_id: string;
         };
         /**
          * EntsoeDayAheadTariffSourceSettings
@@ -2560,7 +2530,7 @@ export interface components {
         };
         /**
          * Me
-         * @description Who is asking: the person logged in, or a client.
+         * @description Who is asking: the person whose token the request carries, or a client.
          */
         Me: {
             /** Email */
@@ -2930,80 +2900,6 @@ export interface components {
             subject: components["schemas"]["Subject"];
         };
         /**
-         * ProductionModuleSettings
-         * @description Serves energy production as a time series.
-         */
-        "ProductionModuleSettings-Input": {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "production";
-            /**
-             * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
-             * @default default
-             */
-            name?: string;
-            /**
-             * Display Name
-             * @description The name shown to API users. Defaults to the name.
-             */
-            display_name?: string | null;
-            /**
-             * Description
-             * @description What this module offers, shown to API users. Defaults to a description of the module type.
-             */
-            description?: string | null;
-            /**
-             * Source
-             * @description Where the production data comes from.
-             */
-            source: (components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"]) | components["schemas"]["RefSettings"];
-            /**
-             * Formats
-             * @description The formats the data is offered in. Defaults to JSON and CSV.
-             */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
-        };
-        /**
-         * ProductionModuleSettings
-         * @description Serves energy production as a time series.
-         */
-        "ProductionModuleSettings-Output": {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "production";
-            /**
-             * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
-             * @default default
-             */
-            name?: string;
-            /**
-             * Display Name
-             * @description The name shown to API users. Defaults to the name.
-             */
-            display_name?: string | null;
-            /**
-             * Description
-             * @description What this module offers, shown to API users. Defaults to a description of the module type.
-             */
-            description?: string | null;
-            /**
-             * Source
-             * @description Where the production data comes from.
-             */
-            source: (components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"]) | components["schemas"]["RefSettings"];
-            /**
-             * Formats
-             * @description The formats the data is offered in. Defaults to JSON and CSV.
-             */
-            formats?: (components["schemas"]["JSONFormatSettings"] | components["schemas"]["CSVFormatSettings"] | components["schemas"]["KiwattFormatSettings"])[] | null;
-        };
-        /**
          * RefSettings
          * @description A reference to a named resource.
          */
@@ -3273,7 +3169,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
         };
         /**
          * SourceResourceSettings
@@ -3296,7 +3192,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
         };
         /**
          * Subject
@@ -3654,7 +3550,7 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDProductionSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3691,7 +3587,7 @@ export interface components {
              * Source
              * @description Where the data comes from.
              */
-            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDProductionSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            source: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
             /**
              * Formats
              * @description The formats the data is offered in. Defaults to JSON and CSV.
@@ -3846,78 +3742,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_login_auth_login_get: {
-        parameters: {
-            query?: {
-                return_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    auth_callback_auth_callback_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    logout_auth_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    me_auth_me_get: {
+    auth_me_auth_me_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4104,7 +3929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Output"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"])[];
+                    "application/json": (components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"])[];
                 };
             };
             /** @description Validation Error */
@@ -4129,7 +3954,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TimeseriesModuleSettings-Input"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Input"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Input"] | components["schemas"]["SimultaneityModuleSettings-Input"] | components["schemas"]["TariffModuleSettings-Input"];
+                "application/json": components["schemas"]["TimeseriesModuleSettings-Input"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Input"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Input"] | components["schemas"]["TariffModuleSettings-Input"];
             };
         };
         responses: {
@@ -4139,7 +3964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Output"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
+                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
                 };
             };
             /** @description Validation Error */
@@ -4172,7 +3997,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Output"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
+                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
                 };
             };
             /** @description Validation Error */
@@ -4199,7 +4024,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TimeseriesModuleSettings-Input"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Input"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Input"] | components["schemas"]["SimultaneityModuleSettings-Input"] | components["schemas"]["TariffModuleSettings-Input"];
+                "application/json": components["schemas"]["TimeseriesModuleSettings-Input"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Input"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Input"] | components["schemas"]["TariffModuleSettings-Input"];
             };
         };
         responses: {
@@ -4209,7 +4034,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["ProductionModuleSettings-Output"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
+                    "application/json": components["schemas"]["TimeseriesModuleSettings-Output"] | components["schemas"]["BillingModuleSettings"] | components["schemas"]["DirectiveModuleSettings-Output"] | components["schemas"]["MembersModuleSettings"] | components["schemas"]["SimultaneityModuleSettings-Output"] | components["schemas"]["TariffModuleSettings-Output"];
                 };
             };
             /** @description Validation Error */

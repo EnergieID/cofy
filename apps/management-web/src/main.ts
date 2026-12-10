@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/page/page.js";
 import type WaPage from "@awesome.me/webawesome/dist/components/page/page.js";
 
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import {
   ThemeState,
@@ -54,6 +54,19 @@ const BASE = "/console";
 
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
+
+// Where browsers log in: COFY's identity provider, as a public client with PKCE - the client the management API
+// takes tokens from. A deployment builds with its own via VITE_OIDC_AUTHORITY / VITE_OIDC_CLIENT_ID;
+// `task demo-multitenant-web` sets them to the local one from `task dev-idp`.
+const OIDC_AUTHORITY = (import.meta.env.VITE_OIDC_AUTHORITY as string | undefined) ?? "https://identity.energyid.eu";
+const OIDC_CLIENT_ID = (import.meta.env.VITE_OIDC_CLIENT_ID as string | undefined) ?? "cofy-console";
+
+// The login session for this browser, finished first when the provider has just sent it back from a login.
+const oidc = await OidcSession.create({
+  authority: OIDC_AUTHORITY,
+  clientId: OIDC_CLIENT_ID,
+  redirectUri: `${window.location.origin}${BASE}/auth/callback`,
+});
 
 /**
  * The console shell: the header and the menu around `<cofy-console>`, which shows the pages - as it does embedded in
@@ -188,11 +201,15 @@ export class CofyApp extends LitElement {
     `,
   ];
 
-  // A request turned away for want of a login sends the browser off to log in, coming back here.
-  private readonly api: ApiClient = new ApiClient({ onUnauthenticated: (): void => this.cofy.session.login() });
+  // Every request carries the login's access token; one turned away for want of a login sends the browser off to
+  // log in at the identity provider, coming back here.
+  private readonly api: ApiClient = new ApiClient({
+    accessToken: () => oidc.accessToken(),
+    onUnauthenticated: (): void => this.cofy.session.login(),
+  });
 
   @provide({ context: cofyStoreContext })
-  public cofy = new CofyStore(this.api);
+  public cofy = new CofyStore(this.api, oidc);
 
   @provide({ context: i18nContext })
   public i18n = i18n;
