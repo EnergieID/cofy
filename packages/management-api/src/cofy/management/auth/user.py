@@ -133,8 +133,8 @@ def current_principal(request: Request, authorization: Annotated[str | None, Dep
     """Who makes this request: the client whose API key it carries, or the person whose access token from the
     identity provider it carries.
 
-    There is no session to fall back on - a browser logs in at the identity provider itself - so a request without a
-    bearer is refused, and a token that doesn't hold is refused too, so whoever sent it knows to get a fresh one.
+    A browser logs in at the identity provider itself, so a request without a bearer is refused, and a token that
+    doesn't hold is refused too, so whoever sent it knows to get a fresh one.
     """
     if authorization is None:
         raise NotAuthenticatedError("Missing token")

@@ -19,7 +19,7 @@ export interface OidcSessionOptions {
  * client. The PKCE state and the tokens live in `sessionStorage`, the one store that survives the redirect to the
  * provider and back - scoped to the tab, and no more readable to a script on the page than memory would be.
  *
- * The management API takes the access token as a bearer, so there is no session cookie anywhere.
+ * The management API takes the access token as a bearer; there is no session cookie anywhere.
  */
 export class OidcSession {
   private readonly manager: UserManager;

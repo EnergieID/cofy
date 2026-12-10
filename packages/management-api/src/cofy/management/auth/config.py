@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 class OidcConfig(BaseModel):
     """How the management API knows who calls it: the OpenID Connect provider whose access tokens it takes.
 
-    There is no login flow here anymore - browsers log in at the provider themselves (PKCE) and send the access
-    token as a bearer; only the client it was issued to says the token is COFY's.
+    Browsers log in at the provider themselves (PKCE) and send the access token as a bearer; only the client it
+    was issued to says the token is COFY's.
     """
 
     issuer: str = Field(description="The identity provider's issuer URL, where its discovery document lives.")
