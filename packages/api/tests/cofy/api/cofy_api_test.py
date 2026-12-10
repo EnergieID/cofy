@@ -187,3 +187,29 @@ def test_revision_from_settings():
 
     assert cofy.revision == 3
     assert cofy.version.endswith("+3")
+
+
+def test_responses_allow_any_origin():
+    client = TestClient(CofyAPI())
+
+    response = client.get("/health", headers={"Origin": "https://example.com"})
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "*"
+
+
+def test_preflight_allows_any_origin_and_the_authorization_header():
+    client = TestClient(CofyAPI())
+
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "https://example.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "*"
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
