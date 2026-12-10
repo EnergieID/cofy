@@ -7,7 +7,7 @@ sidebar:
 
 The `timeseries` module serves the data of any time series source as it is. Use it for data that has no module of its own, such as a solar forecast from [Elia](/docs/sources/elia/) or [NED](/docs/sources/ned/).
 
-The [`tariff`](/docs/modules/tariff/), [`production`](/docs/modules/production/), [`simultaneity`](/docs/modules/simultaneity/) and [`directive`](/docs/modules/directive/) modules are time series modules too: they serve a more specific kind of series, and are asked for data the same way. This page describes that once, for all of them.
+The [`tariff`](/docs/modules/tariff/), [`simultaneity`](/docs/modules/simultaneity/) and [`directive`](/docs/modules/directive/) modules are time series modules too: they serve a more specific kind of series, and are asked for data the same way. This page describes that once, for all of them.
 
 Install: `pip install "cofy-api[timeseries]"`, plus the extra of the source you use.
 

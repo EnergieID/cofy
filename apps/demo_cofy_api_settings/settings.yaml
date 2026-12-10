@@ -38,7 +38,7 @@ modules:
     description: Generated day-ahead prices.
     source: { type: resource, name: demo_tariffs }
 
-  - type: production
+  - type: timeseries
     name: demo
     description: Generated solar production.
     source: { type: demo_production, noise: 0.2 }

@@ -98,16 +98,17 @@ def test_put_that_breaks_a_reference_is_rejected_and_stores_nothing(client: Test
 
 
 def test_a_put_refused_by_the_whole_configuration_quotes_none_of_its_secrets(client: TestClient, tmp_data: Path):
-    """Fine on its own, but the tariff module referencing `day_ahead` takes prices, not production."""
-    production = {
-        "type": "energyid_production",
+    """Fine on its own, but the tariff module referencing `day_ahead` takes prices, not a dataset."""
+    dataset = {
+        "type": "energyid_dataset",
         "record_id": "r",
+        "dataset": "energyProduction",
     }
 
-    r = client.put(f"{RESOURCES}/day_ahead", json={"type": "source", "name": "day_ahead", "value": production})
+    r = client.put(f"{RESOURCES}/day_ahead", json={"type": "source", "name": "day_ahead", "value": dataset})
 
     assert r.status_code == 422
-    assert "holds an energyid_production source" in r.json()["detail"]
+    assert "holds an energyid_dataset source" in r.json()["detail"]
     for value in ("secret-key", "spare-secret"):
         assert value not in r.text
 

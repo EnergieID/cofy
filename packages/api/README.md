@@ -23,7 +23,7 @@ pip install "cofy-api[tariff,entsoe]"
 
 | Module extras | Integration extras |
 |---|---|
-| `tariff`, `production`, `simultaneity`, `directive`, `billing`, `members` | `entsoe`, `energy-cost`, `energyid`, `evo`, `elia`, `ned`, `demo` |
+| `tariff`, `simultaneity`, `directive`, `billing`, `members` | `entsoe`, `energy-cost`, `energyid`, `evo`, `elia`, `ned`, `demo` |
 
 ## Quick start
 
@@ -58,7 +58,6 @@ combinations can be configured.
 TimeseriesSource
 ├── NumericSource           cofy.modules.timeseries
 │   ├── TariffSource        cofy.modules.tariff
-│   ├── ProductionSource    cofy.modules.production
 │   ├── NetVolumeSource     cofy.modules.simultaneity
 │   └── RatioSource         cofy.modules.simultaneity
 ├── EnergyBalanceSource     cofy.modules.timeseries
@@ -78,8 +77,7 @@ class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
 ```
 
 A source gives one `value` per timestamp. Its `unit` and `aggregation` describe that value; each family declares
-them, so a source of your own usually inherits them (a `TariffSource` is in `EUR/MWh` and averages, a
-`ProductionSource` is in `kWh` and sums):
+them, so a source of your own usually inherits them (a `TariffSource` is in `EUR/MWh` and averages):
 
 ```python
 class MyRatioSource(NumericSource, settings=MyRatioSourceSettings):

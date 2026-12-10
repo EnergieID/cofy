@@ -12,7 +12,6 @@ A [module](/docs/concepts/#module) is one thing a community's API can do. A comm
 | --- | --- | --- |
 | [`members`](/docs/modules/members/) | Lists the community's members, verifies their activation codes and serves their contracts | Yes, a member source |
 | [`tariff`](/docs/modules/tariff/) | Serves energy prices as a time series | Yes, a price source |
-| [`production`](/docs/modules/production/) | Serves energy production as a time series | Yes, a production source |
 | [`simultaneity`](/docs/modules/simultaneity/) | Serves how much production is consumed at the same time | Yes, a ratio source |
 | [`directive`](/docs/modules/directive/) | Serves a five-step signal, from `--` to `++`, telling members when to use energy | Yes, a directive source |
 | [`billing`](/docs/modules/billing/) | Calculates energy costs from meter data and a contract | No |
@@ -58,4 +57,4 @@ Every COFY API also serves interactive API documentation at `/docs`, its OpenAPI
 
 ## Time series modules
 
-The `tariff`, `production`, `simultaneity`, `directive` and `timeseries` modules all serve a time series. How to ask them for a period, the formats they serve and how they cache are described once, on the [time series](/docs/modules/timeseries/) page.
+The `tariff`, `simultaneity`, `directive` and `timeseries` modules all serve a time series. How to ask them for a period, the formats they serve and how they cache are described once, on the [time series](/docs/modules/timeseries/) page.

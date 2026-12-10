@@ -1,7 +1,6 @@
 from typing import Literal
 
-from cofy.modules.production import ProductionSource, ProductionSourceSettings
-from cofy.modules.timeseries import Unit
+from cofy.modules.timeseries import Aggregation, TimeseriesKind, TimeseriesSourceSettings, Unit
 
 from .series import DemoSeries, DemoSeriesSettings, pattern_field
 
@@ -34,13 +33,15 @@ PRODUCTION: list[float] = [
 ]
 
 
-class DemoProductionSourceSettings(ProductionSourceSettings, DemoSeriesSettings):
+class DemoProductionSourceSettings(TimeseriesSourceSettings, DemoSeriesSettings):
     type: Literal["demo_production"] = "demo_production"
     pattern: list[float] = pattern_field(PRODUCTION)
 
 
-class DemoProductionSource(DemoSeries, ProductionSource, settings=DemoProductionSourceSettings):
+class DemoProductionSource(DemoSeries, settings=DemoProductionSourceSettings):
     """Generated solar production, for demos."""
 
     default_pattern = PRODUCTION
+    kind = TimeseriesKind.PRODUCTION
     unit = Unit.KWH
+    aggregation = Aggregation.SUM

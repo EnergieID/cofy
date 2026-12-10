@@ -120,12 +120,13 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
                     "type": "source",
                     "name": "wind",
                     "value": {
-                        "type": "energyid_production",
+                        "type": "energyid_dataset",
                         "record_id": "r",
+                        "dataset": "energyProduction",
                     },
                 }
             ],
-            "'wind' holds an energyid_production source, where one of demo_tariff, energy_cost, entsoe_day_ahead is expected",
+            "'wind' holds an energyid_dataset source, where one of demo_tariff, energy_cost, entsoe_day_ahead is expected",
         ),
         (
             [module("tariff", "prices", ref("dynamic"))],
@@ -197,7 +198,7 @@ def test_a_reference_tells_which_kinds_of_resource_it_accepts():
     }
     numeric = directive["$defs"]["DirectiveSourceSettings"]["properties"]["source"]["x-referable"]
     assert numeric["kind"] == "source"
-    assert {"entsoe_day_ahead", "energyid_production", "simultaneity"} <= set(numeric["types"])
+    assert {"entsoe_day_ahead", "energyid_dataset", "simultaneity"} <= set(numeric["types"])
     assert "directive" not in numeric["types"]
 
 
@@ -207,15 +208,16 @@ def test_a_resource_referencing_another_one_fits_where_the_one_it_ends_at_fits()
         "type": "source",
         "name": "wind",
         "value": {
-            "type": "energyid_production",
+            "type": "energyid_dataset",
             "record_id": "r",
+            "dataset": "energyProduction",
         },
     }
     alias = {"type": "source", "name": "alias", "value": ref("prices")}
     prices = {"type": "source", "name": "prices", "value": entsoe()}
 
     CofyAPISettings.model_validate(config([module("tariff", "spot", ref("alias"))], [alias, prices]))
-    with pytest.raises(ValidationError, match="'alias' holds an energyid_production source"):
+    with pytest.raises(ValidationError, match="'alias' holds an energyid_dataset source"):
         CofyAPISettings.model_validate(
             config([module("tariff", "spot", ref("alias"))], [alias | {"value": ref("wind")}, wind])
         )

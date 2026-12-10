@@ -4,9 +4,9 @@ import pytest
 
 from cofy.integrations.demo import DemoEnergyBalanceSource, DemoProductionSource, DemoTariffSource
 from cofy.integrations.demo.demo_tariff import TARIFFS
-from cofy.modules.production import ProductionSource
 from cofy.modules.simultaneity import RatioSource
 from cofy.modules.tariff import TariffSource
+from cofy.modules.timeseries import TimeseriesSource
 from tests.cofy.integrations_context import with_integrations
 
 START = dt.datetime(2026, 3, 2, tzinfo=dt.UTC)
@@ -49,7 +49,7 @@ async def test_reports_its_unit():
     ("family", "type_"),
     [
         (TariffSource, "demo_tariff"),
-        (ProductionSource, "demo_production"),
+        (TimeseriesSource, "demo_production"),
         (RatioSource, "demo_ratio"),
     ],
 )

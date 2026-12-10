@@ -31,9 +31,6 @@ billing = [
     "energy-cost>=0.9.0,<0.10",
     "pandas>=2.2.0"
 ]
-production = [
-    "cofy-api[timeseries]",
-]
 members = [
     "energy-cost>=0.9.0,<0.10",
 ]
@@ -56,7 +53,7 @@ energy-cost = [
     "pandas>=2.2.0"
 ]
 energyid = [
-    "cofy-api[production]",
+    "cofy-api[timeseries]",
     "polars>=1.38.1",
     "requests>=2.32.0",
 ]
@@ -77,11 +74,11 @@ ned = [
     "polars>=1.38.1",
 ]
 demo = [
-    "cofy-api[tariff,production,directive,simultaneity,members]",
+    "cofy-api[tariff,directive,simultaneity,members]",
     "polars>=1.38.1",
     "uvicorn[standard]>=0.30.0",
 ]
-all = ["cofy-api[timeseries,tariff,members,production,directive,simultaneity,billing,entsoe,energy-cost,energyid,evo,elia,ned,demo]"]
+all = ["cofy-api[timeseries,tariff,members,directive,simultaneity,billing,entsoe,energy-cost,energyid,evo,elia,ned,demo]"]
 
 [project.urls]
 Source = "https://github.com/EnergieID/cofy"

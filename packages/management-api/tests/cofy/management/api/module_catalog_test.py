@@ -49,7 +49,7 @@ def _by_type(catalog: list[dict], type_name: str) -> dict:
 
 def test_lists_the_installed_module_types(catalog: list[dict]):
     types = {entry["type"] for entry in catalog}
-    assert {"billing", "tariff", "timeseries", "members", "production", "directive"} <= types
+    assert {"billing", "tariff", "timeseries", "members", "directive", "simultaneity"} <= types
 
 
 def test_excludes_abstract_module_types(catalog: list[dict]):

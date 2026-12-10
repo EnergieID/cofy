@@ -10,9 +10,9 @@ from cofy.integrations.energy_cost import EnergyCostTariffSource
 from cofy.modules.billing.module import BillingModule
 from cofy.modules.directive import DirectiveModule, DirectiveSource, DynamicBoundaryDirectiveSource
 from cofy.modules.members import MembersFileSource, MembersModule
-from cofy.modules.production import ProductionModule
 from cofy.modules.simultaneity import SimultaneityModule
 from cofy.modules.tariff import KiwattFormat, TariffModule
+from cofy.modules.timeseries import TimeseriesModule
 from demo_cofy_api.members.load_from_csv import example_load_members_from_file
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -24,7 +24,7 @@ cofy = CofyAPI(auth=TokenAuth([TokenInfo(name="demo", description="Demo User", k
 demo_tariffs = DemoTariffSource(noise=0.1)
 cofy.register_module(TariffModule(source=demo_tariffs, name="demo", description="Generated day-ahead tariffs."))
 cofy.register_module(
-    ProductionModule(source=DemoProductionSource(noise=0.2), name="demo", description="Generated solar production.")
+    TimeseriesModule(source=DemoProductionSource(noise=0.2), name="demo", description="Generated solar production.")
 )
 cofy.register_module(
     SimultaneityModule(source=DemoRatioSource(noise=0.1), name="demo", description="Generated simultaneity.")
