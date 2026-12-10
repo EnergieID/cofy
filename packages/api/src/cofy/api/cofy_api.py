@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, model_validator
+from starlette.middleware.cors import CORSMiddleware
 
 from .docs_router import DocsRouter
 from .errors import EXCEPTION_HANDLERS
@@ -79,6 +80,14 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
         super().__init__(**(DEFAULT_ARGS | kwargs))
         self.revision = revision
         self.add_middleware(RedactQueryToken)
+        # Any website holding a token may call the API from a browser. Tokens travel in the Authorization
+        # header or a query parameter, never in cookies, so a wildcard origin exposes no credentials.
+        self.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
         self._modules: list[Module] = []
         self.include_router(DocsRouter(self.openapi))
         self.add_route("/health", self.health_check, methods=["GET"])
