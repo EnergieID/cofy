@@ -553,15 +553,15 @@ def test_specialized_sources_declare_their_kind():
     assert module.tag["x-kind"] == "production"
 
 
-def test_json_format_is_rebuilt_for_the_columns_a_response_actually_has():
-    """A source whose columns change after a fetch (e.g. multi-series) must not crash the JSON format."""
+def test_multicolumn_source_is_served_with_its_declared_columns():
+    """A source declaring multiple columns upfront gets a JSON format built for them at module init."""
     import datetime as dt
 
     import polars as pl
 
     from cofy.modules.timeseries import Timeseries, TimeseriesColumn
 
-    class DynamicColumnsSource(DummyTimeseriesSource):
+    class MultiColumnSource(DummyTimeseriesSource):
         @property
         def columns(self):
             return [
@@ -580,7 +580,7 @@ def test_json_format_is_rebuilt_for_the_columns_a_response_actually_has():
             return Timeseries(frame=frame, metadata={"unit": "kWh"})
 
     app = CofyAPI()
-    app.register_module(TimeseriesModule(source=DynamicColumnsSource()))
+    app.register_module(TimeseriesModule(source=MultiColumnSource()))
     client = TestClient(app)
     r = client.get(
         "/timeseries/default/v1",
