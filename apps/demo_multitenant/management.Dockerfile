@@ -19,7 +19,6 @@ RUN cd packages/web-components && npm run build
 COPY apps/management-web/package.json apps/management-web/package-lock.json ./apps/management-web/
 RUN cd apps/management-web && npm ci
 COPY apps/management-web ./apps/management-web
-# The console asks the API at runtime where to log in (its public /auth/config), so no login config is baked in.
 RUN cd apps/management-web && npm run build
 
 # --- API build stage ---

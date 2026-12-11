@@ -17,7 +17,7 @@ export async function fetchOidcProvider(baseUrl: string, fetchFn: typeof globalT
 export interface OidcSessionOptions {
   /** The identity provider's issuer URL, where its discovery document lives. */
   authority: string;
-  /** The public client's id at the provider, one that requires PKCE and allows the refresh token grant. */
+  /** The public client's id at the provider, one that requires PKCE. */
   clientId: string;
   /**
    * Where the provider sends the browser back after a login; the page the console is on, with `auth/callback`
