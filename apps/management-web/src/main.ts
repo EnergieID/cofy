@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/page/page.js";
 import type WaPage from "@awesome.me/webawesome/dist/components/page/page.js";
 
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
+import { CofyStore } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import {
   ThemeState,
@@ -55,11 +55,11 @@ const BASE = "/console";
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
 
-// The login session for this browser: the identity provider and public client the API's public login config
-// reports, with PKCE - the client the API takes tokens from. Finished first when the provider has just sent the
-// browser back from a login. In development the dev server proxies /auth to the API, so this is the local one
-// from `task dev-idp`.
-const oidc = await OidcSession.create({
+// The store against the API, logged in at the identity provider the API's public login config reports, as a
+// public client with PKCE - the client the API takes tokens from. Finished first when the provider has just
+// sent the browser back from a login. In development the dev server proxies /auth to the API, so this is the
+// local one from `task dev-idp`.
+const store = await CofyStore.create({
   apiPath: "",
   redirectUri: `${window.location.origin}${BASE}/auth/callback`,
 });
@@ -197,15 +197,8 @@ export class CofyApp extends LitElement {
     `,
   ];
 
-  // Every request carries the login's access token; one turned away for want of a login sends the browser off to
-  // log in at the identity provider, coming back here.
-  private readonly api: ApiClient = new ApiClient({
-    accessToken: () => oidc.accessToken(),
-    onUnauthenticated: (): void => this.cofy.session.login(),
-  });
-
   @provide({ context: cofyStoreContext })
-  public cofy = new CofyStore(this.api, oidc);
+  public cofy = store;
 
   @provide({ context: i18nContext })
   public i18n = i18n;

@@ -1,5 +1,5 @@
-import type { ApiClient } from "../api-client.js";
-import type { OidcSession } from "../auth/oidc-session.js";
+import { ApiClient } from "../api-client.js";
+import { OidcSession } from "../auth/oidc-session.js";
 import { CatalogStore } from "../stores/catalog-store.js";
 import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
@@ -14,6 +14,20 @@ import { TokenStore } from "../stores/token-store.js";
 import { TypeAvailabilityStore } from "../stores/type-availability-store.js";
 import type { Cache } from "./cache.js";
 
+/** How to reach the management API and log in for it, for {@link CofyStore.create}. */
+export interface CofyStoreOptions {
+  /**
+   * Where the management API is; its public `/auth/config` says at which identity provider, as which public
+   * client, to log in - the one the API takes access tokens from. The page's own origin when empty.
+   */
+  apiPath: string;
+  /**
+   * Where the provider sends the browser back after a login; the page the app is on, with `auth/callback`
+   * appended, by default.
+   */
+  redirectUri?: string;
+}
+
 /**
  * Every store of the management API, against one client.
  *
@@ -21,6 +35,21 @@ import type { Cache } from "./cache.js";
  * decided here, in one place.
  */
 export class CofyStore {
+  /**
+   * A store against the management API at *options.apiPath*, logged in at the identity provider that API's
+   * public login config reports, as a public client with PKCE: the login session is the API client's own -
+   * there is no other way in.
+   */
+  public static async create(options: CofyStoreOptions): Promise<CofyStore> {
+    const oidc = await OidcSession.create({ apiPath: options.apiPath, redirectUri: options.redirectUri });
+    const api = new ApiClient({
+      baseUrl: options.apiPath,
+      accessToken: () => oidc.accessToken(),
+      onUnauthenticated: () => void oidc.login(),
+    });
+    return new CofyStore(api, oidc);
+  }
+
   public readonly session: SessionStore;
   public readonly communities: CommunityStore;
   public readonly status: CommunityStatusStore;

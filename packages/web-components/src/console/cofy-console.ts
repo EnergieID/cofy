@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
+import { CofyStore } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import type { Resource } from "i18next";
 
@@ -127,18 +127,12 @@ export class CofyConsole extends LitElement {
   /** The console's own state, from its attributes, replacing any earlier one. */
   private async makeState(): Promise<void> {
     this.unfollow();
-    // The console's own login, with PKCE as a public client at the identity provider the API's public login
-    // config reports.
-    const oidc = await OidcSession.create({
+    // The store against the API, logged in with PKCE at the identity provider the API's public login config
+    // reports.
+    const store = await CofyStore.create({
       apiPath: this.apiPath,
       redirectUri: new URL(`${this.basePath}/auth/callback`, window.location.href).href,
     });
-    const api = new ApiClient({
-      baseUrl: this.apiPath,
-      accessToken: (): Promise<string | undefined> => oidc.accessToken(),
-      onUnauthenticated: (): void => void oidc.login(),
-    });
-    const store = new CofyStore(api, oidc);
     const i18n = createI18n({
       language: this.lang || document.documentElement.lang || undefined,
       overrides: this.translations,
