@@ -6,14 +6,14 @@ const managerOptions: unknown[] = [];
 
 vi.mock("oidc-client-ts", () => ({
   // A plain function, so `new UserManager(...)` works.
-  UserManager: function (this: unknown, options: unknown) {
+  UserManager: function (this: unknown, options: unknown): object {
     managerOptions.push(options);
     return {
       signinRedirectCallback,
       removeUser,
-      getUser: vi.fn(async () => null),
-      signinRedirect: vi.fn(async () => {}),
-      signoutRedirect: vi.fn(async () => {}),
+      getUser: vi.fn((): Promise<null> => Promise.resolve(null)),
+      signinRedirect: vi.fn((): Promise<void> => Promise.resolve()),
+      signoutRedirect: vi.fn((): Promise<void> => Promise.resolve()),
     };
   },
 }));
@@ -28,9 +28,9 @@ beforeEach(() => {
   fetched = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
-      fetched.push(String(input));
-      return Response.json(PROVIDER);
+    vi.fn((input: RequestInfo | URL): Promise<Response> => {
+      fetched.push(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      return Promise.resolve(Response.json(PROVIDER));
     }),
   );
   managerOptions.length = 0;

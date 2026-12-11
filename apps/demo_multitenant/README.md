@@ -76,6 +76,18 @@ It logs in through `task dev-idp` too, which is why it runs on the host network:
 and the browser must reach the identity provider at the same address. Run
 `task demo-multitenant-runner` beside it for the communities' APIs.
 
+## Testing the containers
+
+```sh
+task demo-multitenant-e2e
+```
+
+Builds both images, runs them beside the dev identity provider exactly as CI does
+(`.github/workflows/test-container-management.yml` calls the same script,
+`scripts/e2e.sh`), and checks them from `tests/`: an API smoke test (standard library only, so
+`python3 tests/test_smoke.py http://localhost:8080` also works against any running instance) and a
+real browser login through the identity provider (`tests/test_login.py`, Playwright).
+
 In the management image, `/data` is where the users live and `/communities` where the community
 configs do; the runner image only reads `/communities`. Both are mounted in from the host - here
 the demo's own `.data/management` and `.data/communities`. The images bring no data of their own

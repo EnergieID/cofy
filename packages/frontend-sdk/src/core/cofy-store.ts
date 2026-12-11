@@ -43,8 +43,8 @@ export class CofyStore {
     const oidc = await OidcSession.create({ apiPath, redirectUri: options.redirectUri });
     const api = new ApiClient({
       baseUrl: apiPath,
-      accessToken: () => oidc.accessToken(),
-      onUnauthenticated: () => void oidc.login(),
+      accessToken: (): Promise<string | undefined> => oidc.accessToken(),
+      onUnauthenticated: (): void => void oidc.login(),
     });
     return new CofyStore(api, oidc);
   }
