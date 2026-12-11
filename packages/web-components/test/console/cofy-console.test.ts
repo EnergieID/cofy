@@ -1,4 +1,4 @@
-import { ApiClient, CofyStore, SessionStore, type Me } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, OidcSession, type Me } from "@cofy/frontend-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CofyConsole, type ConsoleMenuItem } from "../../src/console/cofy-console.js";
@@ -37,8 +37,9 @@ function serve(me: Me | null): void {
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(new URL(input.toString(), "http://localhost"), init);
     authorizations.push(request.headers.get("Authorization"));
+    const path = new URL(request.url).pathname;
     if (me === null) return Promise.resolve(Response.json({ title: "Not logged in" }, { status: 401 }));
-    return Promise.resolve(answer(new URL(request.url).pathname, me));
+    return Promise.resolve(answer(path, me));
   });
 }
 
@@ -50,11 +51,29 @@ function answer(path: string, me: Me): Response {
     return Response.json([]);
 }
 
+/** The console's login at the identity provider, stood in for: its access token, or none when *me* is null. */
+let login: ReturnType<typeof vi.fn>;
+function stubLogin(me: Me | null): void {
+  login = vi.fn(async () => {});
+  vi.spyOn(OidcSession, "create").mockResolvedValue({
+    accessToken: () => Promise.resolve(me === null ? undefined : "the-logins-token"),
+    login,
+    logout: vi.fn(async () => {}),
+  } as unknown as OidcSession);
+}
+
 /** The console for community "foo", under `/w/1/cofy`, once it has rendered what it knows. */
 async function embedded(me: Me | null = EDITOR, attributes: Partial<CofyConsole> = {}): Promise<CofyConsole> {
   serve(me);
-  const element = Object.assign(new CofyConsole(), { community: "foo", basePath: "/w/1/cofy", apiPath: API }, attributes);
+  stubLogin(me);
+  const element = Object.assign(new CofyConsole(), {
+    community: "foo",
+    basePath: "/w/1/cofy",
+    apiPath: API,
+  }, attributes);
   document.body.append(element);
+  await settled(element);
+  await vi.waitFor(() => expect(element.state).toBeDefined());
   await settled(element);
   return element;
 }
@@ -236,45 +255,18 @@ describe("cofy-console", () => {
     expect(element.shadowRoot!.querySelector<CofyElement>("cofy-integrations-page")!.i18n).toBe(dutch);
   });
 
-  it("sends the host's access token with every request", async () => {
-    await embedded(EDITOR, { accessToken: (): string => "the-hosts-token" });
+  it("sends its login's access token with every request", async () => {
+    await embedded(EDITOR);
 
     expect(authorizations.length).toBeGreaterThan(0);
-    expect(authorizations.every((header) => header === "Bearer the-hosts-token")).toBe(true);
+    expect(authorizations.every((header) => header === "Bearer the-logins-token")).toBe(true);
   });
 
-  it("asks the host for a new token rather than logging in itself when it no longer holds", async () => {
-    const login = vi.spyOn(SessionStore.prototype, "login").mockImplementation(() => undefined);
-    const asked: Event[] = [];
-    document.addEventListener("cofy-unauthenticated", (event) => asked.push(event), { once: true });
+  it("logs in again when its token no longer holds", async () => {
+    const element = await embedded(null);
 
-    const element = await embedded(null, { accessToken: (): string => "an-expired-token" });
-
-    expect(asked).toHaveLength(1);
-    expect(login).not.toHaveBeenCalled();
+    expect(login).toHaveBeenCalled();
     expect(element.shadowRoot!.querySelector("main")).toBeNull();
-  });
-
-  it("leaves logging in to the host without a token as well", async () => {
-    const login = vi.spyOn(SessionStore.prototype, "login").mockImplementation(() => undefined);
-    const asked: Event[] = [];
-    document.addEventListener("cofy-unauthenticated", (event) => asked.push(event), { once: true });
-
-    await embedded(null);
-
-    expect(asked).toHaveLength(1);
-    expect(login).not.toHaveBeenCalled();
-  });
-
-  it("starts over with the token the host sets again, once it has renewed its login", async () => {
-    const element = await embedded(null, { accessToken: (): string => "an-expired-token" });
-    serve(EDITOR);
-
-    element.accessToken = (): string => "a-renewed-token";
-    await settled(element);
-
-    expect(element.shadowRoot!.querySelector("main")).not.toBeNull();
-    expect(authorizations).toContain("Bearer a-renewed-token");
   });
 
   describe("without a community", () => {

@@ -1,4 +1,5 @@
-import type { ApiClient } from "../api-client.js";
+import { ApiClient } from "../api-client.js";
+import { OidcSession } from "../auth/oidc-session.js";
 import { CatalogStore } from "../stores/catalog-store.js";
 import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
@@ -13,6 +14,19 @@ import { TokenStore } from "../stores/token-store.js";
 import { TypeAvailabilityStore } from "../stores/type-availability-store.js";
 import type { Cache } from "./cache.js";
 
+/** How to reach the management API and log in for it, for {@link CofyStore.create}. */
+export interface CofyStoreOptions {
+  /**
+   * Where the management API is; its public `/auth/config` says where to log in. The page's own origin by default.
+   */
+  apiPath?: string;
+  /**
+   * Where the provider sends the browser back after a login; the page the app is on, with `auth/callback`
+   * appended, by default.
+   */
+  redirectUri?: string;
+}
+
 /**
  * Every store of the management API, against one client.
  *
@@ -20,6 +34,21 @@ import type { Cache } from "./cache.js";
  * decided here, in one place.
  */
 export class CofyStore {
+  /**
+   * A store against the management API at *options.apiPath*, logged in as its public `/auth/config` reports -
+   * the login session is the API client's own, there is no other way in.
+   */
+  public static async create(options: CofyStoreOptions): Promise<CofyStore> {
+    const apiPath = options.apiPath ?? "";
+    const oidc = await OidcSession.create({ apiPath, redirectUri: options.redirectUri });
+    const api = new ApiClient({
+      baseUrl: apiPath,
+      accessToken: (): Promise<string | undefined> => oidc.accessToken(),
+      onUnauthenticated: (): void => void oidc.login(),
+    });
+    return new CofyStore(api, oidc);
+  }
+
   public readonly session: SessionStore;
   public readonly communities: CommunityStore;
   public readonly status: CommunityStatusStore;
@@ -35,8 +64,8 @@ export class CofyStore {
   public readonly tokens: TokenStore;
   public readonly grants: GrantStore;
 
-  public constructor(api: ApiClient, location: Location = window.location) {
-    this.session = new SessionStore(api, location);
+  public constructor(api: ApiClient, oidc?: OidcSession) {
+    this.session = new SessionStore(api, oidc);
     this.status = new CommunityStatusStore(api);
 
     // What a community may configure follows from the availability of each type, which a module or resource may

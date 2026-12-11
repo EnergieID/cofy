@@ -12,7 +12,7 @@ export interface ApiClientOptions {
   headers?: Record<string, string>;
   /**
    * The access token to send, as `Authorization: Bearer`, asked for before every request so a renewed one is used; none
-   * when it gives nothing. For an app embedding the console, which logs its users in at COFY's identity provider.
+   * when it gives nothing - the console's login at COFY's identity provider.
    */
   accessToken?: () => string | undefined | Promise<string | undefined>;
   /** Called when a request is turned away for want of a login, before the failure is thrown. */

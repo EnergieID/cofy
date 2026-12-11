@@ -43,10 +43,9 @@ def test_no_console_mount_without_static_dir(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_does_not_start_without_login_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("COFY_MANAGEMENT_OIDC_CLIENT_SECRET")
-    monkeypatch.setenv("COFY_MANAGEMENT_SESSION_LIFETIME", "P1M")
+    monkeypatch.delenv("COFY_MANAGEMENT_OIDC_ISSUER")
 
-    with pytest.raises(RuntimeError, match="COFY_MANAGEMENT_OIDC_CLIENT_SECRET, COFY_MANAGEMENT_SESSION_LIFETIME"):
+    with pytest.raises(RuntimeError, match="COFY_MANAGEMENT_OIDC_ISSUER"):
         _import_main(monkeypatch, None)
 
 

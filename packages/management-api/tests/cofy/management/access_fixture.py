@@ -11,13 +11,7 @@ from cofy.management.auth.user import Client, Principal, User, current_principal
 
 ISSUER = "https://identity.example"
 
-OIDC_CONFIG = OidcConfig(
-    issuer=ISSUER,
-    client_id="cofy-management",
-    client_secret="client-secret",
-    session_secret="session-secret",
-    secure_cookies=False,
-)
+OIDC_CONFIG = OidcConfig(issuer=ISSUER)
 
 
 def identity(name: str) -> Identity:

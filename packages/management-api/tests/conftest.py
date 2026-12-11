@@ -11,8 +11,5 @@ from cofy.api import generate_keypair
 os.environ.setdefault("COFY_MANAGEMENT_DATA_DIR", tempfile.mkdtemp(prefix="cofy-management-tests-"))
 os.environ.setdefault("COFY_MANAGEMENT_COMMUNITIES_DIR", tempfile.mkdtemp(prefix="cofy-management-communities-"))
 os.environ.setdefault("COFY_MANAGEMENT_OIDC_ISSUER", "https://identity.example")
-os.environ.setdefault("COFY_MANAGEMENT_OIDC_CLIENT_ID", "cofy-management")
-os.environ.setdefault("COFY_MANAGEMENT_OIDC_CLIENT_SECRET", "client-secret")
-os.environ.setdefault("COFY_MANAGEMENT_SESSION_SECRET", "session-secret")
 os.environ.setdefault("COFY_MANAGEMENT_COMMUNITIES_URL", "https://cofy.example/communities")
 os.environ.setdefault("COFY_MANAGEMENT_SECRETS_ENCRYPTION_KEY", generate_keypair()[1])

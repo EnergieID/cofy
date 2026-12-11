@@ -1,5 +1,6 @@
 export { asProblem, ProblemError, type ProblemDetails, type ProblemErrorEntry } from "./errors.js";
 export { ApiClient, type ApiClientOptions } from "./api-client.js";
+export { OidcSession, type OidcSessionOptions } from "./auth/oidc-session.js";
 export {
   integrationName,
   moduleKey,
@@ -38,7 +39,7 @@ export {
 export { narrowToInstance, validate, type JsonSchema, type ValidationIssue } from "./validation.js";
 export { Cache } from "./core/cache.js";
 export { Collection, ReadonlyCollection, type Change } from "./core/collection.js";
-export { CofyStore } from "./core/cofy-store.js";
+export { CofyStore, type CofyStoreOptions } from "./core/cofy-store.js";
 export { CommunityStore } from "./stores/community-store.js";
 export { CommunityStatusStore } from "./stores/community-status-store.js";
 export { IntegrationStatusStore } from "./stores/integration-status-store.js";
