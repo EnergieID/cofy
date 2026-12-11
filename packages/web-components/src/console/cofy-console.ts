@@ -127,8 +127,6 @@ export class CofyConsole extends LitElement {
   /** The console's own state, from its attributes, replacing any earlier one. */
   private async makeState(): Promise<void> {
     this.unfollow();
-    // The store against the API, logged in with PKCE at the identity provider the API's public login config
-    // reports.
     const store = await CofyStore.create({
       apiPath: this.apiPath,
       redirectUri: new URL(`${this.basePath}/auth/callback`, window.location.href).href,

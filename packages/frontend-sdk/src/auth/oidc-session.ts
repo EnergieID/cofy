@@ -17,9 +17,9 @@ async function fetchOidcProvider(apiPath: string): Promise<OidcProvider> {
 export interface OidcSessionOptions {
   /**
    * Where the management API is; its public `/auth/config` says at which identity provider, as which public
-   * client, to log in - the one the API takes access tokens from. The page's own origin when empty.
+   * client, to log in - the one the API takes access tokens from. The page's own origin by default.
    */
-  apiPath: string;
+  apiPath?: string;
   /**
    * Where the provider sends the browser back after a login; the page the console is on, with `auth/callback`
    * appended, by default.
@@ -49,7 +49,7 @@ export class OidcSession {
    */
   public static async create(options: OidcSessionOptions, location: Location = window.location): Promise<OidcSession> {
     const redirectUri = options.redirectUri ?? new URL("auth/callback", location.href).href;
-    const provider = await fetchOidcProvider(options.apiPath);
+    const provider = await fetchOidcProvider(options.apiPath ?? "");
     const manager = new UserManager({
       authority: provider.oidc_authority,
       client_id: provider.oidc_client_id,

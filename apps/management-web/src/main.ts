@@ -55,14 +55,8 @@ const BASE = "/console";
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
 
-// The store against the API, logged in at the identity provider the API's public login config reports, as a
-// public client with PKCE - the client the API takes tokens from. Finished first when the provider has just
-// sent the browser back from a login. In development the dev server proxies /auth to the API, so this is the
-// local one from `task dev-idp`.
-const store = await CofyStore.create({
-  apiPath: "",
-  redirectUri: `${window.location.origin}${BASE}/auth/callback`,
-});
+// The store against the API on this origin, logged in as the API's public login config reports.
+const store = await CofyStore.create({ redirectUri: `${window.location.origin}${BASE}/auth/callback` });
 
 /**
  * The console shell: the header and the menu around `<cofy-console>`, which shows the pages - as it does embedded in

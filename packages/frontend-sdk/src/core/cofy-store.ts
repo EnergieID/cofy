@@ -17,10 +17,9 @@ import type { Cache } from "./cache.js";
 /** How to reach the management API and log in for it, for {@link CofyStore.create}. */
 export interface CofyStoreOptions {
   /**
-   * Where the management API is; its public `/auth/config` says at which identity provider, as which public
-   * client, to log in - the one the API takes access tokens from. The page's own origin when empty.
+   * Where the management API is; its public `/auth/config` says where to log in. The page's own origin by default.
    */
-  apiPath: string;
+  apiPath?: string;
   /**
    * Where the provider sends the browser back after a login; the page the app is on, with `auth/callback`
    * appended, by default.
@@ -36,14 +35,14 @@ export interface CofyStoreOptions {
  */
 export class CofyStore {
   /**
-   * A store against the management API at *options.apiPath*, logged in at the identity provider that API's
-   * public login config reports, as a public client with PKCE: the login session is the API client's own -
-   * there is no other way in.
+   * A store against the management API at *options.apiPath*, logged in as its public `/auth/config` reports -
+   * the login session is the API client's own, there is no other way in.
    */
   public static async create(options: CofyStoreOptions): Promise<CofyStore> {
-    const oidc = await OidcSession.create({ apiPath: options.apiPath, redirectUri: options.redirectUri });
+    const apiPath = options.apiPath ?? "";
+    const oidc = await OidcSession.create({ apiPath, redirectUri: options.redirectUri });
     const api = new ApiClient({
-      baseUrl: options.apiPath,
+      baseUrl: apiPath,
       accessToken: () => oidc.accessToken(),
       onUnauthenticated: () => void oidc.login(),
     });
