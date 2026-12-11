@@ -82,4 +82,4 @@ curl -sSf http://localhost:8001/demo/health | grep -q '"status":"ok"'
 env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests playwright install --with-deps chromium \
     || env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests playwright install chromium
 
-E2E_API_URL=http://localhost:8080 env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests --directory apps/demo_multitenant/tests pytest -q
+E2E_API_URL=http://localhost:8080 E2E_RUNNER_URL=http://localhost:8001 env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests --directory apps/demo_multitenant/tests pytest -q

@@ -84,9 +84,9 @@ task demo-multitenant-e2e
 
 Builds both images, runs them beside the dev identity provider exactly as CI does
 (`.github/workflows/test-container-management.yml` calls the same script,
-`scripts/e2e.sh`), and checks them from `tests/`: an API smoke test (standard library only, so
-`python3 tests/test_smoke.py http://localhost:8080` also works against any running instance) and a
-real browser login through the identity provider (`tests/test_login.py`, Playwright).
+`scripts/e2e.sh`), and checks them from `tests/`: an unauthenticated smoke test (standard library only,
+so `python3 tests/test_smoke.py http://localhost:8080` also works against any running instance) and real
+browser logins through the identity provider as `admin` and `nobody` (`tests/test_login.py`, Playwright).
 
 In the management image, `/data` is where the users live and `/communities` where the community
 configs do; the runner image only reads `/communities`. Both are mounted in from the host - here

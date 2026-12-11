@@ -10,12 +10,3 @@ users:
   - email: demo-editor@example.com
     grants:
       demo: community_editor
-# API keys for the container e2e test's smoke check (`tests/test_smoke.py`), which cannot drive a browser login.
-clients:
-  - name: smoke
-    hash: sha256:671a65d7cd34f93685a450b5d860b9b8bc74dd9d39c22a57dcffde6de064f189
-    grants:
-      demo: community_admin
-      empty: community_admin
-  - name: smoke-nobody
-    hash: sha256:fd7b18dbe0f30ffcebb35718d86c2f5ed53d6a46827ad3b79b07ed4ac783ddc0
