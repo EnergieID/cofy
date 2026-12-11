@@ -144,7 +144,7 @@ tasks:
   demo-multitenant-web:
     desc: Run the management console locally (expects `task demo-multitenant-api` on :8000)
     cmds:
-      - bash -c '{{.WITH_NODE}} cd apps/management-web && VITE_OIDC_AUTHORITY=http://localhost:8081 VITE_OIDC_CLIENT_ID=cofy-console npm run dev'
+      - bash -c '{{.WITH_NODE}} cd apps/management-web && npm run dev'
 
   demo-multitenant-docker:
     desc: Build and run the multitenant demo's production Docker image locally

@@ -9,8 +9,9 @@ from fastapi import Depends
 from pydantic import BaseModel, Field
 
 from ..persitance.communities import CommunitiesPersistence
-from ..policies.policy import Policy, PolicyRouter
+from ..policies.policy import PUBLIC, Policy, PolicyRouter
 from .access import Permission
+from .config import OidcConfig
 from .user import Client, Principal, User, current_principal
 
 
@@ -32,11 +33,23 @@ class Me(BaseModel):
     )
 
 
+class OidcProvider(BaseModel):
+    """Where browsers log in, for the console to start its PKCE login there: both values are public."""
+
+    oidc_authority: str = Field(description="The identity provider's issuer URL.")
+    oidc_client_id: str = Field(description="The public client the console logs in as.")
+
+
 class AuthRouter:
-    def __init__(self, communities: CommunitiesPersistence):
+    def __init__(self, config: OidcConfig, communities: CommunitiesPersistence):
+        self._config = config
         self.communities = communities
         self.router = PolicyRouter(subject=None, prefix="/auth", tags=["Authentication"])
+        self.router.add_api_route("/config", self.config, methods=["GET"], rule=PUBLIC, name="auth_config")
         self.router.add_api_route("/me", self.me, methods=["GET"], rule=Policy.authenticated, name="auth_me")
+
+    def config(self) -> OidcProvider:
+        return OidcProvider(oidc_authority=self._config.issuer, oidc_client_id=self._config.client_id)
 
     def me(self, user: Annotated[Principal, Depends(current_principal)]) -> Me:
         slugs: list[str | None] = [None, *(slug for slug, _ in self.communities.all())]

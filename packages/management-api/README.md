@@ -108,7 +108,7 @@ refuses a route without one. One policy covers every subject alike: seeing it ta
 changing it `write`. A subject whose rules differ gets a subclass, as communities do, which only
 a system admin may delete. System admins are let through every rule.
 
-`/auth/me` reports what the person logged in may do, per community, and outside any one community
+`/auth/config` is public and tells browsers where to log in: the issuer and the client id above. `/auth/me` reports what the person logged in may do, per community, and outside any one community
 (`slug: null`), such as creating communities, for a system admin or with a global role. Listing communities takes
 being able to see at least one; anyone else is refused, as for a community they can't see.
 

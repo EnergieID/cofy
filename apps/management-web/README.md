@@ -85,8 +85,8 @@ so the app's pages may live on any site - though the provider must list the app'
 - `base-path` - where the app shows the console: a page of the community lies under it by its path within the
   community, so `/communities/demo/integrations` is `/w/1/cofy/integrations`.
 - `api-path` - where COFY's API is, such as `https://app.cofy.example`; the page's own site when left out.
-- `oidc-authority` - the identity provider the console logs in at, its issuer URL; the one the management API takes tokens from.
-- `oidc-client-id` - the public client it logs in as there, with PKCE; it comes back to `<base-path>/auth/callback`, which the provider must list as a redirect URI.
+- `oidc-authority` - the identity provider the console logs in at, its issuer URL. When left out, the console asks the management API's public `GET <api-path>/auth/config` for it and for the client.
+- `oidc-client-id` - the public client it logs in as there, with PKCE; it comes back to `<base-path>/auth/callback`, which the provider must list as a redirect URI. Also from `/auth/config` when left out.
 - `path` - the page shown, within the community, such as `/integrations`. An app that routes itself sets it.
 - `lang` - the language to show; the page's when left out. What isn't translated falls back to English, string by
   string.

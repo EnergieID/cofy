@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, fetchOidcProvider, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import type { Resource } from "i18next";
 
@@ -61,12 +61,12 @@ export class CofyConsole extends LitElement {
   @property({ attribute: false }) public translations?: Resource;
 
   /**
-   * The identity provider the console logs in at, its issuer URL, where its discovery document lives - the one the
-   * management API takes tokens from.
+   * The identity provider the console logs in at, its issuer URL: the API's own when left out, from its public
+   * `/auth/config`.
    */
   @property({ attribute: "oidc-authority" }) public oidcAuthority?: string;
 
-  /** The public client the console logs in as, at {@link oidcAuthority}: PKCE required, no secret. */
+  /** The public client the console logs in as, at {@link oidcAuthority}: the API's own when left out. */
   @property({ attribute: "oidc-client-id" }) public oidcClientId?: string;
 
   /** The console's state: handed in by a host, or made from the attributes above. */
@@ -136,11 +136,14 @@ export class CofyConsole extends LitElement {
   /** The console's own state, from its attributes, replacing any earlier one. */
   private async makeState(): Promise<void> {
     this.unfollow();
-    if (this.oidcAuthority === undefined || this.oidcClientId === undefined) return;
-    // The console's own login at the identity provider, done with PKCE as a public client.
+    // The console's own login at the identity provider, done with PKCE as a public client: where, from the
+    // attributes when a host sets them, from the API's public login config otherwise.
+    const provider = this.oidcAuthority !== undefined && this.oidcClientId !== undefined
+      ? { oidc_authority: this.oidcAuthority, oidc_client_id: this.oidcClientId }
+      : await fetchOidcProvider(this.apiPath);
     const oidc = await OidcSession.create({
-      authority: this.oidcAuthority,
-      clientId: this.oidcClientId,
+      authority: provider.oidc_authority,
+      clientId: provider.oidc_client_id,
       redirectUri: new URL(`${this.basePath}/auth/callback`, window.location.href).href,
     });
     const api = new ApiClient({

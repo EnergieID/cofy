@@ -19,7 +19,7 @@ from cofy.management.errors import EXCEPTION_HANDLERS
 from cofy.management.persitance.file.communities import FileCommunitiesPersistence
 from cofy.management.persitance.file.users import FileUsersPersistence
 
-from ..access_fixture import OIDC_CONFIG, client_record
+from ..access_fixture import ISSUER, OIDC_CONFIG, client_record
 
 
 @pytest.fixture()
@@ -50,7 +50,7 @@ def client_for(
     install_users(app, users)
     if browser_tokens is not None:
         install_browser_tokens(app, browser_tokens)
-    app.include_router(AuthRouter(FileCommunitiesPersistence(data)).router)
+    app.include_router(AuthRouter(config, FileCommunitiesPersistence(data)).router)
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -61,6 +61,13 @@ def with_client(data: Path) -> None:
 
 
 # ── /auth/me ──────────────────────────────────────────────────────────────
+
+
+def test_the_login_config_is_public(data: Path, monkeypatch: pytest.MonkeyPatch):
+    r = client_for(data, monkeypatch).get("/auth/config")
+
+    assert r.status_code == 200
+    assert r.json() == {"oidc_authority": ISSUER, "oidc_client_id": "cofy-console"}
 
 
 def test_without_a_token_me_is_401(data: Path, monkeypatch: pytest.MonkeyPatch):

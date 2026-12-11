@@ -61,16 +61,9 @@
         throw new Error("No community in the address");
       }
       const base = `/host/${slug}`;
-      // This page is the dev server's stand-in only, never built: the local dev IdP it logs in at, as public
-      // client `cofy-console` (see `task dev-idp`), coming back to this page's own callback address. Production
-      // uses the constants in main.ts instead.
-      Object.assign(console_, {
-        community: slug,
-        basePath: base,
-        path: location.pathname.slice(base.length),
-        oidcAuthority: "http://localhost:8081",
-        oidcClientId: "cofy-console",
-      });
+      // This page is the dev server's stand-in only, never built. The console asks the API where to log in,
+      // which in development the dev server proxies to the local one from `task dev-idp`.
+      Object.assign(console_, { community: slug, basePath: base, path: location.pathname.slice(base.length) });
 
       // The host routes: it follows a navigation the console asks for, and the back button.
       function go(href) {

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auth Config */
+        get: operations["auth_config_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -2860,6 +2877,22 @@ export interface components {
             type?: string | null;
         };
         /**
+         * OidcProvider
+         * @description Where browsers log in, for the console to start its PKCE login there: both values are public.
+         */
+        OidcProvider: {
+            /**
+             * Oidc Authority
+             * @description The identity provider's issuer URL.
+             */
+            oidc_authority: string;
+            /**
+             * Oidc Client Id
+             * @description The public client the console logs in as.
+             */
+            oidc_client_id: string;
+        };
+        /**
          * PeriodicFormula
          * @description A fixed amount charged every period, independent of usage.
          */
@@ -3742,6 +3775,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    auth_config_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcProvider"];
+                };
+            };
+        };
+    };
     auth_me_auth_me_get: {
         parameters: {
             query?: never;

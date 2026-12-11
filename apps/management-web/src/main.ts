@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/page/page.js";
 import type WaPage from "@awesome.me/webawesome/dist/components/page/page.js";
 
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, fetchOidcProvider, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import {
   ThemeState,
@@ -55,16 +55,15 @@ const BASE = "/console";
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
 
-// Where browsers log in: COFY's identity provider, as a public client with PKCE - the client the management API
-// takes tokens from. A deployment builds with its own via VITE_OIDC_AUTHORITY / VITE_OIDC_CLIENT_ID;
-// `task demo-multitenant-web` sets them to the local one from `task dev-idp`.
-const OIDC_AUTHORITY = (import.meta.env.VITE_OIDC_AUTHORITY as string | undefined) ?? "https://identity.energyid.eu";
-const OIDC_CLIENT_ID = (import.meta.env.VITE_OIDC_CLIENT_ID as string | undefined) ?? "cofy-console";
+// Where browsers log in, as the API's public login config reports: its identity provider, as a public client with
+// PKCE - the client the API takes tokens from. In development the dev server proxies /auth to the API, so this is
+// the local one from `task dev-idp`.
+const provider = await fetchOidcProvider("");
 
 // The login session for this browser, finished first when the provider has just sent it back from a login.
 const oidc = await OidcSession.create({
-  authority: OIDC_AUTHORITY,
-  clientId: OIDC_CLIENT_ID,
+  authority: provider.oidc_authority,
+  clientId: provider.oidc_client_id,
   redirectUri: `${window.location.origin}${BASE}/auth/callback`,
 });
 

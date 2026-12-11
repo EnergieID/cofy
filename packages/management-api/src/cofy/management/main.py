@@ -103,7 +103,7 @@ install_browser_tokens(app, BrowserTokens(oidc_config, users))
 # Last, so it runs first, around the console's files too: a host loads `embed.js` from its own pages.
 install_cors(app)
 
-app.include_router(AuthRouter(FileCommunitiesPersistence()).router)
+app.include_router(AuthRouter(oidc_config, FileCommunitiesPersistence()).router)
 app.include_router(CommunitiesRouter(FileCommunitiesPersistence(), grants, allowed_types, community_api).router)
 app.include_router(ModulesRouter(FileModulesPersistence(), allowed).router)
 for family, subject, path, tag in (
