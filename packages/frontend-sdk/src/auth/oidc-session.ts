@@ -1,24 +1,25 @@
 import { UserManager } from "oidc-client-ts";
 
 /** Where browsers log in, as the management API's `/auth/config` reports it: both values are public. */
-export interface OidcProvider {
+interface OidcProvider {
   oidc_authority: string;
   oidc_client_id: string;
 }
 
-/** The login configuration of the management API at *baseUrl* (the page's own origin when empty). */
-export async function fetchOidcProvider(baseUrl: string, fetchFn: typeof globalThis.fetch = globalThis.fetch): Promise<OidcProvider> {
-  const base = baseUrl === "" ? window.location.href : baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  const response = await fetchFn(new URL("auth/config", base).href);
+/** The login configuration of the management API at *apiPath* (the page's own origin when empty). */
+async function fetchOidcProvider(apiPath: string): Promise<OidcProvider> {
+  const base = apiPath === "" ? window.location.href : apiPath.endsWith("/") ? apiPath : `${apiPath}/`;
+  const response = await fetch(new URL("auth/config", base).href);
   if (!response.ok) throw new Error(`The management API's login config could not be read (${response.status})`);
   return (await response.json()) as OidcProvider;
 }
 
 export interface OidcSessionOptions {
-  /** The identity provider's issuer URL, where its discovery document lives. */
-  authority: string;
-  /** The public client's id at the provider, one that requires PKCE. */
-  clientId: string;
+  /**
+   * Where the management API is; its public `/auth/config` says at which identity provider, as which public
+   * client, to log in - the one the API takes access tokens from. The page's own origin when empty.
+   */
+  apiPath: string;
   /**
    * Where the provider sends the browser back after a login; the page the console is on, with `auth/callback`
    * appended, by default.
@@ -48,9 +49,10 @@ export class OidcSession {
    */
   public static async create(options: OidcSessionOptions, location: Location = window.location): Promise<OidcSession> {
     const redirectUri = options.redirectUri ?? new URL("auth/callback", location.href).href;
+    const provider = await fetchOidcProvider(options.apiPath);
     const manager = new UserManager({
-      authority: options.authority,
-      client_id: options.clientId,
+      authority: provider.oidc_authority,
+      client_id: provider.oidc_client_id,
       redirect_uri: redirectUri,
       response_type: "code",
       scope: options.scope ?? "openid profile email",

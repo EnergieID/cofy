@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/page/page.js";
 import type WaPage from "@awesome.me/webawesome/dist/components/page/page.js";
 
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore, fetchOidcProvider, OidcSession } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import {
   ThemeState,
@@ -55,15 +55,12 @@ const BASE = "/console";
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
 
-// Where browsers log in, as the API's public login config reports: its identity provider, as a public client with
-// PKCE - the client the API takes tokens from. In development the dev server proxies /auth to the API, so this is
-// the local one from `task dev-idp`.
-const provider = await fetchOidcProvider("");
-
-// The login session for this browser, finished first when the provider has just sent it back from a login.
+// The login session for this browser: the identity provider and public client the API's public login config
+// reports, with PKCE - the client the API takes tokens from. Finished first when the provider has just sent the
+// browser back from a login. In development the dev server proxies /auth to the API, so this is the local one
+// from `task dev-idp`.
 const oidc = await OidcSession.create({
-  authority: provider.oidc_authority,
-  clientId: provider.oidc_client_id,
+  apiPath: "",
   redirectUri: `${window.location.origin}${BASE}/auth/callback`,
 });
 

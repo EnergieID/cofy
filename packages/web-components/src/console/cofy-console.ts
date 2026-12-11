@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import { ApiClient, CofyStore, fetchOidcProvider, OidcSession } from "@cofy/frontend-sdk";
+import { ApiClient, CofyStore, OidcSession } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import type { Resource } from "i18next";
 
@@ -26,9 +26,9 @@ export type { ConsoleMenuItem } from "./states/console-state.js";
  * makes from its attributes, once it has rendered.
  *
  * The console's pages lie under *base-path* on the host's site, and it asks the host to go elsewhere with a
- * `cofy-navigate` event (see `HostLocation`). COFY's API is at *api-path*. The console logs in itself at
- * *oidc-authority* as client *oidc-client-id*, with PKCE, and sends the access token with every request; without a
- * login that holds, it shows nothing and logs in again.
+ * `cofy-navigate` event (see `HostLocation`). COFY's API is at *api-path*. The console logs in itself, with PKCE
+ * at the identity provider the API's public login config reports, and sends the access token with every request;
+ * without a login that holds, it shows nothing and logs in again.
  */
 @customElement("cofy-console")
 export class CofyConsole extends LitElement {
@@ -59,15 +59,6 @@ export class CofyConsole extends LitElement {
 
   /** Strings replacing the console's own, key by key, by language and namespace (`console` or `components`). */
   @property({ attribute: false }) public translations?: Resource;
-
-  /**
-   * The identity provider the console logs in at, its issuer URL: the API's own when left out, from its public
-   * `/auth/config`.
-   */
-  @property({ attribute: "oidc-authority" }) public oidcAuthority?: string;
-
-  /** The public client the console logs in as, at {@link oidcAuthority}: the API's own when left out. */
-  @property({ attribute: "oidc-client-id" }) public oidcClientId?: string;
 
   /** The console's state: handed in by a host, or made from the attributes above. */
   @property({ attribute: false }) public state?: ConsoleState;
@@ -102,7 +93,7 @@ export class CofyConsole extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     const attributes = (
-      ["community", "basePath", "apiPath", "oidcAuthority", "oidcClientId"] as const
+      ["community", "basePath", "apiPath"] as const
     ).some((name) => changed.has(name));
     if (changed.has("state") && this.state !== this.own) this.adopt();
     else if (attributes && (this.state === undefined || this.state === this.own)) void this.makeState();
@@ -136,14 +127,10 @@ export class CofyConsole extends LitElement {
   /** The console's own state, from its attributes, replacing any earlier one. */
   private async makeState(): Promise<void> {
     this.unfollow();
-    // The console's own login at the identity provider, done with PKCE as a public client: where, from the
-    // attributes when a host sets them, from the API's public login config otherwise.
-    const provider = this.oidcAuthority !== undefined && this.oidcClientId !== undefined
-      ? { oidc_authority: this.oidcAuthority, oidc_client_id: this.oidcClientId }
-      : await fetchOidcProvider(this.apiPath);
+    // The console's own login, with PKCE as a public client at the identity provider the API's public login
+    // config reports.
     const oidc = await OidcSession.create({
-      authority: provider.oidc_authority,
-      clientId: provider.oidc_client_id,
+      apiPath: this.apiPath,
       redirectUri: new URL(`${this.basePath}/auth/callback`, window.location.href).href,
     });
     const api = new ApiClient({

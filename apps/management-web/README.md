@@ -68,25 +68,21 @@ console from COFY's site:
   community="demo"
   base-path="/w/1/cofy"
   api-path="https://app.cofy.example"
-  oidc-authority="https://identity.example"
-  oidc-client-id="cofy-console"
   lang="nl"
 ></cofy-console>
 ```
 
-It sends the login's access token with every request. Without a login that holds, the console shows nothing and
-logs in again. The management API takes those tokens because they were issued to its `cofy-console` client (see
-[its README](../../packages/management-api/README.md#logging-in)); the API answers `Access-Control-Allow-Origin: *`,
-so the app's pages may live on any site - though the provider must list the app's fixed callback address
-`<origin><base-path>/auth/callback` as a redirect URI of the client.
+The console logs in at the identity provider the management API's public `/auth/config` reports, as the public
+client it names, and sends the login's access token with every request. Without a login that holds, it shows
+nothing and logs in again. The API answers `Access-Control-Allow-Origin: *`, so the app's pages may live on any
+site - though the provider must list the app's fixed callback address `<origin><base-path>/auth/callback` as a
+redirect URI of that client (see [the API's README](../../packages/management-api/README.md#logging-in)).
 
 - `community` - the community shown, by slug. Without one, every page is, by its whole path, as in the console's
   own shell.
 - `base-path` - where the app shows the console: a page of the community lies under it by its path within the
   community, so `/communities/demo/integrations` is `/w/1/cofy/integrations`.
 - `api-path` - where COFY's API is, such as `https://app.cofy.example`; the page's own site when left out.
-- `oidc-authority` - the identity provider the console logs in at, its issuer URL. When left out, the console asks the management API's public `GET <api-path>/auth/config` for it and for the client.
-- `oidc-client-id` - the public client it logs in as there, with PKCE; it comes back to `<base-path>/auth/callback`, which the provider must list as a redirect URI. Also from `/auth/config` when left out.
 - `path` - the page shown, within the community, such as `/integrations`. An app that routes itself sets it.
 - `lang` - the language to show; the page's when left out. What isn't translated falls back to English, string by
   string.

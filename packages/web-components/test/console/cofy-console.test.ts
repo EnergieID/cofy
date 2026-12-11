@@ -36,13 +36,8 @@ function serve(me: Me | null): void {
   authorizations = [];
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(new URL(input.toString(), "http://localhost"), init);
+    authorizations.push(request.headers.get("Authorization"));
     const path = new URL(request.url).pathname;
-    // The public login config is fetched before logging in, so it carries no token.
-    if (path !== "/cofy/auth/config") authorizations.push(request.headers.get("Authorization"));
-    if (path === "/cofy/auth/config")
-      return Promise.resolve(
-        Response.json({ oidc_authority: "https://identity.example", oidc_client_id: "cofy-console" }),
-      );
     if (me === null) return Promise.resolve(Response.json({ title: "Not logged in" }, { status: 401 }));
     return Promise.resolve(answer(path, me));
   });
