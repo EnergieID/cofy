@@ -83,5 +83,5 @@ TESTS_DIR="$ROOT_DIR/apps/demo_multitenant/tests"
 env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" playwright install --with-deps chromium \
     || env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" playwright install chromium
 
-E2E_API_URL=http://localhost:8080 E2E_RUNNER_URL=http://localhost:8001 \
+E2E_API_URL=http://localhost:8080 E2E_RUNNER_URL=http://localhost:8001 E2E_IDP_URL=http://localhost:8081 \
     env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" --directory "$TESTS_DIR" pytest -q
