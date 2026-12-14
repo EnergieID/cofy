@@ -13,6 +13,7 @@ from cofy.management.api.integrations import IntegrationsRouter
 from cofy.management.api.modules import ModulesRouter
 from cofy.management.api.resources import ResourcesRouter
 from cofy.management.errors import EXCEPTION_HANDLERS
+from cofy.management.persitance.file.assets import FileAssetsPersistence
 from cofy.management.persitance.file.integrations import FileIntegrationsPersistence
 from cofy.management.persitance.file.modules import FileModulesPersistence
 from cofy.management.persitance.file.resources import FileResourcesPersistence
@@ -71,7 +72,11 @@ def client_for(path: Path) -> TestClient:
     allowed = allowed_in(path)
     app.include_router(ModulesRouter(modules, allowed).router)
     app.include_router(ResourcesRouter(resources, modules, allowed).router)
-    app.include_router(IntegrationsRouter(integrations, modules, resources, allowed, ENCRYPTION_KEY).router)
+    app.include_router(
+        IntegrationsRouter(
+            integrations, modules, resources, allowed, ENCRYPTION_KEY, FileAssetsPersistence(path)
+        ).router
+    )
     include_catalogs(app, allowed, path)
     return TestClient(app, raise_server_exceptions=False)
 

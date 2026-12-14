@@ -78,6 +78,7 @@ availabilityDialog:
 form:
   notAvailable: "Geen geldige opties beschikbaar voor deze gemeenschap. Neem contact op met een systeembeheerder."
   savingBlocked: Opslaan geblokkeerd door fouten
+  assetType: Installatietype
 
 settings:
   theme:
@@ -204,3 +205,17 @@ integrationCards:
 integrationOffers:
   title: Wat ze aanbiedt
   description: De databronnen en gemeenschapsgegevens die deze integratie aanbiedt, en wat eruit leest.
+
+assetCards:
+  title: Installaties
+  description: De installaties die dispatch kan aansturen, elk één keer gedefinieerd zodat strategieën en rapportering ze kunnen gebruiken. Welke types bestaan volgt uit de apparaat-integraties die deze gemeenschap heeft.
+
+assetCreate:
+  title: "{{type}}-installatie toevoegen"
+  submit: Installatie aanmaken
+  creating: Aanmaken…
+  cancel: Annuleren
+
+assetEditor:
+  renamed: De naam van een installatie is haar identiteit en kan hier niet gewijzigd worden — maak in plaats daarvan een nieuwe installatie aan.
+  noFallback: "Niets dwingt de fallback van deze installatie af: enkel COFY's eigen verbinding kan haar naar haar standaard terugbrengen. Zonder genoteerde ontheffing stuurt de dispatcher haar niet aan."

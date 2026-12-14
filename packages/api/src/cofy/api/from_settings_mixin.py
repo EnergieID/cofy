@@ -144,7 +144,11 @@ def finalize(*, force: bool = False) -> None:
 
         for settings in settings_models:
             _reresolve_alias_fields(settings, aliases)
-            settings.model_rebuild(force=True)
+            module = sys.modules[settings.__module__]
+            # A forced rebuild re-collects fields, re-evaluating the raw annotations; pydantic's
+            # own parent-namespace snapshot is stale once an alias was re-bound, so hand it the
+            # declaring module's globals with the fresh aliases on top.
+            settings.model_rebuild(force=True, _types_namespace={**module.__dict__, **aliases})
 
         _resolved_count = len(settings_models)
     finally:
@@ -171,7 +175,7 @@ def _reresolve_alias_fields(settings: type[BaseSettingsModel], aliases: dict[str
     """
     for name in settings.model_fields:
         for klass in settings.__mro__:
-            raw = klass.__dict__.get("__annotations__", {}).get(name)
+            raw = _raw_annotations(klass).get(name)
             if raw is None:
                 continue
             if isinstance(raw, str) and any(alias in raw for alias in aliases):
@@ -185,6 +189,21 @@ def _reresolve_alias_fields(settings: type[BaseSettingsModel], aliases: dict[str
                 if fresh.discriminator is not None:
                     field.discriminator = fresh.discriminator
             break
+
+
+def _raw_annotations(klass: type) -> dict[str, Any]:
+    """The annotations of *klass* as written, strings staying strings and nothing evaluated.
+
+    Python 3.14 keeps them in a lazy `__annotate__` until first read, so they may be absent
+    from the class `__dict__`; `annotationlib` hands them over in source form without
+    evaluating bare expressions. Older Pythons store the dict directly.
+    """
+    if "__annotations__" not in klass.__dict__ and hasattr(klass, "__annotate__"):
+        # stdlib only since 3.14; ty resolves for the 3.11 floor
+        import annotationlib  # ty: ignore[import-not-found]
+
+        return annotationlib.get_annotations(klass, format=annotationlib.Format.STRING)
+    return klass.__dict__.get("__annotations__", {})
 
 
 class FromSettingsMixin:
