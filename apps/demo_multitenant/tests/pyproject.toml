@@ -1,0 +1,13 @@
+[project]
+name = "demo-multitenant-e2e"
+version = "0.0.0"
+requires-python = ">=3.12"
+# End-to-end tests of the multitenant demo's containers, run by `task demo-multitenant-e2e` locally and in CI.
+# test_smoke.py stays standard-library only, so it also runs ad hoc with a bare python3.
+dependencies = [
+    "playwright>=1.49",
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { OidcSession } from "../../src/auth/oidc-session.js";
 import { CofyStore } from "../../src/core/cofy-store.js";
-import { stubbedApi } from "../support/api.js";
-import type { Call, StubResponse } from "../support/stub-fetch.js";
+import { ORIGIN, stubbedApi } from "../support/api.js";
+import { stubFetch, type Call, type StubResponse } from "../support/stub-fetch.js";
 
 const billing = { type: "billing", name: "default" };
 const live = { state: "live", revision: 1, running_revision: 1 };
@@ -29,7 +30,7 @@ function answer(call: Call): StubResponse {
 
 function cofy(): { store: CofyStore; calls: Call[] } {
   const { api, calls } = stubbedApi(answer);
-  return { store: new CofyStore(api, { pathname: "/", search: "", hash: "" } as Location), calls };
+  return { store: new CofyStore(api), calls };
 }
 
 /** The requests made since *from*, as `METHOD path`. */
@@ -43,6 +44,25 @@ async function flush(): Promise<void> {
 }
 
 describe("CofyStore", () => {
+  it("logs in at the provider the API's login config reports when created from the API's path", async () => {
+    const login = vi.fn(async () => {});
+    const create = vi.spyOn(OidcSession, "create").mockResolvedValue({
+      accessToken: () => Promise.resolve("the-logins-token"),
+      login,
+      logout: vi.fn(async () => {}),
+    } as unknown as OidcSession);
+    const { fetch, calls } = stubFetch(answer);
+    vi.stubGlobal("fetch", fetch);
+
+    const store = await CofyStore.create({ apiPath: ORIGIN, redirectUri: `${ORIGIN}/auth/callback` });
+
+    expect(create).toHaveBeenCalledWith({ apiPath: ORIGIN, redirectUri: `${ORIGIN}/auth/callback` });
+    await store.session.fetch();
+    expect(calls[0]?.path).toBe("/auth/me");
+    expect(calls[0]?.headers["authorization"]).toBe("Bearer the-logins-token");
+    create.mockRestore();
+  });
+
   it.each([
     ["a module", (store: CofyStore): Promise<unknown> => store.modules.replace("test", billing, billing)],
     [

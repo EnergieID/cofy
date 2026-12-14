@@ -9,7 +9,7 @@ import "@awesome.me/webawesome/dist/components/page/page.js";
 import type WaPage from "@awesome.me/webawesome/dist/components/page/page.js";
 
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore } from "@cofy/frontend-sdk";
+import { CofyStore } from "@cofy/frontend-sdk";
 import { StateController } from "@dodona/lit-state";
 import {
   ThemeState,
@@ -54,6 +54,9 @@ const BASE = "/console";
 
 // The site's root is the console's home.
 if (window.location.pathname === "/") window.history.replaceState(null, "", BASE);
+
+// The store against the API on this origin, logged in as the API's public login config reports.
+const store = await CofyStore.create({ redirectUri: `${window.location.origin}${BASE}/auth/callback` });
 
 /**
  * The console shell: the header and the menu around `<cofy-console>`, which shows the pages - as it does embedded in
@@ -188,11 +191,8 @@ export class CofyApp extends LitElement {
     `,
   ];
 
-  // A request turned away for want of a login sends the browser off to log in, coming back here.
-  private readonly api: ApiClient = new ApiClient({ onUnauthenticated: (): void => this.cofy.session.login() });
-
   @provide({ context: cofyStoreContext })
-  public cofy = new CofyStore(this.api);
+  public cofy = store;
 
   @provide({ context: i18nContext })
   public i18n = i18n;

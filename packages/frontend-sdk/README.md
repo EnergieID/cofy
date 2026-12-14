@@ -47,9 +47,10 @@ npm run build
 ## Usage
 
 ```ts
-import { ApiClient, CofyStore } from "@cofy/frontend-sdk";
+import { CofyStore } from "@cofy/frontend-sdk";
 
-const cofy = new CofyStore(new ApiClient({ baseUrl: "http://127.0.0.1:8000" }));
+// Logs in at the identity provider the API's public /auth/config reports, as the public client it names.
+const cofy = await CofyStore.create({ apiPath: "http://127.0.0.1:8000" });
 
 // In a render: `undefined` at first, and the communities once they arrive.
 cofy.communities.all();

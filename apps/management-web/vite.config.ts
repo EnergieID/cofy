@@ -83,11 +83,10 @@ export default defineConfig(({ command }) => ({
         target: process.env["COFY_MANAGEMENT_API"] ?? "http://127.0.0.1:8000",
         changeOrigin: true,
       },
-      // The original host is kept, so the API sends the identity provider back to this dev
-      // server - where the session cookie lives - rather than to itself.
+      // `/auth/me`, which tells the console who is logged in, lives on the API too.
       "/auth": {
         target: process.env["COFY_MANAGEMENT_API"] ?? "http://127.0.0.1:8000",
-        changeOrigin: false,
+        changeOrigin: true,
       },
     },
   },

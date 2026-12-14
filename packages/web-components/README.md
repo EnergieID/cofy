@@ -67,15 +67,16 @@ template:
 
 ```ts
 import { provide } from "@lit/context";
-import { ApiClient, CofyStore } from "@cofy/frontend-sdk";
+import { CofyStore } from "@cofy/frontend-sdk";
 import { cofyStoreContext } from "@cofy/web-components";
 import "@cofy/web-components/components/community/cofy-community-list";
 
-class MyConsole extends LitElement {
-  private readonly api = new ApiClient({ baseUrl: "http://127.0.0.1:8000" });
+// Logs in at the identity provider the API's public /auth/config reports, as the public client it names.
+const store = await CofyStore.create({ apiPath: "http://127.0.0.1:8000" });
 
+class MyConsole extends LitElement {
   @provide({ context: cofyStoreContext })
-  public cofy = new CofyStore(this.api);
+  public cofy = store;
 }
 ```
 

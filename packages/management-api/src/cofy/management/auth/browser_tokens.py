@@ -1,9 +1,7 @@
-"""Logging in as whoever an app embedding the console has logged in, with that app's own access token.
+"""Logging in with an access token a browser got from the identity provider, by PKCE as the console's public client.
 
-The app logs its users in at the same identity provider as this API, so a token it was issued says who they are. Only
-tokens issued to the apps listed are taken, as any other client of the provider could get one for its own users too.
-Other providers sharing its users, such as a staging copy, may issue them as well: their people are recorded as the
-login provider's, so whichever one vouched for someone, they are the same person here.
+Only tokens issued to that one client are taken, by the token's `client_id` - no other client of the provider can get
+one COFY accepts.
 """
 
 from __future__ import annotations
@@ -23,13 +21,12 @@ from .access import Identity
 from .config import OidcConfig, metadata_url
 
 
-class HostTokens:
-    """Access tokens from the login's identity provider, issued to the apps embedding the console."""
+class BrowserTokens:
+    """Access tokens from the identity provider, issued to this API's console client."""
 
     def __init__(self, config: OidcConfig, users: UsersPersistence, http: httpx.Client | None = None):
         self.issuer = config.issuer
-        self.issuers = frozenset([config.issuer, *config.host_issuers])
-        self.clients = frozenset(config.host_clients)
+        self.client_id = config.client_id
         self.users = users
         self.http = http or httpx.Client(timeout=5.0)
         self._userinfo_endpoints: dict[str, str] = {}
@@ -37,7 +34,7 @@ class HostTokens:
         self._identities: dict[str, tuple[Identity, float]] = {}
 
     def identity(self, token: str) -> Identity:
-        """Who *token* was issued to, if it is a valid access token issued to one of the apps; refused otherwise.
+        """Who *token* was issued to, if it is a valid access token issued to the console client; refused otherwise.
 
         The first time a token is seen, its person is bound as at a login: an email granted access before is theirs.
         """
@@ -47,16 +44,14 @@ class HostTokens:
         if cached is not None and cached[1] > now:
             return cached[0]
         claims = _unverified_claims(token)
-        # Checked before the token goes anywhere: the identity provider only ever sees its own tokens, of the apps.
-        issuer = claims.get("iss")
-        if issuer not in self.issuers or claims.get("client_id") not in self.clients:
+        # Checked before the token goes anywhere: the identity provider only ever sees its own tokens for this API.
+        if claims.get("iss") != self.issuer or claims.get("client_id") != self.client_id:
             raise NotAuthenticatedError("Invalid token")
         # The identity provider only answers for a token it issued that still holds - signed, not expired - which
         # vouches for the claims read above too.
-        info = self._userinfo(issuer, token)
+        info = self._userinfo(self.issuer, token)
         if info.get("sub") != claims.get("sub"):
             raise NotAuthenticatedError("Invalid token")
-        # Recorded as the login provider's person, whichever of the providers sharing its users vouched for them.
         identity = Identity.from_claims({**info, "iss": self.issuer})
         self.users.bind(identity)
         self._identities = {key: value for key, value in self._identities.items() if value[1] > now}
@@ -90,10 +85,10 @@ def _unverified_claims(token: str) -> dict:
     return claims if isinstance(claims, dict) else {}
 
 
-def install_host_tokens(app: FastAPI, tokens: HostTokens) -> None:
-    """Have *app* take the access tokens of the apps embedding the console."""
-    app.state.host_tokens = tokens
+def install_browser_tokens(app: FastAPI, tokens: BrowserTokens) -> None:
+    """Have *app* take the access tokens browsers got from the identity provider."""
+    app.state.browser_tokens = tokens
 
 
-def host_tokens(request: Request) -> HostTokens | None:
-    return getattr(request.app.state, "host_tokens", None)
+def browser_tokens(request: Request) -> BrowserTokens | None:
+    return getattr(request.app.state, "browser_tokens", None)

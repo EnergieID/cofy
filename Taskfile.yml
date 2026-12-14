@@ -158,6 +158,11 @@ tasks:
         -v {{.ROOT_DIR}}/apps/demo_multitenant/.data/communities:/communities --env-file .env.local
         -e COFY_MANAGEMENT_DATA_DIR=/data -e COFY_MANAGEMENT_COMMUNITIES_DIR=/communities cofy-management-demo
 
+  demo-multitenant-e2e:
+    desc: Build the multitenant demo's containers and test them end to end, with a browser login through the dev identity provider (needs Docker)
+    cmds:
+      - bash apps/demo_multitenant/scripts/e2e.sh
+
   website:
     desc: Run the public website (marketing and docs) locally
     cmds:

@@ -61,12 +61,9 @@
         throw new Error("No community in the address");
       }
       const base = `/host/${slug}`;
+      // This page is the dev server's stand-in only, never built. The console asks the API where to log in,
+      // which in development the dev server proxies to the local one from `task dev-idp`.
       Object.assign(console_, { community: slug, basePath: base, path: location.pathname.slice(base.length) });
-
-      // The host logs in, here through COFY's own login on this same site, as it sets no access token.
-      console_.addEventListener("cofy-unauthenticated", () => {
-        location.assign(`/auth/login?return_to=${encodeURIComponent(location.pathname)}`);
-      });
 
       // The host routes: it follows a navigation the console asks for, and the back button.
       function go(href) {

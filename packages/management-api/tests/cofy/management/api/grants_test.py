@@ -11,12 +11,11 @@ from fastapi.testclient import TestClient
 
 from cofy.management.api.grants import GrantsRouter, ManagedGrantsRouter
 from cofy.management.auth.access import Role
-from cofy.management.auth.session import install_session
 from cofy.management.errors import EXCEPTION_HANDLERS
 from cofy.management.persitance.file.communities import FileCommunitiesPersistence
 from cofy.management.persitance.file.grants import FileGrantsPersistence
 
-from ..access_fixture import ISSUER, OIDC_CONFIG, api_client, log_in, log_in_as_system_admin, user
+from ..access_fixture import ISSUER, api_client, log_in, log_in_as_system_admin, user
 
 GRANTS = "/management/communities/test/grants"
 ANN = {"email": "ann@example.com", "issuer": ISSUER, "subject": "ann-sub", "grants": {"test": "community_admin"}}
@@ -126,9 +125,8 @@ def test_a_community_admin_manages_their_own_communitys_grants(tmp_data: Path):
     assert client.get("/management/communities/other/grants").status_code == 403
 
 
-def test_grants_are_not_reachable_without_a_login(tmp_data: Path):
+def test_grants_are_not_reachable_without_a_token(tmp_data: Path):
     app = app_for(tmp_data)
-    install_session(app, OIDC_CONFIG)
 
     r = TestClient(app, raise_server_exceptions=False).get(GRANTS)
 

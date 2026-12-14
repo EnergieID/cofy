@@ -57,8 +57,8 @@ console's header, menu or pickers, in the app's language and look. The build put
 console's own files, so the management API serves it with them, in the version it runs. An app that would rather pick
 its own version installs `@cofy/web-components` and imports `@cofy/web-components/console` instead.
 
-An app that logs its users in at the same identity provider as COFY hands the console its own access token, and
-loads the console from COFY's site:
+The console logs its users in itself, at COFY's identity provider, with PKCE as a public client, and loads the
+console from COFY's site:
 
 ```html
 <link rel="stylesheet" href="https://app.cofy.example/embed.css" />
@@ -70,23 +70,19 @@ loads the console from COFY's site:
   api-path="https://app.cofy.example"
   lang="nl"
 ></cofy-console>
-<script>
-  document.querySelector("cofy-console").accessToken = () => auth.accessToken();
-</script>
 ```
 
-The console is then whoever is logged in to the app, with no login or session of its own: it sends the token with
-every request, asking for it each time, so a renewed one is used. Without a login that holds, the console shows
-nothing and fires `cofy-unauthenticated` - once for each request turned away - for the app to log in, or renew its
-token and set `accessToken` again, which starts the console over. The management API takes the app's tokens
-once its client id and site are listed (see [its README](../../packages/management-api/README.md#logged-in-by-another-app)).
+The console logs in at the identity provider the management API's public `/auth/config` reports, as the public
+client it names, and sends the login's access token with every request. Without a login that holds, it shows
+nothing and logs in again. The API answers `Access-Control-Allow-Origin: *`, so the app's pages may live on any
+site - though the provider must list the app's fixed callback address `<origin><base-path>/auth/callback` as a
+redirect URI of that client (see [the API's README](../../packages/management-api/README.md#logging-in)).
 
 - `community` - the community shown, by slug. Without one, every page is, by its whole path, as in the console's
   own shell.
 - `base-path` - where the app shows the console: a page of the community lies under it by its path within the
   community, so `/communities/demo/integrations` is `/w/1/cofy/integrations`.
 - `api-path` - where COFY's API is, such as `https://app.cofy.example`; the page's own site when left out.
-- `accessToken` - a property, not an attribute: a function giving the app's access token, or a promise of it.
 - `path` - the page shown, within the community, such as `/integrations`. An app that routes itself sets it.
 - `lang` - the language to show; the page's when left out. What isn't translated falls back to English, string by
   string.
@@ -116,8 +112,8 @@ where the theme's class is. The app brings its own brand on top, setting Web Awe
 
 In development, `npm run dev` serves `embed.js` and `embed.css` from their sources too, so an app can embed
 http://localhost:5173 while the console is being worked on. It also serves a stand-in for such an app at
-http://localhost:5173/host/demo/. It sets no `accessToken`: on `cofy-unauthenticated` it sends the browser through
-COFY's own login, on the API the dev server proxies.
+http://localhost:5173/host/demo/. It logs in at the local dev IdP (`task dev-idp`), as public client
+`cofy-console`, through PKCE.
 
 ## Development
 

@@ -1,21 +1,22 @@
 import type { ApiClient } from "../api-client.js";
+import type { OidcSession } from "../auth/oidc-session.js";
 import { Cache } from "../core/cache.js";
 import type { Action, Me, Subject } from "../types.js";
 
 /**
- * Who is logged in, what they may do, and logging in and out.
+ * Who is logged in and what they may do, and logging in and out.
  *
- * Both go through the browser, not `fetch`: the API logs in by sending the browser to the
- * identity provider and back, which leaves the session in a cookie this code never sees.
+ * The login is at the identity provider, done by the browser itself with PKCE: the access token it gets is sent as
+ * a bearer with every request, and there is no cookie anywhere.
  */
 export class SessionStore extends Cache<[], Me> {
   protected readonly path = "/auth/me";
 
-  private readonly location: Location;
+  private readonly oidc?: OidcSession;
 
-  public constructor(api: ApiClient, location: Location = window.location) {
+  public constructor(api: ApiClient, oidc?: OidcSession) {
     super(api);
-    this.location = location;
+    this.oidc = oidc;
   }
 
   /**
@@ -39,20 +40,14 @@ export class SessionStore extends Cache<[], Me> {
     return granted.some((permission) => permission.action === action && permission.subject === subject);
   }
 
-  /** Log in, coming back to the page shown now. */
+  /** Log in at the identity provider, coming back to the page shown now. */
   public login(): void {
-    const returnTo = this.location.pathname + this.location.search + this.location.hash;
-    this.location.assign(`${this.api.url("/auth/login")}?return_to=${encodeURIComponent(returnTo)}`);
+    void this.oidc?.login();
   }
 
-  /** Log out here and at the identity provider. */
+  /** Log out, here and at the identity provider. */
   public logout(): void {
-    // A form, because logging out is a POST the browser itself has to follow the redirect of.
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = this.api.url("/auth/logout");
-    document.body.append(form);
-    form.submit();
+    void this.oidc?.logout();
   }
 
 }
