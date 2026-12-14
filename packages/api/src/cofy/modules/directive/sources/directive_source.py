@@ -22,7 +22,7 @@ class DirectiveSourceSettings(DirectiveSeriesSourceSettings):
     )
     # Edited in the console between the steps they separate, read the way `reverse` says.
     boundaries: tuple[float, float, float, float] = Field(
-        description="The four values, in ascending order, above which the directive moves up a step.",
+        description="The four values, in ascending order, on or above which the directive moves up a step.",
         json_schema_extra={"x-directive-boundaries": True},
     )
     reverse: bool = Field(
@@ -66,8 +66,10 @@ class DirectiveSource(DirectiveSeriesSource, settings=DirectiveSourceSettings):
         steps = DIRECTIVE_STEPS if not self.reverse else list(reversed(DIRECTIVE_STEPS))
 
         expr = nw.lit(steps[0])
+        # [lower, upper): a value exactly on a boundary belongs to the step above it - the one boundary rule,
+        # shared with the dispatch strategies.
         for boundry, step in list(zip(self.boundaries, steps[1:], strict=True)):
-            expr = nw.when(nw.col("value") > boundry).then(nw.lit(step)).otherwise(expr)
+            expr = nw.when(nw.col("value") >= boundry).then(nw.lit(step)).otherwise(expr)
 
         timeseries.frame = timeseries.frame.with_columns(value=expr)
         timeseries.metadata["unit"] = "directive"

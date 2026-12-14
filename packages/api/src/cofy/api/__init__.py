@@ -12,6 +12,7 @@ from .community_tokens import (
 from .community_tokens import (
     key_from_env as community_token_key_from_env,
 )
+from .directive_steps import DIRECTIVE_STEPS, DirectiveSteps
 from .docs_router import DocsRouter
 from .errors import (
     CofyError,
@@ -20,6 +21,21 @@ from .errors import (
     SourceError,
     SourceUnauthorizedError,
     ValidationFailedError,
+)
+from .families import (
+    BatteryCapability,
+    BatterySetpoint,
+    Capability,
+    DesiredState,
+    PowerLimit,
+    PowerLimitAsset,
+    PowerLimitCapability,
+    Stage,
+    StageCapability,
+    StagedAsset,
+    StorageAsset,
+    check_state,
+    default_state,
 )
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin, finalize
 from .integration import (
@@ -31,7 +47,7 @@ from .integration import (
 )
 from .json_schema import schema_without
 from .module import Module, ModuleSettings
-from .references import Referable, RefSettings
+from .references import AssetRef, Referable, RefSettings
 from .resource import Resource, ResourceSettings
 from .secret import (
     DECRYPTION_KEY,
@@ -50,7 +66,23 @@ __all__ = [
     "CofyAPI",
     "DocsRouter",
     "Asset",
+    "AssetRef",
     "AssetSettings",
+    "BatteryCapability",
+    "BatterySetpoint",
+    "Capability",
+    "DIRECTIVE_STEPS",
+    "DirectiveSteps",
+    "DesiredState",
+    "PowerLimit",
+    "PowerLimitAsset",
+    "PowerLimitCapability",
+    "Stage",
+    "StageCapability",
+    "StagedAsset",
+    "StorageAsset",
+    "check_state",
+    "default_state",
     "CofyError",
     "NotAuthenticatedError",
     "NotFoundError",
