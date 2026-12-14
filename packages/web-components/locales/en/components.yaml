@@ -143,6 +143,8 @@ grantDialog:
 roles:
   community_admin: Community admin
   community_editor: Community editor
+  operator: Operator
+  installer: Installer
 
 resourceCreate:
   title: "Add {{type}}"
