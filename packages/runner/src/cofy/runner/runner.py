@@ -45,14 +45,18 @@ Signature = tuple[int, int, int]
 """What tells one version of a settings file from the next: its inode, modification time and size."""
 
 
-@dataclass(frozen=True)
+@dataclass
 class Community:
-    """A community as the runner has it."""
+    """A community as the runner has it, and what serving it holds open."""
 
     app: CofyAPI | None
     """The API it serves, or `None` when its settings have never built."""
     signature: Signature
     """The version of the settings file last built, or tried to."""
+    inflight: int = 0
+    """The requests this community is serving right now; a replaced app stops only when this is back to zero."""
+    closed: bool = False
+    """Whether this community was replaced or dropped, so its app should stop once drained."""
 
 
 class CommunityRunner(Starlette):
@@ -93,7 +97,7 @@ class CommunityRunner(Starlette):
         }
 
         for slug in self._served.keys() - found.keys():
-            del self._served[slug]
+            await self._retire(self._served.pop(slug))
             logger.info("Community %r is no longer served", slug, extra={"community": slug})
 
         for slug, path in found.items():
@@ -105,7 +109,46 @@ class CommunityRunner(Starlette):
             previous = self._served.get(slug)
             if previous is None or previous.signature != signature:
                 # In a thread, as building one may read files or wait on the network, which mustn't hold up requests.
-                self._served[slug] = await asyncio.to_thread(self._build, slug, path, signature, previous)
+                built = await asyncio.to_thread(self._build, slug, path, signature, previous)
+                if previous is not None and built.app is previous.app:
+                    # A failed build keeps serving the previous app: keep its record, so its inflight
+                    # accounting stays whole; only the file version this app was built for moves.
+                    built = previous
+                    built.signature = signature
+                elif built.app is not None:
+                    try:
+                        await built.app.start()
+                    except Exception:
+                        # As with a failed build: this community keeps serving what it served before.
+                        logger.exception(
+                            "Community %r failed to start; keeps what it served", slug, extra={"community": slug}
+                        )
+                        with suppress(Exception):
+                            await built.app.stop()
+                        if previous is None:
+                            built = Community(app=None, signature=signature)
+                        else:
+                            built = previous
+                            built.signature = signature
+                self._served[slug] = built
+                if previous is not None and previous.app is not None and previous.app is not built.app:
+                    await self._retire(previous)
+
+    async def _retire(self, community: Community) -> None:
+        """Stop a replaced or dropped community's app, once the requests it is still serving are done."""
+        if community.app is None or community.closed:
+            return
+        community.closed = True
+        await self._stop_when_drained(community)
+
+    async def _stop_when_drained(self, community: Community) -> None:
+        """Stop a community's app once nothing is served on it, keeping a failing stop from breaking the caller."""
+        if community.app is None or community.inflight > 0:
+            return
+        try:
+            await community.app.stop()
+        except Exception:
+            logger.exception("Stopping a retired community's app failed")
 
     def _build(self, slug: str, path: Path, signature: Signature, previous: Community | None) -> Community:
         try:
@@ -128,11 +171,16 @@ class CommunityRunner(Starlette):
         elif community.app is None:
             response = JSONResponse({"detail": "Service Unavailable"}, status_code=503)
         else:
+            community.inflight += 1
             serving = _serving.set(slug)
             try:
                 await community.app(scope, receive, send)
             finally:
                 _serving.reset(serving)
+                community.inflight -= 1
+                if community.closed:
+                    # This community was replaced mid-request; its app waits for the last one it held.
+                    await self._stop_when_drained(community)
             return
         await response(scope, receive, send)
 
@@ -146,6 +194,8 @@ class CommunityRunner(Starlette):
             polling.cancel()
             with suppress(asyncio.CancelledError):
                 await polling
+            for community in list(self._served.values()):
+                await self._retire(community)
 
     async def _poll(self) -> None:
         while True:
