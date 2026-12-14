@@ -79,7 +79,9 @@ curl -sSf http://localhost:8001/demo/health | grep -q '"status":"ok"'
 
 # The browser the login test drives. --with-deps needs root, which CI has; locally the system's
 # libraries are usually enough already.
-env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests playwright install --with-deps chromium \
-    || env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests playwright install chromium
+TESTS_DIR="$ROOT_DIR/apps/demo_multitenant/tests"
+env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" playwright install --with-deps chromium \
+    || env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" playwright install chromium
 
-E2E_API_URL=http://localhost:8080 E2E_RUNNER_URL=http://localhost:8001 env -u VIRTUAL_ENV uv run --project apps/demo_multitenant/tests --directory apps/demo_multitenant/tests pytest -q
+E2E_API_URL=http://localhost:8080 E2E_RUNNER_URL=http://localhost:8001 \
+    env -u VIRTUAL_ENV uv run --project "$TESTS_DIR" --directory "$TESTS_DIR" pytest -q
