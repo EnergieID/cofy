@@ -39,10 +39,9 @@ export class CofyStore {
    * the login session is the API client's own, there is no other way in.
    */
   public static async create(options: CofyStoreOptions): Promise<CofyStore> {
-    const apiPath = options.apiPath ?? "";
-    const oidc = await OidcSession.create({ apiPath, redirectUri: options.redirectUri });
+    const oidc = await OidcSession.create({ apiPath: options.apiPath, redirectUri: options.redirectUri });
     const api = new ApiClient({
-      baseUrl: apiPath,
+      baseUrl: options.apiPath,
       accessToken: (): Promise<string | undefined> => oidc.accessToken(),
       onUnauthenticated: (): void => void oidc.login(),
     });

@@ -49,7 +49,7 @@ export class CofyConsole extends LitElement {
   @property({ attribute: "base-path" }) public basePath = "";
 
   /** Where COFY's API is, such as `https://app.cofy.cloud`, or `/cofy` for a host serving it on its own site. */
-  @property({ attribute: "api-path" }) public apiPath = "";
+  @property({ attribute: "api-path" }) public apiPath = "/";
 
   /** The page shown as the host shows it, under the base, such as `/secrets`: set by a host that navigates itself. */
   @property() public path?: string;

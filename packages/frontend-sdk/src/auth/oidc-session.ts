@@ -6,11 +6,11 @@ interface OidcProvider {
   oidc_client_id: string;
 }
 
-/** The login configuration of the management API at *apiPath* (the page's own origin when empty). */
-async function fetchOidcProvider(apiPath: string): Promise<OidcProvider> {
+/** The login configuration of the management API at *apiPath* (the page's own origin by default). */
+async function fetchOidcProvider(apiPath?: string): Promise<OidcProvider> {
   // Against the origin, not the page's address: on the login callback that is a deep path, and a relative
   // resolution would land under it.
-  const base = new URL(apiPath === "" ? "/" : apiPath, window.location.origin);
+  const base = new URL(apiPath || "/", window.location.origin);
   if (!base.pathname.endsWith("/")) base.pathname += "/";
   const response = await fetch(new URL("auth/config", base).href);
   if (!response.ok) throw new Error(`The management API's login config could not be read (${response.status})`);
@@ -52,7 +52,7 @@ export class OidcSession {
    */
   public static async create(options: OidcSessionOptions, location: Location = window.location): Promise<OidcSession> {
     const redirectUri = options.redirectUri ?? new URL("auth/callback", location.origin).href;
-    const provider = await fetchOidcProvider(options.apiPath ?? "");
+    const provider = await fetchOidcProvider(options.apiPath);
     const manager = new UserManager({
       authority: provider.oidc_authority,
       client_id: provider.oidc_client_id,
