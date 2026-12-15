@@ -22,7 +22,14 @@ import sqlalchemy as sa
 from cofy.api import Asset, CofyAPI
 from cofy.dispatch import DeviceChannel, Dispatcher, LoopSettings
 from cofy.modules.dispatch import DispatchModule
-from cofy.store import PostgresSeriesRepository, StoreSettings, channel_for, create_engine, dispatch_state
+from cofy.store import (
+    DispatchStateLike,
+    PostgresSeriesRepository,
+    StoreSettings,
+    channel_for,
+    create_engine,
+    dispatch_state,
+)
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 logger = logging.getLogger(__name__)
@@ -84,6 +91,16 @@ class CommunityDispatcher:
     @property
     def settings(self) -> DispatcherSettings:
         return self._settings
+
+    @property
+    def state(self) -> DispatchStateLike:
+        """The community's twins/leases/overrides/decisions in the store."""
+        return self._state
+
+    @property
+    def series(self) -> PostgresSeriesRepository:
+        """The community's series in the store - signals and recorded device traffic."""
+        return self._series
 
     async def run(self) -> None:
         """Hold the community's advisory lock on a dedicated connection and tick until stopped.

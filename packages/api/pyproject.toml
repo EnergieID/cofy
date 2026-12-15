@@ -87,12 +87,16 @@ broker = [
     "aiomqtt>=2.5.0",
     "cofy-dispatch-protocol>=0.0.0",
 ]
+powermine = [
+    "aiomqtt>=2.5.0",
+    "cofy-dispatch-protocol>=0.0.0",
+]
 demo = [
     "cofy-api[tariff,directive,simultaneity,members]",
     "polars>=1.38.1",
     "uvicorn[standard]>=0.30.0",
 ]
-all = ["cofy-api[timeseries,tariff,members,directive,simultaneity,dispatch,billing,entsoe,energy-cost,energyid,evo,elia,ned,forecast-push,broker,demo]"]
+all = ["cofy-api[timeseries,tariff,members,directive,simultaneity,dispatch,billing,entsoe,energy-cost,energyid,evo,elia,ned,forecast-push,broker,powermine,demo]"]
 
 [tool.uv.sources]
 cofy-dispatch-protocol = { path = "../dispatch-protocol", editable = true }
