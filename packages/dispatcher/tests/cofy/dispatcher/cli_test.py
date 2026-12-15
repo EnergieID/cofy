@@ -145,3 +145,47 @@ def test_asyncpg_dsn_rejects_other_drivers():
 
     assert _asyncpg_dsn("postgresql+psycopg://u:p@h/db") is None
     assert _asyncpg_dsn("postgresql+asyncpg://u:p@h/db") == "postgresql://u:p@h/db"
+
+
+POWERMINE_SETTINGS = """
+type: cofy_api
+integrations:
+  - type: powermine
+    host: legacy-broker.local
+    username: acme-listen
+    password: { value: pw }
+    signal_sources: [sig-1/PUB/CH1]
+assets:
+  - type: legacy_relay
+    name: pv
+    prefixes: [aabbccddeeff]
+modules:
+  - type: dispatch
+    name: default
+    groups:
+      - type: dispatch_group
+        name: pv
+        assets: [{ type: asset, name: pv }]
+        strategy:
+          type: threshold
+          signal: p50
+          below: -50
+          active: { kind: power_limit, percent: 0 }
+          inactive: { kind: power_limit, percent: 100 }
+"""
+
+
+def test_build_makes_a_shadow_channel_for_the_powermine_integration(tmp_path, monkeypatch):
+    from cofy.integrations.powermine.channel import PowerMineChannel
+
+    monkeypatch.setenv("COFY_STORE_DSN", "postgresql+asyncpg://postgres:postgres@localhost:54329/postgres")
+    dispatcher = build(
+        write(tmp_path, POWERMINE_SETTINGS), "powermine", dt.timedelta(seconds=15), {"p50": "forecast/ecopower"}
+    )
+    assert isinstance(dispatcher.settings.channel, PowerMineChannel)
+
+
+def test_build_refuses_powermine_without_the_integration(tmp_path, monkeypatch):
+    monkeypatch.setenv("COFY_STORE_DSN", "postgresql+asyncpg://postgres:postgres@localhost:54329/postgres")
+    with pytest.raises(ValueError, match="no powermine integration"):
+        build(write(tmp_path, SETTINGS), "powermine", dt.timedelta(seconds=15), {})

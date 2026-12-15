@@ -76,6 +76,13 @@ def build(settings_path: Path, channel_name: str, tick: dt.timedelta, signals: d
         if broker is None:
             raise ValueError(f"{settings_path} has no cofy_broker integration, so there is no broker channel")
         channel = broker.channel()
+    elif channel_name == "powermine":
+        from cofy.integrations.powermine import PowerMineIntegration
+
+        powermine = next((i for i in app.integrations if isinstance(i, PowerMineIntegration)), None)
+        if powermine is None:
+            raise ValueError(f"{settings_path} has no powermine integration, so there is no shadow channel")
+        channel = powermine.channel()
     else:
         raise ValueError(f"unknown channel {channel_name!r}")
     return CommunityDispatcher(DispatcherSettings(cofy=app, store=store, channel=channel, tick=tick, signals=signals))
@@ -102,10 +109,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("settings", type=Path, help="The community's settings YAML, as the runner serves it.")
     parser.add_argument(
         "--channel",
-        choices=["simulate", "broker"],
+        choices=["simulate", "broker", "powermine"],
         default="simulate",
-        help="The device channel to run over: the simulated devices, or the cofy_broker integration's MQTT channel.",
+        help="The device channel to run over: the simulated devices, the cofy_broker integration's MQTT "
+        "channel, or the powermine integration's listen-only shadow of the legacy fleet.",
     )
+    parser.add_argument(
+        "--compare",
+        metavar="SIGNAL_SERIES_ID",
+        help="Shadow mode: don't run the loop; compare the logged decisions with the POC's signal series "
+        "(e.g. powermine/signal/<source>) and print the report as JSON.",
+    )
+    parser.add_argument("--from", dest="from_", help="The comparison window's start, ISO 8601; 24h ago by default.")
+    parser.add_argument("--to", help="The comparison window's end, ISO 8601; now by default.")
+    parser.add_argument("--group", help="Compare only this dispatch group's decisions.")
     parser.add_argument("--tick", default="PT15S", help="The tick cadence, an ISO 8601 duration; PT15S by default.")
     parser.add_argument(
         "--signal",
@@ -131,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
+    if args.compare:
+        return asyncio.run(_compare(dispatcher, args))
     try:
         asyncio.run(_run(dispatcher))
     except (RuntimeError, SourceError) as error:
@@ -138,4 +157,47 @@ def main(argv: list[str] | None = None) -> int:
         # failure, not a crash
         print(error, file=sys.stderr)
         return 1
+    return 0
+
+
+async def _compare(dispatcher: CommunityDispatcher, args: argparse.Namespace) -> int:
+    """The shadow report: the logged decisions beside the POC's signal series, as JSON."""
+    import json
+
+    from .shadow import shadow_report
+
+    end = dt.datetime.fromisoformat(args.to) if args.to else dt.datetime.now(dt.UTC)
+    start = dt.datetime.fromisoformat(args.from_) if args.from_ else end - dt.timedelta(hours=24)
+    report = await shadow_report(
+        dispatcher.series,
+        dispatcher.state.decisions,
+        signal_series=args.compare,
+        start=start,
+        end=end,
+        group=args.group,
+    )
+    print(
+        json.dumps(
+            {
+                "signal_series": report.signal_series,
+                "start": report.start.isoformat(),
+                "end": report.end.isoformat(),
+                "compared": report.compared,
+                "skipped_no_signal": report.skipped_no_signal,
+                "agreements": report.agreements,
+                "agreement_rate": report.agreement_rate,
+                "divergences": [
+                    {
+                        "at": d.at.isoformat(),
+                        "group": d.group,
+                        "cofy_curtailed": d.cofy_curtailed,
+                        "poc_curtailed": d.poc_curtailed,
+                    }
+                    for d in report.divergences
+                ],
+            },
+            indent=2,
+        )
+    )
+    await dispatcher.close()
     return 0

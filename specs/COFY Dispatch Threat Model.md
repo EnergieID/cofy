@@ -67,8 +67,9 @@ internet ──TLS──▶ broker (Mosquitto) ──TLS──▶ devices (relay
 | Dispatcher compromised | could publish arbitrary leases | leases are seq-fenced and time-bounded; devices fall back on expiry; overrides need roles; store roles separate API from dispatcher writes |
 | Broker outage | devices fall back by lease expiry (fail-safe); dispatcher sends nothing while down, resumes staggered | D1 rules in the loop; broker reconnect with delay |
 | One vendor key stolen (e.g. Vestas) | every turbine of that vendor | private package, key on the integration only, rotate at the vendor; recorded as the widest single blast radius |
+| The interim powermine listen credential stolen (migration only) | read the whole legacy fleet's traffic; write only what EMQX's ACLs for that credential allow | **named interim blast radius**: one broader per-community credential until devices move to `cofy_broker`; the credential is created in EMQX out of band, scoped read-only by its ACLs, and the shadow channel has no publish path to device control topics by construction |
 | Console session stolen | override requests within role | short-lived tokens, mandatory end time on overrides, dispatcher decides; audit via decisions table |
-| Installer-role insider | asset/credential edits | permission matrix coverage test; revocation is logged on the asset; provisioning is code |
+| Installer-role insider | asset/credential edits | permission matrix coverage test; revocation is logged on the asset; provisioning is code; credential reveal is a logged, privileged route |
 
 ## What is deliberately not in v1
 

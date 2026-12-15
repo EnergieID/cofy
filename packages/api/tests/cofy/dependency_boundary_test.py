@@ -52,6 +52,7 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "ned": {"integrations/ned/"},
     "forecast-push": {"integrations/forecast_push/"},
     "broker": {"integrations/cofy_broker/"},
+    "powermine": {"integrations/powermine/"},
     "demo": {"integrations/demo/"},
     "debug": {"api/debug_"},
 }
