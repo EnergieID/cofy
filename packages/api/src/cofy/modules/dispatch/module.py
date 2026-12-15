@@ -18,7 +18,7 @@ from fastapi import Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from cofy.api import Module, ModuleSettings, NotFoundError
+from cofy.api import Module, ModuleSettings, NotFoundError, ServiceUnavailableError
 
 from .api import DecisionOut, OverrideOut, OverrideRequest, TwinOut, require_override_write
 from .group import DispatchGroup, DispatchGroupSettings
@@ -38,6 +38,10 @@ class DispatchModuleSettings(ModuleSettings):
 
 LIVE_POLL_INTERVAL = 1.0
 """How often, in seconds, the live stream re-reads the twins to see whether the snapshot changed."""
+
+MAX_LIVE_STREAMS = 50
+"""The most streams one module instance serves at once; past that a new one gets a 503, so a token holder
+cannot park hundreds of full-table polls on the database."""
 
 
 class DispatchModule(Module, settings=DispatchModuleSettings):
@@ -77,6 +81,7 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
         self.groups = groups
         self._store_settings = store
         self._state: DispatchStateLike | None = state
+        self._live_streams = 0
         self._engine: AsyncEngine | None = None
         super().__init__(**kwargs)
 
@@ -174,26 +179,37 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
         records = await self.state.decisions.list(since=since, group=group, limit=limit)
         return [DecisionOut.from_record(d) for d in records]
 
-    async def live(self) -> StreamingResponse:
+    async def live(self, request: Request) -> StreamingResponse:
         """The twins as a stream of snapshots: one JSON array of {@link TwinOut} per line, sent on connect and
         whenever the list changes.
 
         NDJSON over a plain GET, so the bearer header rides along - an `EventSource` cannot send one - and the
         reader reconnects like any other fetch. The whole snapshot each time: at a few hundred assets a line is a
         few kilobytes, and replacing the list is the one thing a reader cannot get wrong.
+
+        Each stream polls the twins once a second, so their number is capped ({@link MAX_LIVE_STREAMS}) and each
+        checks the connection before polling again: a client that vanished without the server noticing yet must
+        not keep a poll loop alive on a quiet fleet.
         """
+        state = self.state  # before the response, so an unstarted module answers a clean 404, not a dead stream
+        if self._live_streams >= MAX_LIVE_STREAMS:
+            raise ServiceUnavailableError(f"Already serving {MAX_LIVE_STREAMS} live streams; try again shortly")
+        self._live_streams += 1
 
         async def snapshots() -> AsyncGenerator[str]:
-            last: str | None = None
-            while True:
-                snapshot = json.dumps(
-                    [TwinOut.from_record(twin).model_dump(mode="json") for twin in await self.state.twins.list()],
-                    separators=(",", ":"),
-                )
-                if snapshot != last:
-                    last = snapshot
-                    yield snapshot + "\n"
-                await asyncio.sleep(self.live_poll_interval)
+            try:
+                last: str | None = None
+                while not await request.is_disconnected():
+                    snapshot = json.dumps(
+                        [TwinOut.from_record(twin).model_dump(mode="json") for twin in await state.twins.list()],
+                        separators=(",", ":"),
+                    )
+                    if snapshot != last:
+                        last = snapshot
+                        yield snapshot + "\n"
+                    await asyncio.sleep(self.live_poll_interval)
+            finally:
+                self._live_streams -= 1
 
         return StreamingResponse(
             snapshots(),

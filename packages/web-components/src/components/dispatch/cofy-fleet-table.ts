@@ -51,11 +51,11 @@ export class CofyFleetTable extends CofyElement {
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this.feed.start();
+    this.cofy?.dispatch.twins(this.slug).start();
   }
 
   public override disconnectedCallback(): void {
-    this.feed.stop();
+    this.cofy?.dispatch.twins(this.slug).stop();
     super.disconnectedCallback();
   }
 

@@ -137,3 +137,30 @@ describe("LiveFeed", () => {
     expect(feed.connected).toBe(false);
   });
 });
+
+describe("LiveFeed stop/start race", () => {
+  it("stop during backoff then start again runs one loop, not two", async () => {
+    const streams: { response: Response; close: () => void }[] = [];
+    let opens = 0;
+    const feed = new LiveFeed<number>({
+      open: (): Promise<Response> => {
+        opens++;
+        const stream = controlledStream();
+        streams.push(stream);
+        return Promise.resolve(stream.response);
+      },
+      parse: (line: string): number[] => JSON.parse(line) as number[],
+      backoff: { initial: 30, max: 100 },
+    });
+    feed.start();
+    await waitFor((): boolean => feed.connected);
+    streams[0]!.close(); // stream ends; the loop now sleeps in backoff
+    await sleep(10);
+    feed.stop();
+    feed.start(); // during the old loop's backoff sleep
+    await waitFor((): boolean => opens === 2 && feed.connected);
+    await sleep(120); // longer than the backoff: a duplicate loop from before stop() would open again here
+    expect(opens).toBe(2);
+    feed.stop();
+  });
+});

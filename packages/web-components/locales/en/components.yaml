@@ -403,6 +403,7 @@ overrideDialog:
   nameCommunityHint: The community's slug.
   target: State to hold
   targetHint: 'As JSON, e.g. {"percent": 0} for a power limit; empty for the default.'
+  targetNotJson: 'That is not JSON - the state to hold is a JSON object, e.g. {"percent": 0}.'
   reason: Why
   endAt: Ends at
   endAtHint: Required; at most a week out.

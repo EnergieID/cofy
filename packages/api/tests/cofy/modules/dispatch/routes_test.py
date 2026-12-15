@@ -312,3 +312,23 @@ def test_cors_origins_restrict_the_preflight():
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in refused.headers
+
+
+def test_live_capped_and_unstarted_module_is_a_clean_404(monkeypatch):
+    import cofy.modules.dispatch.module as dispatch_module
+
+    state = MemoryState()
+    monkeypatch.setattr(dispatch_module, "MAX_LIVE_STREAMS", 0)
+    c = client(state)
+    capped = c.get("/dispatch/default/v1/live")
+    assert capped.status_code == 503
+    assert capped.json()["code"] == "service-unavailable"
+
+    monkeypatch.setattr(dispatch_module, "MAX_LIVE_STREAMS", 50)
+    unstarted = DispatchModule(groups=[module(MemoryState()).groups[0]], state=None)
+    from fastapi import FastAPI as _FastAPI
+
+    bare = _FastAPI(exception_handlers=EXCEPTION_HANDLERS)
+    bare.include_router(unstarted)
+    missing = TestClient(bare).get("/dispatch/default/v1/live")
+    assert missing.status_code == 404

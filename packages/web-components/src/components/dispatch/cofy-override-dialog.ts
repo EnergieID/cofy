@@ -51,6 +51,8 @@ export class CofyOverrideDialog extends CofyElement {
   @state() private endAt = "";
   @state() private saving = false;
   @state() private error: ProblemError | null = null;
+  /** The target field's own failure: not JSON - a local error, not the API's answer. */
+  @state() private targetError = false;
 
   public override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("open") && this.open) {
@@ -95,11 +97,14 @@ export class CofyOverrideDialog extends CofyElement {
             label=${this.t("overrideDialog.target")}
             hint=${this.t("overrideDialog.targetHint")}
             rows="3"
+            ?data-invalid=${this.targetError}
             .value=${this.target}
             @input=${(event: Event): void => {
               this.target = this.inputValue(event);
+              this.targetError = false;
             }}
           ></wa-textarea>
+          ${this.targetError ? html`<p class="wa-color-text-danger">${this.t("overrideDialog.targetNotJson")}</p>` : nothing}
           <wa-input
             label=${this.t("overrideDialog.reason")}
             required
@@ -140,7 +145,15 @@ export class CofyOverrideDialog extends CofyElement {
     try {
       let parsed: Record<string, unknown> | null = null;
       if (this.target.trim() !== "") {
-        const value: unknown = JSON.parse(this.target);
+        let value: unknown;
+        try {
+          value = JSON.parse(this.target);
+        } catch {
+          // Not JSON: a local error on the field, not a request to send.
+          this.targetError = true;
+          this.saving = false;
+          return;
+        }
         if (value !== null && typeof value === "object" && !Array.isArray(value)) parsed = value as Record<string, unknown>;
         else parsed = { value };
       }

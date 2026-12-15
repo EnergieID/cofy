@@ -288,6 +288,7 @@ overrideDialog:
   nameCommunityHint: De slug van de community.
   target: Vast te houden toestand
   targetHint: 'Als JSON, bijv. {"percent": 0} voor een vermogenslimiet; leeg voor de standaard.'
+  targetNotJson: 'Dat is geen JSON - de vast te houden toestand is een JSON-object, bijv. {"percent": 0}.'
   reason: Waarom
   endAt: Eindigt op
   endAtHint: Verplicht; maximaal een week vooruit.

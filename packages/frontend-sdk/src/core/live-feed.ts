@@ -42,6 +42,7 @@ export class LiveFeed<Item> extends State {
   private readonly sleep: (ms: number) => Promise<void>;
 
   private running = false;
+  private run = 0;
   private failures = 0;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
@@ -59,24 +60,26 @@ export class LiveFeed<Item> extends State {
     if (this.running) return;
     this.running = true;
     this.unauthorized = false;
-    void this.loop();
+    const run = ++this.run;
+    void this.loop(run);
   }
 
   /** Stop following the stream; what was last read stays in {@link items}. */
   public stop(): void {
     this.running = false;
+    this.run++; // ends any loop still sleeping in backoff, so stop/start never runs two
     this.reader?.cancel().catch(() => {});
     this.reader = null;
     this.connected = false;
   }
 
-  private async loop(): Promise<void> {
-    while (this.running) {
+  private async loop(run: number): Promise<void> {
+    while (this.running && run === this.run) {
       try {
-        await this.follow();
+        await this.follow(run);
         this.failures = 0;
       } catch (error) {
-        if (!this.running) return;
+        if (!this.running || run !== this.run) return;
         if (isUnauthorized(error)) {
           this.unauthorized = true;
           this.running = false;
@@ -85,15 +88,20 @@ export class LiveFeed<Item> extends State {
           return;
         }
       }
-      if (!this.running) return;
+      if (!this.running || run !== this.run) return;
       const wait = Math.min(this.backoff.initial * 2 ** this.failures++, this.backoff.max);
       await this.sleep(wait);
     }
   }
 
-  /** Read one open stream to its end, applying each line. */
-  private async follow(): Promise<void> {
+  /** Read one open stream to its end, applying each line; ends early when its run was stopped or replaced. */
+  private async follow(run: number): Promise<void> {
     const response = await this.open();
+    if (run !== this.run) {
+      // Stopped or replaced while opening; this stream belongs to no run, so do not read it.
+      response.body?.cancel().catch(() => {});
+      return;
+    }
     if (!response.ok) {
       let parsed: unknown = null;
       try {
@@ -126,7 +134,7 @@ export class LiveFeed<Item> extends State {
         }
       }
     } finally {
-      this.connected = false;
+      if (run === this.run) this.connected = false;
       if (this.reader === reader) this.reader = null;
     }
   }

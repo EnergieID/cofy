@@ -73,6 +73,14 @@ class NotFoundError(CofyError):
     code = "not-found"
 
 
+class ServiceUnavailableError(CofyError):
+    """The server is up but cannot take this request now - a cap reached, a dependency down."""
+
+    status = 503
+    title = "Service Unavailable"
+    code = "service-unavailable"
+
+
 class ForbiddenError(CofyError):
     """An authenticated caller whose role does not hold this action."""
 
