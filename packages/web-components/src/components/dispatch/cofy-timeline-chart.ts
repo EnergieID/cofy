@@ -1,7 +1,10 @@
 import { css, html, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import uPlot from "uplot";
+// uPlot reads `matchMedia` at import time, so it is imported only when a chart is actually drawn:
+// a library consumer that never shows a chart must not pay an import-time side effect it cannot
+// stub (its own test environment may not have one).
+import type uPlot from "uplot";
 import uPlotCss from "uplot/dist/uPlot.min.css?raw";
 
 import { CofyElement } from "../../cofy-element.js";
@@ -52,7 +55,14 @@ export class CofyTimelineChart extends CofyElement {
   }
 
   public override firstUpdated(): void {
+    void this.init();
+  }
+
+  /** Create the chart once uPlot has loaded; the data at creation time is what `updated` would set. */
+  private async init(): Promise<void> {
     const host = this.shadowRoot!.querySelector(".chart") as HTMLDivElement;
+    const { default: uPlot } = await import("uplot");
+    if (!this.isConnected) return; // unmounted while uPlot was loading
     const styles = getComputedStyle(this);
     this.chart = new uPlot(
       {
