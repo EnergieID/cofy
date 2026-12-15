@@ -21,6 +21,7 @@ menu:
     assets: Assets
     sources: Calculations
     modules: Modules
+    dispatch: Dispatch
     tokens: API tokens
     grants: Access
     allowedTypes: Allowed types
@@ -46,3 +47,9 @@ newResource:
   crumb: "New {{type}}"
 
 notFound: No page for {{path}}.
+
+dispatchPage:
+  overridesLink: "Overrides: hold an asset, a group, a signal or the whole community at a chosen state."
+
+overridesPage:
+  crumb: Overrides

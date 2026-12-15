@@ -15,6 +15,19 @@ COMMUNITIES_ENV_VAR = "COFY_RUNNER_COMMUNITIES"
 POLL_INTERVAL_ENV_VAR = "COFY_RUNNER_POLL_INTERVAL"
 DECRYPTION_KEY_ENV_VAR = "COFY_RUNNER_SECRETS_DECRYPTION_KEY"
 COMMUNITY_TOKEN_KEY_ENV_VAR = "COFY_RUNNER_COMMUNITY_TOKEN_KEY"
+CORS_ORIGINS_ENV_VAR = "COFY_RUNNER_CORS_ORIGINS"
+
+
+def cors_origins_from_env() -> list[str] | None:
+    """The browser origins the community APIs answer, comma separated, or every origin when unset.
+
+    Requests carry a bearer token and no cookie, so the default wildcard exposes no credentials; a deployment that
+    embeds the console in known hosts names those instead, e.g. `https://app.energyid.eu`.
+    """
+    configured = os.environ.get(CORS_ORIGINS_ENV_VAR)
+    if not configured:
+        return None
+    return [origin.strip() for origin in configured.split(",") if origin.strip()]
 
 
 def directory_from_env() -> Path:
@@ -75,4 +88,5 @@ app = CommunityRunner(
     poll_interval_from_env(),
     decryption_key_from_env(),
     community_token_key_from_env(),
+    cors_origins_from_env(),
 )

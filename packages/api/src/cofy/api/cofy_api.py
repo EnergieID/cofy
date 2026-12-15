@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -58,9 +58,9 @@ class CofyAPISettings(BaseSettingsModel):
         check_references(self.resources, self.integrations, self.assets, self.modules, self.auth)
         return self
 
-    def convert(self) -> Any:
+    def convert(self, **overrides: Any) -> Any:
         with resolving(self.resources, self.integrations, self.assets) as resolver:
-            app = super().convert()
+            app = super().convert(**overrides)
         # Adopt what the build resolved, so the app's lifespan starts and stops the integrations its
         # modules' sources actually share. Integrations nothing references were never built.
         app.register_integrations(resolver.resolved_integrations)
@@ -74,6 +74,7 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
         auth: Auth | None = None,
         revision: int | None = None,
         modules: list[Module] | None = None,
+        cors_origins: Sequence[str] | None = None,
         **kwargs,
     ):
         if auth is not None:
@@ -91,10 +92,13 @@ class CofyAPI(FastAPI, FromSettingsMixin, settings=CofyAPISettings):
         self.revision = revision
         self.add_middleware(RedactQueryToken)
         # Any website holding a token may call the API from a browser. Tokens travel in the Authorization
-        # header or a query parameter, never in cookies, so a wildcard origin exposes no credentials.
+        # header or a query parameter, never in cookies, so a wildcard origin exposes no credentials. A
+        # deployment may instead name the hosts its console is embedded in - `CofyAPI.create(...,
+        # cors_origins=...)`, e.g. the runner's COFY_RUNNER_CORS_ORIGINS - which is then all a browser on
+        # another origin may do.
         self.add_middleware(
             CORSMiddleware,
-            allow_origins=["*"],
+            allow_origins=list(cors_origins) if cors_origins is not None else ["*"],
             allow_methods=["*"],
             allow_headers=["*"],
         )

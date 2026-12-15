@@ -2,6 +2,8 @@
 export interface Call {
   method: string;
   path: string;
+  /** The full address, query string included; `path` alone drops it. */
+  url: string;
   body: unknown;
   headers: Record<string, string>;
 }
@@ -27,6 +29,7 @@ export function stubFetch(handler: (call: Call) => StubResponse | undefined): St
     const call: Call = {
       method: request.method,
       path: url.pathname,
+      url: url.href,
       body: raw === "" ? undefined : JSON.parse(raw),
       headers: Object.fromEntries(request.headers.entries()),
     };

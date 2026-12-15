@@ -40,7 +40,19 @@ export {
 export { narrowToInstance, validate, type JsonSchema, type ValidationIssue } from "./validation.js";
 export { Cache } from "./core/cache.js";
 export { Collection, ReadonlyCollection, type Change } from "./core/collection.js";
+export { LiveFeed, type LiveFeedOptions } from "./core/live-feed.js";
 export { CofyStore, type CofyStoreOptions } from "./core/cofy-store.js";
+export { CommunityApi, type CommunityApiOptions } from "./community/client.js";
+export {
+  VERDICT_WORST_FIRST,
+  type Decision,
+  type Override,
+  type OverrideRequest,
+  type OverrideScope,
+  type OverrideState,
+  type Twin,
+  type Verdict,
+} from "./community/types.js";
 export { CommunityStore } from "./stores/community-store.js";
 export { CommunityStatusStore } from "./stores/community-status-store.js";
 export { IntegrationStatusStore } from "./stores/integration-status-store.js";
@@ -54,6 +66,7 @@ export { IntegrationStore } from "./stores/integration-store.js";
 export { TokenStore } from "./stores/token-store.js";
 export { GrantStore } from "./stores/grant-store.js";
 export { SessionStore } from "./stores/session-store.js";
+export { DispatchStore } from "./stores/dispatch-store.js";
 export { EditableValue } from "./drafts/editable-value.js";
 export { ModuleDraft } from "./drafts/module-draft.js";
 export { ResourceDraft } from "./drafts/resource-draft.js";

@@ -57,10 +57,13 @@ export class ApiClient {
   private readonly client: Client<paths>;
   private readonly onUnauthenticated?: () => void;
   private readonly baseUrl: string;
+  /** The transport this client uses, so a second client to another API on the same host can share it. */
+  public readonly fetch: typeof globalThis.fetch;
 
   public constructor(options: ApiClientOptions = {}) {
     this.onUnauthenticated = options.onUnauthenticated;
     this.baseUrl = (options.baseUrl ?? "").replace(/\/$/, "");
+    this.fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.client = createClient<paths>({
       baseUrl: options.baseUrl ?? "/",
       headers: options.headers,

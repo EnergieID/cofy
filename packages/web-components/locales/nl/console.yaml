@@ -18,6 +18,7 @@ menu:
     assets: Installaties
     sources: Berekeningen
     modules: Modules
+    dispatch: Dispatch
     tokens: API-tokens
     grants: Toegang
     allowedTypes: Toegestane types
@@ -43,3 +44,9 @@ newResource:
   crumb: "Nieuwe {{type}}"
 
 notFound: Geen pagina voor {{path}}.
+
+dispatchPage:
+  overridesLink: "Overrides: een asset, groep, signaal of de hele community op een gekozen toestand houden."
+
+overridesPage:
+  crumb: Overrides

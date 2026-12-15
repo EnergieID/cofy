@@ -202,7 +202,7 @@ def logging_communities():
     logging.setLogRecordFactory(factory)
 
 
-def logging_api(settings: dict, context: dict | None = None) -> Starlette:
+def logging_api(settings: dict, context: dict | None = None, **overrides) -> Starlette:
     """An API whose /health logs a warning."""
 
     async def health(request: Request) -> JSONResponse:
@@ -453,3 +453,29 @@ def test_a_community_replaced_mid_request_stops_once_its_last_request_is_done(tm
     asyncio.run(runner.dispatch({"type": "http", "path_params": {"slug": "demo"}}, receive, send))
 
     assert events == ["serve", "stop"]
+
+
+def test_cors_origins_reach_the_built_community_api(tmp_path: Path):
+    write(tmp_path, "demo", community(1))
+    client = refreshed(CommunityRunner(tmp_path, cors_origins=["https://host.example"]))
+
+    allowed = client.options(
+        "/demo/health",
+        headers={"Origin": "https://host.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert allowed.headers["access-control-allow-origin"] == "https://host.example"
+    refused = client.options(
+        "/demo/health",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in refused.headers
+
+
+def test_cors_wildcard_by_default(tmp_path: Path):
+    write(tmp_path, "demo", community(1))
+    client = refreshed(CommunityRunner(tmp_path))
+    preflight = client.options(
+        "/demo/health",
+        headers={"Origin": "https://any.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert preflight.headers["access-control-allow-origin"] == "*"

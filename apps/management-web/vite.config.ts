@@ -88,6 +88,11 @@ export default defineConfig(({ command }) => ({
         target: process.env["COFY_MANAGEMENT_API"] ?? "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      // The communities' own APIs, which the dispatch pages read live, are served by the runner.
+      "/communities": {
+        target: process.env["COFY_RUNNER_API"] ?? "http://127.0.0.1:8001",
+        changeOrigin: true,
+      },
     },
   },
   build: {

@@ -40,6 +40,24 @@ if (typeof globalThis.document !== "undefined") {
   globalThis.ResizeObserver ??= NoopResizeObserver;
   globalThis.IntersectionObserver ??= NoopIntersectionObserver;
 
+  // uPlot reads the device pixel ratio through matchMedia at import time; jsdom has neither it nor a ratio.
+  // Set unconditionally: jsdom may list the property without giving it a value.
+  Object.defineProperty(globalThis, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        onchange: null,
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  });
+
   // Several Web Awesome components scroll a newly opened item into view; jsdom has no layout,
   // so there is nothing to scroll, but it still needs to exist.
   fallback(Element.prototype, "scrollIntoView", () => {});

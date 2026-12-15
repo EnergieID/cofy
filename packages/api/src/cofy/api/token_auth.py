@@ -4,7 +4,7 @@ import string
 import zlib
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from urllib.parse import parse_qsl, urlencode
 
 from fastapi import Depends, Request
@@ -113,10 +113,10 @@ class TokenAuthSettings(AuthSettings):
             self._community_tokens = CommunityTokens(key, slug)
         return self
 
-    def convert(self) -> "TokenAuth":
+    def convert(self, **overrides: Any) -> "TokenAuth":
         fields = self.__class__.model_fields
         kwargs = {name: _resolve(getattr(self, name)) for name in fields if name not in self._not_converted}
-        return self._model(**kwargs, community_tokens=self._community_tokens)
+        return self._model(**kwargs, **overrides, community_tokens=self._community_tokens)
 
 
 class TokenAuth(Auth, settings=TokenAuthSettings):
