@@ -1,0 +1,146 @@
+# The COFY Dispatch demo, in one compose file: Postgres (the store), Mosquitto (the broker),
+# Grafana (dashboards), the runner (serving the community's own API), the dispatcher (the loop), and
+# a simulator pushing the price forecast. From a clean machine:
+#
+#   docker compose run --rm migrate   # once: apply the store's migrations (services keep running)
+#   docker compose up
+#
+# Then: the community API at http://localhost:8001/demo/ (key "demo"), Grafana at
+# http://localhost:3000/ (admin / admin-dev), and the fleet in the console (task demo-multitenant-web,
+# logging in as demo-admin, at /console/communities/demo/dispatch) - twins update live as the
+# dispatcher curtails and releases pv-1.
+#
+# All credentials are public dev defaults for the local demo. The compose defaults are the template
+# a self-hoster copies, so they stay minimal: every port is bound to the host's loopback.
+name: cofy-dispatch-demo
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: cofy
+      POSTGRES_PASSWORD: cofy-dev
+      POSTGRES_DB: cofy
+      # DEMO DEFAULT ONLY (grafana-dev) - a deployed compose must set GRAFANA_READER_PASSWORD from
+      # its own secrets (services/postgres/init.sh fails closed without it). The grafana service
+      # needs the same variable for the datasource provisioning's ${GRAFANA_READER_PASSWORD}.
+      GRAFANA_READER_PASSWORD: ${GRAFANA_READER_PASSWORD:-grafana-dev}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Provisioned as code, once, on first init of the volume.
+      - ../../services/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../../services/postgres/init.sql:/docker-entrypoint-initdb.d/sql/init.sql:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cofy -d cofy"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-off, never at startup: backup (pg_dump) first, then run with the services up - the migrations
+  # are expand/contract and never require a stop.
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: ../..
+      dockerfile: apps/demo_dispatch/Dockerfile
+    command: ["/app/packages/dispatcher/.venv/bin/cofy-store-migrate"]
+    environment: &store-env
+      COFY_STORE_DSN: postgresql+asyncpg://cofy:cofy-dev@postgres:5432/cofy
+      COFY_STORE_SCHEMA: cofy
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      # The demo broker config and its dynamic-security document (bootstrap + provisioner dev
+      # accounts). The broker rewrites the file as it provisions, so the directory must be writable.
+      - ./mosquitto:/mosquitto/config
+    ports:
+      - "127.0.0.1:1885:1883"
+    healthcheck:
+      # A plain TCP probe: an authenticated probe would break as soon as provisioning drops the
+      # account it used (the bootstrap client is deleted on first provisioning).
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    image: grafana/grafana-oss:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin-dev
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+      # Same value the postgres service used to create the grafana_reader role (demo default).
+      GRAFANA_READER_PASSWORD: ${GRAFANA_READER_PASSWORD:-grafana-dev}
+    volumes:
+      - ../../services/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ../../services/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../services/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  runner:
+    build:
+      context: ../..
+      dockerfile: apps/demo_dispatch/Dockerfile
+    environment:
+      COFY_RUNNER_DIRECTORY: /communities
+      <<: *store-env
+    volumes:
+      - ./communities:/communities:ro
+    ports:
+      - "127.0.0.1:8001:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+
+  dispatcher:
+    build:
+      context: ../..
+      dockerfile: apps/demo_dispatch/Dockerfile
+    command:
+      - /app/packages/dispatcher/.venv/bin/cofy-dispatcher
+      - /communities/demo.yaml
+      - --channel
+      - simulate
+      - --signal
+      - p50=forecast/price
+      - --tick
+      - PT15S
+    environment:
+      <<: *store-env
+    volumes:
+      - ./communities:/communities:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      runner:
+        condition: service_healthy
+
+  simulator:
+    build:
+      context: ../..
+      dockerfile: apps/demo_dispatch/Dockerfile
+    # Trailing slash matters: the ingest route is mounted at /ingest/<name>/ and a POST to the
+    # slash-less path gets a 307, which urllib does not follow - every push would fail silently.
+    command: ["/app/packages/dispatcher/.venv/bin/python", "/simulator.py", "http://runner:8080/demo/ingest/forecast/", "demo-ingest-key"]
+    volumes:
+      - ./simulator.py:/simulator.py:ro
+    depends_on:
+      runner:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  grafana-data:

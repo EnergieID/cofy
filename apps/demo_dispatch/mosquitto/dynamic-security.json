@@ -1,0 +1,78 @@
+{
+  "defaultACLAccess": {
+    "publishClientSend": false,
+    "publishClientReceive": false,
+    "subscribe": false,
+    "unsubscribe": false
+  },
+  "clients": [
+    {
+      "username": "bootstrap",
+      "roles": [
+        {
+          "rolename": "bootstrap",
+          "priority": 0
+        }
+      ],
+      "encoded_password": "$7$20000$uCz95nuIvjfSsbvN1eMUAWm1jEKXycqcobHlMVlCfJZETRj0qUVjS6q2WRcY1Brd2//Fs2CX0VkTdQBc8eoHAw==$4DtEF6kxaWlEzfcVjQ9y9VqsdYQbeU2qftJN8zeMUsljQ89YxkTsBdgph6GKqYe7JGPqDq2pXlIqY7q3EFdMDA=="
+    },
+    {
+      "username": "provisioner",
+      "roles": [
+        {
+          "rolename": "provisioner",
+          "priority": 0
+        }
+      ],
+      "encoded_password": "$7$20000$DedWZkTdOaNcTwmfDrn4Gs0f3/8NBBMXxUvbZLNpXxYpfQp04Pc6Ba8GTsqaNfI0A3T4Ul459CiqVWARrBhx3g==$IJRK2UpgGTUouNwdfczmTQuM5ErB4Jrs90SFa58D3eeLI8qP8fi3Or9QElCRt5wsk3iczRWLKEB4FdKb1RfOZg=="
+    }
+  ],
+  "roles": [
+    {
+      "rolename": "bootstrap",
+      "acls": [
+        {
+          "acltype": "publishClientSend",
+          "topic": "$CONTROL/dynamic-security/v1",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "publishClientReceive",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "subscribeLiteral",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        }
+      ]
+    },
+    {
+      "rolename": "provisioner",
+      "acls": [
+        {
+          "acltype": "publishClientSend",
+          "topic": "$CONTROL/dynamic-security/v1",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "publishClientReceive",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "subscribeLiteral",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        }
+      ]
+    }
+  ]
+}

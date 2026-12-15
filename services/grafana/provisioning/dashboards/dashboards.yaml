@@ -1,0 +1,15 @@
+# Dashboard folders, as code. The `official` provider serves the read-only COFY starter set; per
+# community, provisioning adds one organisation with its datasource on that community's read-only
+# role and its own open folder (chunk 12). Applied by Grafana's provisioning on startup.
+apiVersion: 1
+
+providers:
+  - name: official
+    orgId: 1
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards/official
+      foldersFromFilesStructure: false

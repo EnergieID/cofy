@@ -1,0 +1,56 @@
+# The dispatch demo's one community, served by the runner in compose.yaml and run by the dispatcher.
+# Dev credentials throughout - this file is for the local demo only, never a deployment template.
+type: cofy_api
+title: Dispatch demo
+auth:
+  type: token
+  tokens:
+    - name: demo
+      description: Demo key; the key itself is "demo"
+      hash: sha256:2a97516c354b68848cdbd8f54a226a0a55b21ed138e207ad6c5cbb9c00aa5aea
+integrations:
+  - type: forecast_push
+    name: forecast
+    # The simulator pushes here with this key as a bearer, at /demo/ingest/forecast.
+    ingest_key: { value: demo-ingest-key }
+  - type: cofy_broker
+    name: broker
+    community: demo
+    host: mosquitto
+    port: 1883
+    # The demo broker is plaintext on the compose network only (never exposed beyond the host's
+    # loopback); production uses the TLS listener on 8883 from services/mosquitto.
+    tls: false
+    controller_username: controller
+    controller_password: { value: controller-dev }
+    provisioning_username: provisioner
+    provisioning_password: { value: provisioner-dev }
+assets:
+  - type: relay
+    name: pv-1
+    integration: { name: broker }
+    credentials:
+      username: demo.pv-1
+      password: { value: pv-1-dev }
+modules:
+  # Reading the pushed forecast as a source is also what makes the forecast_push integration
+  # resolve, so its ingest route is mounted at /demo/ingest/forecast for the simulator.
+  - type: timeseries
+    name: price
+    source:
+      type: pushed_forecast
+      series: price
+      integration: { name: forecast }
+  - type: dispatch
+    name: default
+    groups:
+      - type: dispatch_group
+        name: pv
+        assets: [{ type: asset, name: pv-1 }]
+        strategy:
+          type: threshold
+          signal: p50
+          below: -50
+          release_above: -40
+          active: { kind: power_limit, percent: 0 }
+          inactive: { kind: power_limit, percent: 100 }
