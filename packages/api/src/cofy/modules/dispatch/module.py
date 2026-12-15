@@ -6,15 +6,19 @@ dispatcher process. The store is the contract between the two - this module writ
 requests and reads twins, the dispatcher writes twins, leases and decisions.
 """
 
+import asyncio
 import datetime as dt
+import json
 import uuid
+from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from cofy.store import DispatchStateLike, OverrideState, StoreSettings, create_engine, dispatch_state
 from fastapi import Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from cofy.api import Module, ModuleSettings, NotFoundError
+from cofy.api import Module, ModuleSettings, NotFoundError, ServiceUnavailableError
 
 from .api import DecisionOut, OverrideOut, OverrideRequest, TwinOut, require_override_write
 from .group import DispatchGroup, DispatchGroupSettings
@@ -32,8 +36,18 @@ class DispatchModuleSettings(ModuleSettings):
     )
 
 
+LIVE_POLL_INTERVAL = 1.0
+"""How often, in seconds, the live stream re-reads the twins to see whether the snapshot changed."""
+
+MAX_LIVE_STREAMS = 50
+"""The most streams one module instance serves at once; past that a new one gets a 503, so a token holder
+cannot park hundreds of full-table polls on the database."""
+
+
 class DispatchModule(Module, settings=DispatchModuleSettings):
     type: str = "dispatch"
+    live_poll_interval: float = LIVE_POLL_INTERVAL
+    """The live stream's poll interval; a class attribute so tests can shorten it, not a setting."""
     type_description: str = (
         "Decides desired states for groups of assets from signal strategies: the planning half of dispatch, "
         "arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that "
@@ -67,6 +81,7 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
         self.groups = groups
         self._store_settings = store
         self._state: DispatchStateLike | None = state
+        self._live_streams = 0
         self._engine: AsyncEngine | None = None
         super().__init__(**kwargs)
 
@@ -110,6 +125,7 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
             dependencies=[Depends(require_override_write)],
         )
         self.add_api_route("/decisions", self.decisions, methods=["GET"], response_model=list[DecisionOut])
+        self.add_api_route("/live", self.live, methods=["GET"])
 
     # --- the loop's endpoints ------------------------------------------------------------------------------------
 
@@ -162,3 +178,41 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
         """The decisions the dispatcher recorded, newest last, optionally from one moment or one group."""
         records = await self.state.decisions.list(since=since, group=group, limit=limit)
         return [DecisionOut.from_record(d) for d in records]
+
+    async def live(self, request: Request) -> StreamingResponse:
+        """The twins as a stream of snapshots: one JSON array of {@link TwinOut} per line, sent on connect and
+        whenever the list changes.
+
+        NDJSON over a plain GET, so the bearer header rides along - an `EventSource` cannot send one - and the
+        reader reconnects like any other fetch. The whole snapshot each time: at a few hundred assets a line is a
+        few kilobytes, and replacing the list is the one thing a reader cannot get wrong.
+
+        Each stream polls the twins once a second, so their number is capped ({@link MAX_LIVE_STREAMS}) and each
+        checks the connection before polling again: a client that vanished without the server noticing yet must
+        not keep a poll loop alive on a quiet fleet.
+        """
+        state = self.state  # before the response, so an unstarted module answers a clean 404, not a dead stream
+        if self._live_streams >= MAX_LIVE_STREAMS:
+            raise ServiceUnavailableError(f"Already serving {MAX_LIVE_STREAMS} live streams; try again shortly")
+        self._live_streams += 1
+
+        async def snapshots() -> AsyncGenerator[str]:
+            try:
+                last: str | None = None
+                while not await request.is_disconnected():
+                    snapshot = json.dumps(
+                        [TwinOut.from_record(twin).model_dump(mode="json") for twin in await state.twins.list()],
+                        separators=(",", ":"),
+                    )
+                    if snapshot != last:
+                        last = snapshot
+                        yield snapshot + "\n"
+                    await asyncio.sleep(self.live_poll_interval)
+            finally:
+                self._live_streams -= 1
+
+        return StreamingResponse(
+            snapshots(),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )

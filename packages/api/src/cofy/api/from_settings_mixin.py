@@ -67,10 +67,10 @@ class BaseSettingsModel(BaseModel):
             return ""
         return getattr(model, "type_description", None) or (model.__doc__ or "").strip()
 
-    def convert(self) -> Any:
+    def convert(self, **overrides: Any) -> Any:
         fields = self.__class__.model_fields
         kwargs = {name: _resolve(getattr(self, name)) for name in fields if name not in self._not_converted}
-        return self._model(**kwargs)
+        return self._model(**kwargs, **overrides)
 
     @classmethod
     def union_annotations(cls) -> tuple[Any, ...]:
@@ -249,8 +249,14 @@ class FromSettingsMixin:
             _registered_settings.append(settings)
 
     @classmethod
-    def create(cls: type[FromSettingsMixin], data: dict[str, Any], context: dict[str, Any] | None = None):
-        """Build an instance from its settings in *data*, validated with *context*."""
+    def create(
+        cls: type[FromSettingsMixin], data: dict[str, Any], context: dict[str, Any] | None = None, **overrides: Any
+    ):
+        """Build an instance from its settings in *data*, validated with *context*.
+
+        *overrides* are constructor arguments the settings do not carry - deployment-level ones, such as the
+        runner's CORS origins - passed past the settings model to the object being built.
+        """
         finalize()
 
         type_name = data.get("type")
@@ -264,4 +270,4 @@ class FromSettingsMixin:
             raise ValueError(f"Unknown type {type_name!r}. Available: {available}") from exc
 
         settings = settings_model.model_validate(data, context=context)
-        return settings.convert()
+        return settings.convert(**overrides)

@@ -1,6 +1,7 @@
 """The dispatch module's routes: twins, overrides and decisions over the store, and the override role gate."""
 
 import datetime as dt
+import json
 from dataclasses import replace
 
 from cofy.store import (
@@ -271,3 +272,63 @@ def test_decisions_filtered_by_group_and_since():
     since = c.get("/dispatch/default/v1/decisions", params={"since": NOW.isoformat()}).json()
     assert [d["id"] for d in since] == [2]
     assert c.get("/dispatch/default/v1/decisions", params={"group": "other"}).json() == []
+
+
+def test_live_streams_snapshot_on_connect_and_on_change(monkeypatch):
+    monkeypatch.setattr(DispatchModule, "live_poll_interval", 0.02, raising=False)
+    state = MemoryState()
+    state.twins.rows["pv-1"] = Twin(asset_id="pv-1", verdict="conforming", online=True)
+    c = client(state)
+    with c.stream("GET", "/dispatch/default/v1/live") as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/x-ndjson")
+        lines = response.iter_lines()
+        first = json.loads(next(lines))
+        assert [t["asset_id"] for t in first] == ["pv-1"]
+        # A change reaches the stream as the next line; an unchanged poll sends nothing.
+        state.twins.rows["pv-2"] = Twin(asset_id="pv-2", verdict="offline", online=False)
+        second = json.loads(next(lines))
+        assert [t["asset_id"] for t in second] == ["pv-1", "pv-2"]
+        assert second[1]["verdict"] == "offline"
+
+
+def test_cors_origins_restrict_the_preflight():
+    from cofy.api import CofyAPI
+
+    app = CofyAPI(modules=[], cors_origins=["https://host.example"])
+    c = TestClient(app)
+    allowed = c.options(
+        "/health",
+        headers={
+            "Origin": "https://host.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == "https://host.example"
+    refused = c.options(
+        "/health",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in refused.headers
+
+
+def test_live_capped_and_unstarted_module_is_a_clean_404(monkeypatch):
+    import cofy.modules.dispatch.module as dispatch_module
+
+    state = MemoryState()
+    monkeypatch.setattr(dispatch_module, "MAX_LIVE_STREAMS", 0)
+    c = client(state)
+    capped = c.get("/dispatch/default/v1/live")
+    assert capped.status_code == 503
+    assert capped.json()["code"] == "service-unavailable"
+
+    monkeypatch.setattr(dispatch_module, "MAX_LIVE_STREAMS", 50)
+    unstarted = DispatchModule(groups=[module(MemoryState()).groups[0]], state=None)
+    from fastapi import FastAPI as _FastAPI
+
+    bare = _FastAPI(exception_handlers=EXCEPTION_HANDLERS)
+    bare.include_router(unstarted)
+    missing = TestClient(bare).get("/dispatch/default/v1/live")
+    assert missing.status_code == 404

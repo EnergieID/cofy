@@ -6,6 +6,9 @@ import { buildPath, type Access, type RouteDefinition, type RouteParams } from "
 import "./pages/admin/allowed-page.js";
 import "./pages/communities-page.js";
 import "./pages/community/allowed-types-page.js";
+import "./pages/community/dispatch/dispatch-asset-page.js";
+import "./pages/community/dispatch/dispatch-page.js";
+import "./pages/community/dispatch/overrides-page.js";
 import "./pages/community/grants-page.js";
 import "./pages/community/integrations/integration-page.js";
 import "./pages/community/integrations/integrations-page.js";
@@ -106,6 +109,23 @@ export const routes = {
     render: ({ slug }) => html`<cofy-modules-page .slug=${slug}></cofy-modules-page>`,
     allows: may("read", "modules"),
     menu: { group: "configuration", icon: "cubes" },
+  },
+  /** The fleet of assets the community's dispatch loop commands, live. */
+  dispatch: {
+    path: "/communities/:slug/dispatch",
+    render: ({ slug }) => html`<cofy-dispatch-page .slug=${slug}></cofy-dispatch-page>`,
+    allows: may("read", "modules"),
+    menu: { group: "console", icon: "tower-broadcast" },
+  },
+  dispatchAsset: {
+    path: "/communities/:slug/dispatch/assets/:name",
+    render: ({ slug, name }) => html`<cofy-dispatch-asset-page .slug=${slug} .name=${name}></cofy-dispatch-asset-page>`,
+    allows: may("read", "modules"),
+  },
+  overrides: {
+    path: "/communities/:slug/dispatch/overrides",
+    render: ({ slug }) => html`<cofy-overrides-page .slug=${slug}></cofy-overrides-page>`,
+    allows: may("read", "modules"),
   },
   tokens: {
     path: "/communities/:slug/tokens",

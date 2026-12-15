@@ -336,3 +336,82 @@ assetCreate:
 assetEditor:
   renamed: An asset's name is its identity and cannot be changed here — create a new asset instead.
   noFallback: "Nothing enforces this asset's fallback: only COFY's own connection can return it to its default. Without a recorded waiver the dispatcher will not command it."
+
+fleetTable:
+  title: Fleet
+  description: Every asset's twin as the dispatcher holds it, worst verdict first, live from the community's API.
+  live: Live
+  reconnecting: Reconnecting…
+  empty: No assets are reporting yet.
+  noModule: This community has no dispatch module, so there is no fleet to show.
+  unauthorized: Your token for this community's API was refused; reload to ask for a fresh one.
+  columns:
+    asset: Asset
+    verdict: Verdict
+    desired: Desired
+    reported: Reported
+    lease: Lease until
+  verdicts:
+    conforming: Conforming
+    awaiting_confirmation: Awaiting confirmation
+    no_feedback: No feedback
+    offline: Offline
+    reports_something_else: Reports something else
+
+twinDetail:
+  online: Online
+  offline: Offline
+  desired: Desired
+  reported: Reported
+  lease: Lease
+  timeline: Signal against action
+  noDecisions: No decisions have been recorded for this asset yet.
+  signal: Signal
+  target: Target
+  verdicts:
+    conforming: Conforming
+    awaiting_confirmation: Awaiting confirmation
+    no_feedback: No feedback
+    offline: Offline
+    reports_something_else: Reports something else
+
+overrideList:
+  title: Overrides
+  description: What was asked to hold, and what the dispatcher decided about it. Requested or active ones can be cancelled here.
+  add: New override
+  empty: No overrides have been requested for this community.
+  cancel: Cancel
+  columns:
+    scope: Scope
+    layer: Layer
+    state: State
+    reason: Reason
+    requested: Requested
+    ends: Ends
+    actions: ""
+  states:
+    requested: Requested
+    active: Active
+    rejected: Rejected
+    cancelled: Cancelled
+
+overrideDialog:
+  title: Request an override
+  scope: Applies to
+  name: Name
+  nameHint: The asset, group or signal's name.
+  nameCommunityHint: The community's slug.
+  target: State to hold
+  targetHint: 'As JSON, e.g. {"percent": 0} for a power limit; empty for the default.'
+  targetNotJson: 'That is not JSON - the state to hold is a JSON object, e.g. {"percent": 0}.'
+  reason: Why
+  endAt: Ends at
+  endAtHint: Required; at most a week out.
+  cancel: Cancel
+  request: Request
+  saving: Requesting…
+  kinds:
+    asset: One asset
+    group: One group
+    signal: One signal
+    community: The whole community

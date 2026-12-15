@@ -1,10 +1,12 @@
 import { ApiClient } from "../api-client.js";
 import { OidcSession } from "../auth/oidc-session.js";
+import { CommunityApi } from "../community/client.js";
 import { CatalogStore } from "../stores/catalog-store.js";
 import { AssetStore } from "../stores/asset-store.js";
 import { CommunityStatusStore } from "../stores/community-status-store.js";
 import { CommunityStore } from "../stores/community-store.js";
 import { CommunityTypeAvailabilityStore } from "../stores/community-type-availability-store.js";
+import { DispatchStore } from "../stores/dispatch-store.js";
 import { GrantStore } from "../stores/grant-store.js";
 import { IntegrationStatusStore } from "../stores/integration-status-store.js";
 import { IntegrationStore } from "../stores/integration-store.js";
@@ -26,7 +28,21 @@ export interface CofyStoreOptions {
    * appended, by default.
    */
   redirectUri?: string;
+  /**
+   * Where the communities' own APIs are served, on the page's own origin: `/communities` by default, so a
+   * community `demo`'s API is at `/communities/demo`. A host that serves them elsewhere says so here.
+   */
+  communityApiBase?: string;
 }
+
+/** A minted community token and the moment it stops working. */
+interface MintedToken {
+  token: string;
+  expiresAt: number;
+}
+
+/** Re-mint a token this long before it expires, so a stream opened in between does not start dead. */
+const TOKEN_REFRESH_MARGIN_MS = 30_000;
 
 /**
  * Every store of the management API, against one client.
@@ -46,7 +62,7 @@ export class CofyStore {
       accessToken: (): Promise<string | undefined> => oidc.accessToken(),
       onUnauthenticated: (): void => void oidc.login(),
     });
-    return new CofyStore(api, oidc);
+    return new CofyStore(api, oidc, { communityApiBase: options.communityApiBase });
   }
 
   public readonly session: SessionStore;
@@ -65,8 +81,17 @@ export class CofyStore {
   public readonly communityTypeAvailability: CommunityTypeAvailabilityStore;
   public readonly tokens: TokenStore;
   public readonly grants: GrantStore;
+  /** The dispatch state of each community: live twins, overrides and decisions, read from the community's own API. */
+  public readonly dispatch: DispatchStore;
 
-  public constructor(api: ApiClient, oidc?: OidcSession) {
+  private readonly api: ApiClient;
+  private readonly communityApiBase: string;
+  private readonly communityApis = new Map<string, CommunityApi>();
+  private readonly minted = new Map<string, MintedToken>();
+
+  public constructor(api: ApiClient, oidc?: OidcSession, options: Pick<CofyStoreOptions, "communityApiBase"> = {}) {
+    this.api = api;
+    this.communityApiBase = (options.communityApiBase ?? "/communities").replace(/\/$/, "");
     this.session = new SessionStore(api, oidc);
     this.status = new CommunityStatusStore(api);
 
@@ -133,6 +158,41 @@ export class CofyStore {
         this.invalidate(slug);
       }
     });
+
+    this.dispatch = new DispatchStore((slug) => this.communityApi(slug), this.modules);
+  }
+
+  /**
+   * The community's own API at *slug*, called with a token minted for it (see {@link communityToken}).
+   * One client per slug.
+   */
+  public communityApi(slug: string): CommunityApi {
+    let api = this.communityApis.get(slug);
+    if (api === undefined) {
+      api = new CommunityApi({
+        baseUrl: `${this.communityApiBase}/${encodeURIComponent(slug)}`,
+        accessToken: (): Promise<string> => this.communityToken(slug),
+        fetch: this.api.fetch,
+      });
+      this.communityApis.set(slug, api);
+    }
+    return api;
+  }
+
+  /**
+   * A short-lived token the community's own API accepts beside its API keys, minted from the management
+   * API for the community *slug* and the role the person logged in has there. Cached until shortly before
+   * it expires, then minted again - the community API never sees the management session, only this token.
+   */
+  public async communityToken(slug: string): Promise<string> {
+    const cached = this.minted.get(slug);
+    if (cached !== undefined && cached.expiresAt - TOKEN_REFRESH_MARGIN_MS > Date.now()) return cached.token;
+    const issued = await this.api.POST("/management/communities/{slug}/token", {
+      params: { path: { slug } },
+    });
+    const minted: MintedToken = { token: issued.token, expiresAt: Date.parse(issued.expires_at) };
+    this.minted.set(slug, minted);
+    return minted.token;
   }
 
   /** Mark everything cached about *slug* as out of date. */
@@ -143,6 +203,9 @@ export class CofyStore {
   /** Drop everything cached about *slug*, a community that no longer exists. */
   private forget(slug: string): void {
     for (const store of this.perCommunity()) store.forget(slug);
+    this.dispatch.forget(slug);
+    this.communityApis.delete(slug);
+    this.minted.delete(slug);
   }
 
   /** The stores that cache something per community. */

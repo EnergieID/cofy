@@ -107,6 +107,7 @@ describe("cofy-console", () => {
       ["integrations", "Integrations", "/integrations", "/w/1/cofy/integrations", false],
       ["sources", "Calculations", "/sources", "/w/1/cofy/sources", false],
       ["modules", "Modules", "/modules", "/w/1/cofy/modules", true],
+      ["dispatch", "Dispatch", "/dispatch", "/w/1/cofy/dispatch", false],
     ]);
   });
 
@@ -233,7 +234,7 @@ describe("cofy-console", () => {
     element.lang = "nl";
     await settled(element);
 
-    expect(menu(element).map((item) => item.label)).toEqual(["Integraties", "Berekeningen", "Modules"]);
+    expect(menu(element).map((item) => item.label)).toEqual(["Integraties", "Berekeningen", "Modules", "Dispatch"]);
   });
 
   it("shows the strings a host replaces later", async () => {
@@ -296,6 +297,7 @@ describe("cofy-console", () => {
         ["integrations", "/communities/foo/integrations", true],
         ["sources", "/communities/foo/sources", false],
         ["modules", "/communities/foo/modules", false],
+        ["dispatch", "/communities/foo/dispatch", false],
         ["tokens", "/communities/foo/tokens", false],
         ["grants", "/communities/foo/grants", false],
       ]);

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -67,7 +67,8 @@ class CommunityRunner(Starlette):
     runners can share one directory. *decryption_key* is the private key the communities' encrypted secrets are
     decrypted with; without it, only their plain ones can be used. *community_token_key* is the key the management
     API signs its short-lived community tokens with; with it, every community served also takes those tokens, beside
-    its own API keys.
+    its own API keys. *cors_origins* are the browser origins the community APIs answer; every origin when `None`,
+    which is safe because requests carry a bearer token and no cookie.
     """
 
     def __init__(
@@ -77,12 +78,14 @@ class CommunityRunner(Starlette):
         poll_interval: dt.timedelta = dt.timedelta(seconds=2),
         decryption_key: str | None = None,
         community_token_key: str | None = None,
+        cors_origins: Sequence[str] | None = None,
     ):
         self.directory = directory
         self.communities = communities
         self.poll_interval = poll_interval
         self.decryption_key = decryption_key
         self.community_token_key = community_token_key
+        self.cors_origins = cors_origins
         self._served: dict[str, Community] = {}
         super().__init__(
             routes=[Mount("/{slug}", app=self.dispatch)],
@@ -163,7 +166,7 @@ class CommunityRunner(Starlette):
             if self.community_token_key is not None:
                 context[COMMUNITY_TOKEN_KEY] = self.community_token_key
                 context[COMMUNITY_TOKEN_SLUG] = slug
-            app = CofyAPI.create(settings, context=context)
+            app = CofyAPI.create(settings, context=context, cors_origins=self.cors_origins)
         except Exception:
             logger.exception("Community %r failed to build from %s", slug, path.name, extra={"community": slug})
             return Community(app=previous.app if previous else None, signature=signature)

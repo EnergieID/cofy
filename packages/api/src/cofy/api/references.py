@@ -20,7 +20,8 @@ class NamedRef(BaseSettingsModel):
     type: str
     name: str = Field(description="The name of the referenced item.")
 
-    def convert(self) -> Any:
+    def convert(self, **overrides: Any) -> Any:
+        # References are resolved, not built, so overrides never reach them; accepted to keep the signature.
         return current_resolver(f"Reference to {self.type} {self.name!r}").resolve(self)
 
     def check(self, items: Items) -> None:

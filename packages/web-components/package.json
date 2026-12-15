@@ -51,6 +51,7 @@
     "@lit/context": "^1.1.6",
     "codemirror": "^6.0.2",
     "i18next": "^26.4.2",
+    "uplot": "^1.6.32",
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
