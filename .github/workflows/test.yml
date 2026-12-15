@@ -12,7 +12,13 @@ on:
 
 jobs:
   api-tests:
+    # the cofy_broker tests run here too, against a real Mosquitto started from
+    # services/mosquitto/test: as a step, not a service container, because services start before
+    # checkout and a bind mount of the workspace would not exist yet
     runs-on: ubuntu-latest
+    env:
+      COFY_BROKER_TEST_URL: mqtt://localhost:1883
+      COFY_BROKER_TEST_BOOTSTRAP_PASSWORD: cofy-dev-bootstrap
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
@@ -22,10 +28,22 @@ jobs:
           python-version: '3.14'
       - name: Install dependencies
         run: uv sync --project packages/api --group dev
-      # cofy_broker is omitted here: the broker-tests job covers it against a real Mosquitto, and the
-      # aggregate report would otherwise count those files twice (once mostly uncovered)
+      - name: Start the test broker and wait for it
+        run: |
+          # the plugin runs as the mosquitto user: the config file must be readable, the dir writable
+          chmod 777 services/mosquitto/test
+          chmod 666 services/mosquitto/test/dynamic-security.json
+          docker run -d --name cofy-broker-test -p 127.0.0.1:1883:1883 \
+            -v "$PWD/services/mosquitto/test:/mosquitto/config" \
+            eclipse-mosquitto:2 mosquitto -c /mosquitto/config/mosquitto.conf
+          for i in $(seq 1 30); do (echo > /dev/tcp/localhost/1883) 2>/dev/null && break; sleep 1; done
+          docker exec cofy-broker-test mosquitto_pub -h localhost -p 1883 -u bootstrap -P cofy-dev-bootstrap \
+            -t '$CONTROL/dynamic-security/v1' -m '{"commands":[{"command":"listClients"}]}' -q 1
       - name: Run API tests
-        run: uv run --project packages/api --directory packages/api poe test --omit="*/cofy/integrations/cofy_broker/*" --cov-report=lcov:../../cov-api.info --cov-report=xml:../../cov-api.xml
+        run: uv run --project packages/api --directory packages/api poe test --cov-report=lcov:../../cov-api.info --cov-report=xml:../../cov-api.xml
+      - name: Stop the test broker
+        if: always()
+        run: docker rm -f cofy-broker-test
       - name: Code Coverage Annotation
         uses: ggilder/codecoverage@v1
         with:
@@ -171,51 +189,6 @@ jobs:
           name: coverage-dispatch-protocol
           path: cov-dispatch-protocol.xml
 
-  broker-tests:
-    # the cofy_broker integration against a real Mosquitto with the dynamic-security plugin,
-    # from services/mosquitto/test: provisioning, ACL probes, revocation, drift, conformance over MQTT.
-    # The broker runs as a step, not a service container: services start before checkout, so a bind
-    # mount of the workspace would not exist yet.
-    runs-on: ubuntu-latest
-    env:
-      COFY_BROKER_TEST_URL: mqtt://localhost:1883
-      COFY_BROKER_TEST_BOOTSTRAP_PASSWORD: cofy-dev-bootstrap
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          version: '0.9.21'
-          python-version: '3.14'
-      - name: Install dependencies
-        run: uv sync --project packages/api --group dev
-      - name: Start the test broker and wait for it
-        run: |
-          # the plugin runs as the mosquitto user: the config file must be readable, the dir writable
-          chmod 777 services/mosquitto/test
-          chmod 666 services/mosquitto/test/dynamic-security.json
-          docker run -d --name cofy-broker-test -p 127.0.0.1:1883:1883 \
-            -v "$PWD/services/mosquitto/test:/mosquitto/config" \
-            eclipse-mosquitto:2 mosquitto -c /mosquitto/config/mosquitto.conf
-          for i in $(seq 1 30); do (echo > /dev/tcp/localhost/1883) 2>/dev/null && break; sleep 1; done
-          docker exec cofy-broker-test mosquitto_pub -h localhost -p 1883 -u bootstrap -P cofy-dev-bootstrap \
-            -t '$CONTROL/dynamic-security/v1' -m '{"commands":[{"command":"listClients"}]}' -q 1
-      - name: Run broker tests
-        run: uv run --project packages/api --directory packages/api pytest tests/cofy/integrations/cofy_broker --import-mode=importlib --cov=cofy.integrations.cofy_broker --cov-report=lcov:../../cov-broker.info --cov-report=xml:../../cov-broker.xml -q
-      - name: Stop the test broker
-        if: always()
-        run: docker rm -f cofy-broker-test
-      - name: Code Coverage Annotation
-        uses: ggilder/codecoverage@v1
-        with:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
-          COVERAGE_FILE_PATH: "cov-broker.info"
-      - name: Upload coverage data
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-broker
-          path: cov-broker.xml
-
   dispatcher-tests:
     runs-on: ubuntu-latest
     services:
@@ -282,7 +255,6 @@ jobs:
       - store-tests
       - dispatch-tests
       - dispatch-protocol-tests
-      - broker-tests
       - dispatcher-tests
       - management-tests
       - runner-tests
@@ -307,10 +279,6 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: coverage-dispatch-protocol
-      - name: Download broker coverage data
-        uses: actions/download-artifact@v8
-        with:
-          name: coverage-broker
       - name: Download dispatcher coverage data
         uses: actions/download-artifact@v8
         with:
@@ -322,7 +290,7 @@ jobs:
       - name: Code Coverage Report
         uses: irongut/CodeCoverageSummary@v1.3.0
         with:
-          filename: cov-api.xml,cov-store.xml,cov-dispatch.xml,cov-dispatch-protocol.xml,cov-broker.xml,cov-dispatcher.xml,cov-management.xml,cov-runner.xml
+          filename: cov-api.xml,cov-store.xml,cov-dispatch.xml,cov-dispatch-protocol.xml,cov-dispatcher.xml,cov-management.xml,cov-runner.xml
           badge: true
           hide_complexity: true
           hide_branch_rate: true
