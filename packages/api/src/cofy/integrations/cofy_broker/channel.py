@@ -145,6 +145,14 @@ class BrokerChannel:
             await asyncio.sleep(RECONNECT_DELAY)
 
     def _handle(self, topic: str, payload: bytes) -> None:
+        # one malformed message from any device must not tear down the connection: a compromised
+        # device has write access to its own topics, so drop bad payloads and carry on
+        try:
+            self._handle_checked(topic, payload)
+        except Exception:
+            logger.warning("Dropping a malformed message on %s", topic, exc_info=True)
+
+    def _handle_checked(self, topic: str, payload: bytes) -> None:
         parsed = parse(topic)
         if parsed is None:
             return

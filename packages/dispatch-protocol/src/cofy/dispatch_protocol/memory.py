@@ -8,12 +8,17 @@ monotonic timer, the rule the contract gives site devices without a trustworthy 
 
 import asyncio
 import datetime as dt
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from pydantic import ValidationError
+
 from .messages import ControllerStatus, LeaseMessage, StateMessage, StatusMessage
 from .topics import controller_topic, lease_topic, status_topic
+
+logger = logging.getLogger(__name__)
 
 READ = "read"
 WRITE = "write"
@@ -207,9 +212,17 @@ class SimulatedRelay:
                 await self._apply(self._fallback, control_active=False, deadline=None)
                 continue
             if topic == lease_topic(self._community, self._asset):
-                await self._on_lease(LeaseMessage.model_validate_json(payload), loop)
+                try:
+                    lease = LeaseMessage.model_validate_json(payload)
+                except ValidationError:
+                    logger.warning("Dropping a malformed lease on %s", topic, exc_info=True)
+                    continue
+                await self._on_lease(lease, loop)
             elif topic == controller_topic(self._community):
-                self._controller_status = ControllerStatus.model_validate_json(payload)
+                try:
+                    self._controller_status = ControllerStatus.model_validate_json(payload)
+                except ValidationError:
+                    logger.warning("Dropping a malformed controller status on %s", topic, exc_info=True)
 
     async def _on_lease(self, lease: LeaseMessage, loop: asyncio.AbstractEventLoop) -> None:
         if lease.seq <= self._seq:

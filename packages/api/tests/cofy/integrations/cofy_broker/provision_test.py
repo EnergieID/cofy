@@ -1,5 +1,6 @@
 """Provisioning as code: the fleet becomes control-topic commands, purely (mosquitto 2.1's vocabulary)."""
 
+import pytest
 from cofy.dispatch_protocol.topics import controller_topic, lease_topic, state_topic, status_topic
 
 from cofy.integrations.cofy_broker.provision import (
@@ -65,3 +66,27 @@ def test_provisioning_commands_recreate_each_client_and_drop_revoked_and_bootstr
 def test_no_bootstrap_client_means_no_drop_of_it():
     commands = provisioning_commands("acme", [], ("c", "p"), ("p", "q"), None)
     assert not any(c.get("username") == "bootstrap" for c in commands)
+
+
+def test_device_username_is_checked_and_scoped_per_community():
+    from cofy.integrations.cofy_broker.provision import device_username
+
+    assert device_username("acme", "pv-1") == "acme.pv-1"
+    with pytest.raises(ValueError):
+        device_username("acme", "pv/1")
+    with pytest.raises(ValueError):
+        device_username("other.", "pv-1")
+
+
+def test_stale_client_commands_drop_only_unknown_device_clients():
+    from cofy.integrations.cofy_broker.provision import stale_client_commands
+
+    commands = stale_client_commands(
+        "acme",
+        {"acme.pv-1", "controller", "provisioner"},
+        ["acme.pv-1", "acme.ghost", "controller", "provisioner", "other.pv-9"],
+    )
+    assert commands == [
+        {"command": "deleteClient", "username": "acme.ghost"},
+        {"command": "deleteRole", "rolename": "acme.ghost"},
+    ]

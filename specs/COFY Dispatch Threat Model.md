@@ -38,6 +38,9 @@ internet ──TLS──▶ broker (Mosquitto) ──TLS──▶ devices (relay
    the next provisioning — which the runner triggers on every settings change — deletes the client at
    the broker, and a live connection is dropped. Revocation is the device-side break-glass: it works
    even if COFY itself is compromised, because the broker enforces it. Tested: revoking cuts the device off.
+   A deleted asset's client is dropped the same way: every provisioning lists the broker's clients and
+   removes any device client the fleet no longer holds, and startup verification flags one that is
+   still there.
 5. **COFY internals.** Postgres separates roles per community (the API role writes overrides, the
    dispatcher role writes twins/leases/decisions; an override transition trigger enforces who may decide
    what). The dispatcher holds one advisory lock per community with a liveness ping — no split-brain. The

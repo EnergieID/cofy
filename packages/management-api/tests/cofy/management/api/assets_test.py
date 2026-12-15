@@ -58,6 +58,7 @@ def client_for(data: Path) -> TestClient:
             FileResourcesPersistence(data),
             allowed,
             ENCRYPTION_KEY,
+            DECRYPTION_KEY,
         ).router
     )
     app.include_router(
@@ -139,6 +140,25 @@ def test_a_credential_is_stored_encrypted_and_reported_by_its_id(client: TestCli
         f"{ASSETS}/with-cred", json={**RELAY, "name": "with-cred", "credential": {"stored": reported["stored"]}}
     )
     assert changed.json()["credential"] == reported
+
+
+def test_credentials_can_be_revealed_once_stored_but_never_read_back_in_a_listing(client: TestClient, data: Path):
+    created = client.post(
+        ASSETS,
+        json={**RELAY, "name": "device", "credentials": {"username": "test.device", "password": {"value": "s3cret"}}},
+    )
+    assert created.status_code == 201
+    # stored encrypted, reported by id only - the listing and the get agree
+    assert created.json()["credentials"]["password"] == {"stored": created.json()["credentials"]["password"]["stored"]}
+    assert "s3cret" not in client.get(ASSETS).text and "s3cret" not in client.get(f"{ASSETS}/device").text
+
+    # the installer handover: POST reveal-credentials returns the plain text, and only that route does
+    revealed = client.post(f"{ASSETS}/device/reveal-credentials")
+    assert revealed.status_code == 200
+    assert revealed.json() == {"username": "test.device", "password": "s3cret"}
+
+    # an asset without stored credentials has nothing to reveal
+    assert client.post(f"{ASSETS}/pv-depot/reveal-credentials").status_code == 404
 
 
 def test_create_runs_the_assets_prepared_for_create_hook(client: TestClient, data: Path):

@@ -7,10 +7,10 @@ bypasses. The POC's public 1883 and dashboard on 18084 are forbidden and named i
 
 ## dynamic-security.json
 
-`dynamic-security.json` is the bootstrap document: one `bootstrap` client whose only ACL is the
-dynamic-security control topic, so COFY can provision the real accounts. **The shipped hash is the
-well-known dev password `cofy-dev-bootstrap`, for demos only.** For a real deployment, generate your
-own bootstrap credential and never commit it:
+`dynamic-security.json` (the one next to `mosquitto.conf`) is the bootstrap document: one `bootstrap`
+client whose only ACL is the dynamic-security control topic, so COFY can provision the real accounts.
+Its `encoded_password` is a placeholder that fails closed - a real deployment generates its own
+bootstrap credential and never commits it:
 
 ```
 docker run --rm eclipse-mosquitto:2 sh -c \
@@ -26,10 +26,13 @@ rebuild) creates the `provisioner` and `controller` accounts from the integratio
 ## test/
 
 `test/mosquitto.conf` + `test/dynamic-security.json` run the broker for the `cofy_broker` tests
-(CI's broker-tests job, or locally: `docker run -d -p 127.0.0.1:1884:1883 -v $PWD/services/mosquitto/test:/mosquitto/config eclipse-mosquitto:2 mosquitto -c /mosquitto/config/mosquitto.conf`,
+(CI's api-tests job, or locally: `docker run -d -p 127.0.0.1:1884:1883 -v $PWD/services/mosquitto/test:/mosquitto/config eclipse-mosquitto:2 mosquitto -c /mosquitto/config/mosquitto.conf`,
 then `COFY_BROKER_TEST_URL=mqtt://localhost:1884 COFY_BROKER_TEST_BOOTSTRAP_PASSWORD=cofy-dev-bootstrap pytest tests/cofy/integrations/cofy_broker`).
-Plaintext on 1883 there is acceptable only because the listener is never exposed beyond the CI
-host's loopback; the production config has no plaintext listener at all.
+**`test/` must never be deployed**: it ships a working hash of the public dev password
+`cofy-dev-bootstrap`, and its bootstrap role holds control-topic ACLs - on a production listener that
+is full ACL administration until first provisioning. Plaintext on 1883 there is acceptable only
+because the listener is never exposed beyond the CI host's loopback; the production config has no
+plaintext listener at all.
 
 The broker process runs as the `mosquitto` user, so `test/dynamic-security.json` must be readable by
 it (and writable, because the plugin persists every change: `chmod 666` the file and `chmod 777`

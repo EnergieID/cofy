@@ -9,7 +9,9 @@ control-topic commands; `control.py`'s counterpart in `mqtt.py` sends them and t
 from dataclasses import dataclass
 
 from cofy.dispatch_protocol.topics import (
+    check_name,
     controller_topic,
+    lease_filter,
     lease_topic,
     state_filter,
     state_topic,
@@ -66,7 +68,7 @@ def asset_acls(community: str, asset: str) -> list[dict]:
 def controller_acls(community: str) -> list[dict]:
     """The controller publishes every lease and its own status, and reads every state and status."""
     return [
-        *_acl(f"cofy/{community}/+/lease", "write"),
+        *_acl(lease_filter(community), "write"),
         *_acl(controller_topic(community), "readwrite"),
         *_acl(state_filter(community), "read"),
         *_acl(status_filter(community), "read"),
@@ -112,6 +114,22 @@ class AssetSpec:
     username: str
     password: str
     revoked: bool = False
+
+
+def device_username(community: str, asset: str) -> str:
+    """A device client's username: `{community}.{asset}` - checked, so it can never collide across communities."""
+    return f"{check_name('community', community)}.{check_name('asset', asset)}"
+
+
+def stale_client_commands(community: str, keep: set[str], live_clients: list[str]) -> list[dict]:
+    """Drop every device client of the community the fleet no longer holds: a deleted asset's credential
+    must not outlive the asset. *keep* is the usernames that stay (devices plus the COFY accounts)."""
+    prefix = f"{check_name('community', community)}."
+    commands: list[dict] = []
+    for username in live_clients:
+        if username.startswith(prefix) and username not in keep:
+            commands += drop_commands(username)
+    return commands
 
 
 def provisioning_commands(

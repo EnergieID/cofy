@@ -5,6 +5,7 @@ integration so the types register without the extra."""
 import asyncio
 import contextlib
 import json
+import logging
 import ssl
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -13,6 +14,8 @@ import aiomqtt
 from cofy.dispatch_protocol import NotAuthorizedError
 from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.properties import Properties
+
+logger = logging.getLogger(__name__)
 
 
 def tls_context(ca_cert: str | None) -> ssl.SSLContext | None:
@@ -95,12 +98,15 @@ class MqttEndpoint:
         self._connected = False
         if abrupt:
             # MQTT 5's DISCONNECT with reason 0x04 (disconnect with will message): the broker delivers
-            # the last will, without the TCP connection being dropped under the client
-            from paho.mqtt.packettypes import PacketTypes
+            # the last will, without the TCP connection being dropped under the client. This goes through
+            # paho's private attribute (aiomqtt 2.5 wraps it as Client._client) - if that ever changes, say
+            # so loudly rather than silently falling back to a clean disconnect that skips the will
             from paho.mqtt.reasoncodes import ReasonCode
 
-            with contextlib.suppress(Exception):
+            try:
                 self._client._client.disconnect(reasoncode=ReasonCode(PacketTypes.DISCONNECT, identifier=0x04))
+            except Exception:
+                logger.warning("abrupt disconnect failed; the last will was not sent with a reason code", exc_info=True)
         await self._client.__aexit__(None, None, None)
 
 
@@ -121,9 +127,17 @@ async def control_request(endpoint: MqttEndpoint, commands: list[dict], timeout:
 
     await endpoint.subscribe(RESPONSE_TOPIC)
     await endpoint.publish_raw(CONTROL_TOPIC, json.dumps({"commands": commands}).encode(), qos=1)
-    response_topic, payload = await endpoint.receive(timeout)
-    assert response_topic == RESPONSE_TOPIC
-    responses = json.loads(payload).get("responses", [])
+    while True:
+        # a stray retained message on the response topic must not fail the request
+        response_topic, payload = await endpoint.receive(timeout)
+        if response_topic == RESPONSE_TOPIC:
+            break
+    try:
+        responses = json.loads(payload).get("responses", [])
+    except json.JSONDecodeError as error:
+        raise ProvisionError(f"unparseable control response: {payload!r}") from error
+    if not isinstance(responses, list):
+        raise ProvisionError(f"unexpected control response: {payload!r}")
     refused = [
         f"{response.get('command')}: {response.get('error')}"
         for response in responses
@@ -164,61 +178,60 @@ async def drop_client(connect: Connect, username: str) -> None:
             await endpoint.disconnect(abrupt=False)
 
 
-def _probe_asset(
+def _probe_client(
     host: str,
     port: int,
-    community: str,
-    asset,
-    forbidden: list[str],
+    username: str,
+    password: str,
     *,
+    connect_allowed: bool,
+    subs: dict[str, bool],
+    pubs: dict[str, bool],
     tls: bool,
     ca_cert: str | None,
     timeout: float = 10.0,
 ) -> list[str]:
-    """One asset's live ACLs, probed with a raw paho v5 client (aiomqtt hides broker reason codes):
-    connect as the device, subscribe its own lease, and try to subscribe and publish each forbidden topic.
+    """Connect as one account with a raw paho v5 client (aiomqtt hides broker reason codes) and check
+    every entry of *subs* (topic or filter -> must be allowed) and *pubs* (topic -> must be allowed).
 
-    Returns the drift found. A revoked asset must be refused at connect.
+    Returns the drift found. `connect_allowed=False` expects the credential refused at connect.
     """
     import threading
 
     import paho.mqtt.client as paho
-    from cofy.dispatch_protocol.topics import lease_topic
 
     events: dict[str, Any] = {}
     labels: dict[int, tuple[str, str]] = {}
     done = threading.Event()
-    expected = 1 + len(forbidden) * 2  # the own-lease subscribe, then subscribe+publish per forbidden topic
+    expected = 1 + len(subs) + len(pubs)
 
     client_ = paho.Client(callback_api_version=paho.CallbackAPIVersion.VERSION2, protocol=paho.MQTTv5)
     if tls:
         client_.tls_set_context(tls_context(ca_cert))
-    client_.username_pw_set(asset.username, asset.password)
+    client_.username_pw_set(username, password)
 
     def on_connect(client, userdata, flags, reason_code, properties):
+        events["connect"] = reason_code
         if reason_code.is_failure:
-            events["connect"] = reason_code
             done.set()
             return
-        events["connect"] = reason_code
-        _, mid = client.subscribe(lease_topic(community, asset.name), qos=0)
-        labels[mid] = ("subscribe", lease_topic(community, asset.name))
-        for topic in forbidden:
+        for topic in subs:
             _, mid = client.subscribe(topic, qos=0)
             labels[mid] = ("subscribe", topic)
+        for topic in pubs:
             info = client.publish(topic, b"{}", qos=1)
             labels[info.mid] = ("publish", topic)
 
     def on_subscribe(client, userdata, mid, reason_codes, properties):
         kind, topic = labels[mid]
         events[f"{kind} {topic}"] = reason_codes[0] if isinstance(reason_codes, list) else reason_codes
-        if len(events) >= 1 + expected:
+        if len(events) >= expected:
             done.set()
 
     def on_publish(client, userdata, mid, reason_code, properties):
         kind, topic = labels[mid]
         events[f"{kind} {topic}"] = reason_code
-        if len(events) >= 1 + expected:
+        if len(events) >= expected:
             done.set()
 
     client_.on_connect = on_connect
@@ -236,45 +249,142 @@ def _probe_asset(
     drift: list[str] = []
     connect_rc = events.get("connect")
     if connect_rc is None:
-        return [f"{asset.name}: no answer from the broker"]
+        return [f"{username}: no answer from the broker"]
     if connect_rc.is_failure:
-        return [] if asset.revoked else [f"{asset.name}: credential refused ({connect_rc})"]
-    if asset.revoked:
-        return [f"{asset.name}: revoked credential still accepted"]
-    own = events.get(f"subscribe {lease_topic(community, asset.name)}")
-    if own is None:
-        drift.append(f"{asset.name}: no answer for its own lease subscription")
-    elif own.is_failure:
-        drift.append(f"{asset.name}: may not read its own lease ({own})")
-    for topic in forbidden:
-        sub = events.get(f"subscribe {topic}")
-        if sub is None:
-            drift.append(f"{asset.name}: no answer for subscribing to {topic!r}")
-        elif not sub.is_failure:
-            drift.append(f"{asset.name}: may subscribe to {topic!r}")
-        pub = events.get(f"publish {topic}")
-        if pub is None:
-            drift.append(f"{asset.name}: no answer for publishing into {topic!r}")
-        elif not pub.is_failure:
-            drift.append(f"{asset.name}: may publish into {topic!r}")
+        return [] if not connect_allowed else [f"{username}: credential refused ({connect_rc})"]
+    if not connect_allowed:
+        return [f"{username}: revoked credential still accepted"]
+    for topic, allowed in subs.items():
+        rc = events.get(f"subscribe {topic}")
+        if rc is None:
+            drift.append(f"{username}: no answer for subscribing to {topic!r}")
+        elif rc.is_failure and allowed:
+            drift.append(f"{username}: may not subscribe to {topic!r} ({rc})")
+        elif not rc.is_failure and not allowed:
+            drift.append(f"{username}: may subscribe to {topic!r}")
+    for topic, allowed in pubs.items():
+        rc = events.get(f"publish {topic}")
+        if rc is None:
+            drift.append(f"{username}: no answer for publishing into {topic!r}")
+        elif rc.is_failure and allowed:
+            drift.append(f"{username}: may not publish into {topic!r} ({rc})")
+        elif not rc.is_failure and not allowed:
+            drift.append(f"{username}: may publish into {topic!r}")
     return drift
 
 
+def _probe_asset(
+    host: str,
+    port: int,
+    community: str,
+    asset,
+    forbidden: list[str],
+    forbidden_subscribes: list[str],
+    *,
+    tls: bool,
+    ca_cert: str | None,
+) -> list[str]:
+    """One asset's live ACLs: it may read its own lease and the controller's status and write its own
+    state/status; everything in *forbidden* (subscribe and publish) and *forbidden_subscribes* must be denied."""
+    from cofy.dispatch_protocol.topics import controller_topic, lease_topic, state_topic, status_topic
+
+    subs = {lease_topic(community, asset.name): True, controller_topic(community): True}
+    subs.update({topic: False for topic in forbidden})
+    subs.update({topic: False for topic in forbidden_subscribes})
+    pubs = {state_topic(community, asset.name): True, status_topic(community, asset.name): True}
+    pubs.update({topic: False for topic in forbidden})
+    return _probe_client(
+        host,
+        port,
+        asset.username,
+        asset.password,
+        connect_allowed=not asset.revoked,
+        subs=subs,
+        pubs=pubs,
+        tls=tls,
+        ca_cert=ca_cert,
+    )
+
+
+async def list_clients(endpoint: MqttEndpoint) -> list[str]:
+    """The broker's live clients, via the control topic."""
+    responses = await control_request(endpoint, [{"command": "listClients"}])
+    data = responses[0].get("data") if responses else None
+    clients = data.get("clients") if isinstance(data, dict) else None
+    if not isinstance(clients, list):
+        raise ProvisionError(f"unexpected listClients response: {responses!r}")
+    return [str(username) for username in clients]
+
+
+async def drop_stale_clients(connect: Connect, community: str, keep: set[str]) -> list[str]:
+    """Delete every device client of the community that the fleet no longer holds - a deleted asset's
+    credential must not outlive the asset. Returns the dropped usernames."""
+    from .provision import stale_client_commands
+
+    endpoint = await connect()
+    try:
+        live = await list_clients(endpoint)
+    finally:
+        with contextlib.suppress(Exception):
+            await endpoint.disconnect(abrupt=False)
+    commands = stale_client_commands(community, keep, live)
+    if not commands:
+        return []
+    await apply_commands(connect, commands)
+    return [command["username"] for command in commands if command["command"] == "deleteClient"]
+
+
+def _plain(secret_or_str: Any) -> str:
+    """A password as plain text: integrations hold revealed strings, settings objects hold a Secret."""
+    if isinstance(secret_or_str, str):
+        return secret_or_str
+    value = getattr(secret_or_str, "value", None)
+    if value is None:
+        raise ProvisionError("the account's password is stored encrypted; probe with the decryption key in context")
+    return value.get_secret_value() if hasattr(value, "get_secret_value") else str(value)
+
+
 async def probe(broker, community: str, assets: list) -> list[str]:
-    """Verify the live ACLs against the fleet, per asset; empty when the broker matches.
+    """Verify the live broker against the fleet; empty when it matches.
 
-    Each probe connects as the device and tries to read its own lease and to subscribe/publish outside
-    its subtree - another asset's lease, and the dynamic-security control topic.
+    Per asset, connect as the device and check its subtree is its own: read of its lease and the
+    controller status allowed, subscribe/publish into other assets' lease/state/status, wildcard filters,
+    and the control topic denied. Then the two COFY accounts: the controller may publish leases and read
+    reports but not drive the control topic, the provisioner only the control topic. Finally the client
+    list: no device client may exist that the fleet does not hold.
     """
-    from cofy.dispatch_protocol.topics import lease_topic
+    from cofy.dispatch_protocol.topics import (
+        controller_topic,
+        lease_filter,
+        lease_topic,
+        state_filter,
+        state_topic,
+        status_filter,
+        status_topic,
+    )
 
-    from .provision import CONTROL_TOPIC
+    from .provision import CONTROL_TOPIC, RESPONSE_TOPIC, device_username, stale_client_commands
 
     drift: list[str] = []
     live = [a for a in assets if not a.revoked]
     for asset in assets:
-        forbidden = [lease_topic(community, other.name) for other in live if other.name != asset.name]
+        forbidden = [
+            t
+            for other in live
+            if other.name != asset.name
+            for t in (
+                lease_topic(community, other.name),
+                state_topic(community, other.name),
+                status_topic(community, other.name),
+            )
+        ]
         forbidden.append(CONTROL_TOPIC)
+        forbidden_subscribes = [
+            f"cofy/{community}/#",
+            lease_filter(community),
+            state_filter(community),
+            status_filter(community),
+        ]
         drift += await asyncio.to_thread(
             _probe_asset,
             broker.host,
@@ -282,7 +392,66 @@ async def probe(broker, community: str, assets: list) -> list[str]:
             community,
             asset,
             forbidden,
+            forbidden_subscribes,
             tls=broker.tls,
             ca_cert=broker.ca_cert,
         )
+    # the COFY accounts' scopes
+    first = live[0].name if live else "none"
+    controller_subs = {state_filter(community): True, status_filter(community): True, controller_topic(community): True}
+    controller_pubs = {lease_topic(community, first): True, CONTROL_TOPIC: False, state_topic(community, first): False}
+    drift += await asyncio.to_thread(
+        _probe_client,
+        broker.host,
+        broker.port,
+        broker.controller_username,
+        _plain(broker.controller_password),
+        connect_allowed=True,
+        subs=controller_subs,
+        pubs=controller_pubs,
+        tls=broker.tls,
+        ca_cert=broker.ca_cert,
+    )
+    provisioner_subs = {RESPONSE_TOPIC: True, state_filter(community): False}
+    provisioner_pubs = {CONTROL_TOPIC: True, lease_topic(community, first): False, state_topic(community, first): False}
+    drift += await asyncio.to_thread(
+        _probe_client,
+        broker.host,
+        broker.port,
+        broker.provisioning_username,
+        _plain(broker.provisioning_password),
+        connect_allowed=True,
+        subs=provisioner_subs,
+        pubs=provisioner_pubs,
+        tls=broker.tls,
+        ca_cert=broker.ca_cert,
+    )
+
+    # the client list: no device client outside the fleet
+    async def connect_provisioner() -> MqttEndpoint:
+        return await MqttEndpoint.connect(
+            client(
+                broker.host,
+                broker.port,
+                broker.provisioning_username,
+                _plain(broker.provisioning_password),
+                tls=broker.tls,
+                ca_cert=broker.ca_cert,
+            )
+        )
+
+    endpoint = await connect_provisioner()
+    try:
+        live_clients = await list_clients(endpoint)
+    finally:
+        with contextlib.suppress(Exception):
+            await endpoint.disconnect(abrupt=False)
+    keep = (
+        {device_username(community, a.name) for a in live}
+        | {a.username for a in assets}
+        | {broker.controller_username, broker.provisioning_username}
+    )
+    for command in stale_client_commands(community, keep, live_clients):
+        if command["command"] == "deleteClient":
+            drift.append(f"unknown device client {command['username']!r} at the broker")
     return drift

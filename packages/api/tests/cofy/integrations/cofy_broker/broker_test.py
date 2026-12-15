@@ -12,9 +12,9 @@ from cofy.dispatch_protocol import CHECKS, Contract, SimulatedRelay, run_conform
 from cofy.dispatch_protocol.messages import ControllerStatus, StatusMessage
 from cofy.dispatch_protocol.topics import controller_topic, lease_topic, status_topic
 
-from cofy.integrations.cofy_broker import CofyBrokerSettings
+from cofy.integrations.cofy_broker import CofyBrokerIntegration, CofyBrokerSettings
 from cofy.integrations.cofy_broker.mqtt import MqttEndpoint, apply_commands, client, control_request, probe
-from cofy.integrations.cofy_broker.provision import AssetSpec, provisioning_commands
+from cofy.integrations.cofy_broker.provision import CONTROL_TOPIC, AssetSpec, provisioning_commands
 
 URL = os.environ.get("COFY_BROKER_TEST_URL", "")  # e.g. mqtt://localhost:1884
 BOOTSTRAP_PASSWORD = os.environ.get("COFY_BROKER_TEST_BOOTSTRAP_PASSWORD", "")
@@ -88,7 +88,6 @@ async def test_provision_then_probe_finds_no_drift():
 
 async def test_a_device_cannot_publish_into_another_assets_subtree():
     from cofy.integrations.cofy_broker.mqtt import _probe_asset
-    from cofy.integrations.cofy_broker.provision import CONTROL_TOPIC
 
     s = settings()
     drift = await asyncio.to_thread(
@@ -98,6 +97,7 @@ async def test_a_device_cannot_publish_into_another_assets_subtree():
         COMMUNITY,
         ASSETS[0],
         [lease_topic(COMMUNITY, "pv-2"), CONTROL_TOPIC],
+        [f"cofy/{COMMUNITY}/#"],
         tls=False,
         ca_cert=None,
     )
@@ -183,3 +183,58 @@ async def test_conformance_suite_over_mqtt():
     contract = Contract(community=COMMUNITY, asset="pv-1", fallback=FALLBACK, lease_ttl=1.0)
     passed = await run_conformance(contract, pair=site_pair)
     assert passed == [check.__name__ for check in CHECKS]
+
+
+async def test_probe_reports_a_device_client_the_fleet_does_not_hold_and_provision_drops_it():
+    from cofy.integrations.cofy_broker.mqtt import drop_stale_clients, list_clients
+
+    # a hand-created client, as a deleted asset leaves behind: drift must name it
+    await apply_commands(
+        connect("provisioner", "pw-p"),
+        [
+            {"command": "deleteClient", "username": "acme.ghost"},  # tolerated when absent
+            {"command": "createClient", "username": "acme.ghost", "password": "pw-ghost"},
+        ],
+    )
+    drift = await probe(settings(), COMMUNITY, ASSETS)
+    assert any("acme.ghost" in entry for entry in drift), drift
+    endpoint = await connect("provisioner", "pw-p")()
+    assert "acme.ghost" in await list_clients(endpoint)
+    await endpoint.disconnect(abrupt=False)
+    # provisioning drops it: the fleet is the source of truth, the broker is brought to match
+    dropped = await drop_stale_clients(
+        connect("provisioner", "pw-p"), COMMUNITY, {"acme.pv-1", "acme.pv-2", "controller", "provisioner"}
+    )
+    assert dropped == ["acme.ghost"]
+    assert await probe(settings(), COMMUNITY, ASSETS) == []
+
+
+async def test_probe_reports_a_hand_edit_widening_a_cofy_account():
+    # the controller role gaining control-topic publish, as a hand-edit could: verify must catch it
+    await apply_commands(
+        connect("provisioner", "pw-p"),
+        [
+            {
+                "command": "addRoleACL",
+                "rolename": "controller",
+                "topic": CONTROL_TOPIC,
+                "acltype": "publishClientSend",
+                "allow": True,
+            }
+        ],
+    )
+    drift = await probe(settings(), COMMUNITY, ASSETS)
+    assert any("controller" in entry and "CONTROL" in entry for entry in drift), drift
+    await provision()  # restore
+
+
+async def test_channel_handle_drops_a_malformed_message_without_dying():
+    from types import SimpleNamespace
+    from typing import cast
+
+    from cofy.integrations.cofy_broker.channel import BrokerChannel
+
+    channel = BrokerChannel(cast("CofyBrokerIntegration", SimpleNamespace(community=COMMUNITY)))
+    channel._handle("cofy/acme/pv-1/state", b"not json")  # must not raise
+    channel._handle("not/a/contract/topic", b"{}")
+    assert await channel.collect() == []

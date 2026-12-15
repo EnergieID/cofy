@@ -16,7 +16,8 @@ STATUS = "status"
 CONTROLLER = "controller"
 
 
-def _checked(kind: str, value: str) -> str:
+def check_name(kind: str, value: str) -> str:
+    """Validate a name against `NAME_PATTERN`, raising on anything that could inject into a topic."""
     if not re.fullmatch(NAME_PATTERN, value):
         raise ValueError(f"a {kind} name is lowercase letters, digits, - and _ only, got {value!r}")
     return value
@@ -24,32 +25,37 @@ def _checked(kind: str, value: str) -> str:
 
 def lease_topic(community: str, asset: str) -> str:
     """`cofy/{community}/{asset}/lease` - controller to site, retained, message expiry = the lease's lifetime."""
-    return f"{ROOT}/{_checked('community', community)}/{_checked('asset', asset)}/{LEASE}"
+    return f"{ROOT}/{check_name('community', community)}/{check_name('asset', asset)}/{LEASE}"
 
 
 def state_topic(community: str, asset: str) -> str:
     """`cofy/{community}/{asset}/state` - site to controller: measurements, applied target, control active."""
-    return f"{ROOT}/{_checked('community', community)}/{_checked('asset', asset)}/{STATE}"
+    return f"{ROOT}/{check_name('community', community)}/{check_name('asset', asset)}/{STATE}"
 
 
 def status_topic(community: str, asset: str) -> str:
     """`cofy/{community}/{asset}/status` - site to controller, retained; the last will carries `online: false`."""
-    return f"{ROOT}/{_checked('community', community)}/{_checked('asset', asset)}/{STATUS}"
+    return f"{ROOT}/{check_name('community', community)}/{check_name('asset', asset)}/{STATUS}"
 
 
 def controller_topic(community: str) -> str:
     """`cofy/{community}/controller` - controller to sites, retained online, last will offline."""
-    return f"{ROOT}/{_checked('community', community)}/{CONTROLLER}"
+    return f"{ROOT}/{check_name('community', community)}/{CONTROLLER}"
+
+
+def lease_filter(community: str) -> str:
+    """The pattern covering every asset's lease of a community - the controller's publish scope."""
+    return f"{ROOT}/{check_name('community', community)}/+/{LEASE}"
 
 
 def state_filter(community: str) -> str:
     """The subscription that reads every asset's state of a community."""
-    return f"{ROOT}/{_checked('community', community)}/+/{STATE}"
+    return f"{ROOT}/{check_name('community', community)}/+/{STATE}"
 
 
 def status_filter(community: str) -> str:
     """The subscription that reads every asset's liveness of a community."""
-    return f"{ROOT}/{_checked('community', community)}/+/{STATUS}"
+    return f"{ROOT}/{check_name('community', community)}/+/{STATUS}"
 
 
 def parse(topic: str) -> tuple[str, str, str] | None:

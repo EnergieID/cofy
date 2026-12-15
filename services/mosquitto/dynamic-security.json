@@ -1,9 +1,9 @@
 {
   "defaultACLAccess": {
     "publishClientSend": false,
-    "publishClientReceive": true,
+    "publishClientReceive": false,
     "subscribe": false,
-    "unsubscribe": true
+    "unsubscribe": false
   },
   "clients": [
     {

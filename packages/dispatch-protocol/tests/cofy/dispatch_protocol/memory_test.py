@@ -136,3 +136,24 @@ async def test_relay_applies_expires_and_fences():
         if topic == "cofy/acme/pv-1/state":
             raise AssertionError(f"the relay applied a stale seq: {payload!r}")
     await relay.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_lease_does_not_kill_the_relay():
+    broker = broker_with_device()
+    controller = await broker.connect("controller", "pw-c")
+    await controller.subscribe("cofy/acme/+/#")
+    relay = SimulatedRelay("acme", "pv-1", FALLBACK, connect=lambda: broker.connect("pv-1", "pw-d"))
+    await relay.start()
+    await controller.publish(lease_topic("acme", "pv-1"), b"not json at all", retained=True, expiry=30)
+    # a valid lease afterwards is still applied: the malformed one was dropped, not fatal
+    now = dt.datetime.now(dt.UTC)
+    lease = LeaseMessage(seq=1, target=TARGET, until=now + dt.timedelta(seconds=30))
+    await controller.publish(lease_topic("acme", "pv-1"), lease.model_dump_json().encode(), retained=True, expiry=30)
+    while True:
+        topic, payload = await controller.receive(1.0)
+        if topic == "cofy/acme/pv-1/state":
+            break
+    state = StateMessage.model_validate_json(payload)
+    assert state.applied == TARGET and state.seq == 1 and state.control_active
+    await relay.stop()

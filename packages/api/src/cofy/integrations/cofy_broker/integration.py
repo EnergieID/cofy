@@ -104,8 +104,10 @@ class CofyBrokerIntegration(Integration, settings=CofyBrokerSettings):
         return connect
 
     async def provision(self, assets: list["BrokerRelay"] | None = None) -> None:
-        """Bring the broker to match the fleet: apply the provisioning commands over the control topic."""
-        from .mqtt import apply_commands
+        """Bring the broker to match the fleet: apply the provisioning commands over the control topic,
+        then drop any device client the fleet no longer holds - a deleted asset's credential must not
+        outlive the asset."""
+        from .mqtt import apply_commands, drop_stale_clients
 
         fleet = assets if assets is not None else list(self._assets)
         specs = [spec for asset in fleet if (spec := asset.broker_spec()) is not None]
@@ -116,7 +118,17 @@ class CofyBrokerIntegration(Integration, settings=CofyBrokerSettings):
             (self.provisioning_username, self.provisioning_password),
             self.bootstrap_client,
         )
-        await apply_commands(self._connect(self.provisioning_username, self.provisioning_password), commands)
+        connect = self._connect(self.provisioning_username, self.provisioning_password)
+        await apply_commands(connect, commands)
+        keep = {spec.username for spec in specs} | {self.controller_username, self.provisioning_username}
+        dropped = await drop_stale_clients(connect, self.community, keep)
+        if dropped:
+            logger.warning(
+                "Dropped %d device client(s) no longer in the fleet of community %r: %s",
+                len(dropped),
+                self.community,
+                ", ".join(dropped),
+            )
         logger.info("Provisioned %d asset client(s) for community %r", len(specs), self.community)
 
     async def verify(self) -> list[str]:

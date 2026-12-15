@@ -69,8 +69,10 @@ class BrokerRelaySettings(AssetSettings):
         credentials = self.credentials
         if credentials is not None and credentials.username and credentials.password is not None:
             return self
+        from .provision import device_username
+
         data = self.model_dump(mode="json", round_trip=True)
-        username = (credentials.username if credentials is not None else "") or f"{community}.{self.name}"
+        username = (credentials.username if credentials is not None else "") or device_username(community, self.name)
         data["credentials"] = {
             "username": username,
             "password": {"value": secrets.token_urlsafe(32)},

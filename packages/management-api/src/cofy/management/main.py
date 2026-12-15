@@ -175,6 +175,7 @@ app.include_router(
         FileResourcesPersistence(),
         allowed,
         encryption_key,
+        decryption_key_from_env(),
     ).router
 )
 app.include_router(IntegrationStatusRouter(FileIntegrationsPersistence(), decryption_key_from_env()).router)
