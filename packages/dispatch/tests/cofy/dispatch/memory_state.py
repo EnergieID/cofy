@@ -120,8 +120,11 @@ class InMemoryDecisions(DecisionRepository):
         self.rows.append(stored)
         return stored
 
-    async def list(self, *, since: dt.datetime | None = None, group: str | None = None) -> list[Decision]:
-        return [d for d in self.rows if (since is None or d.at >= _utc(since)) and (group is None or d.group == group)]
+    async def list(
+        self, *, since: dt.datetime | None = None, group: str | None = None, limit: int | None = None
+    ) -> list[Decision]:
+        rows = [d for d in self.rows if (since is None or d.at >= _utc(since)) and (group is None or d.group == group)]
+        return rows[-limit:] if limit is not None else rows
 
 
 class InMemoryState:

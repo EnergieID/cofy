@@ -22,6 +22,7 @@ from .state import (
     OverrideState,
     Twin,
     TwinRepository,
+    channel_for,
 )
 from .state_postgres import (
     DispatchState,
@@ -41,6 +42,7 @@ __all__ = [
     "StoreSettings",
     "create_engine",
     "LEASE_CHANNEL",
+    "channel_for",
     "Decision",
     "DecisionRepository",
     "DispatchState",

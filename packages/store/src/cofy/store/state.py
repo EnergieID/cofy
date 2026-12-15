@@ -10,6 +10,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
+from .identifiers import validate_schema_name
 from .repository import JsonValue
 
 # --- wire models (JSON-shaped, as the tables hold them) -------------------------------------------------------------
@@ -20,7 +21,12 @@ OverrideScope = dict[str, Any]
 OverrideState = Literal["requested", "active", "rejected", "cancelled"]
 
 LEASE_CHANNEL = "cofy_dispatch"
-"""The Postgres notification channel the dispatcher listens on; the API notifies it on override writes."""
+"""The prefix of the Postgres notification channel the dispatcher listens on; the API notifies it on override writes."""
+
+
+def channel_for(schema: str) -> str:
+    """The notification channel for one community schema, so one community's writes wake only its dispatcher."""
+    return f"{LEASE_CHANNEL}:{validate_schema_name(schema)}"
 
 
 @dataclass(frozen=True)
@@ -143,7 +149,11 @@ class OverrideRepository(Protocol):
 class DecisionRepository(Protocol):
     async def append(self, decision: Decision) -> Decision: ...
 
-    async def list(self, *, since: dt.datetime | None = None, group: str | None = None) -> list[Decision]: ...
+    async def list(
+        self, *, since: dt.datetime | None = None, group: str | None = None, limit: int | None = None
+    ) -> list[Decision]:
+        """The decisions, oldest first; with *limit*, at most that many of the newest."""
+        ...
 
 
 @runtime_checkable

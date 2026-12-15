@@ -101,8 +101,11 @@ class MemoryDecisions(DecisionRepository):
         self.rows.append(stored)
         return stored
 
-    async def list(self, *, since: dt.datetime | None = None, group: str | None = None) -> list[Decision]:
-        return [d for d in self.rows if (since is None or d.at >= _utc(since)) and (group is None or d.group == group)]
+    async def list(
+        self, *, since: dt.datetime | None = None, group: str | None = None, limit: int | None = None
+    ) -> list[Decision]:
+        rows = [d for d in self.rows if (since is None or d.at >= _utc(since)) and (group is None or d.group == group)]
+        return rows[-limit:] if limit is not None else rows
 
 
 class MemoryState:
@@ -126,13 +129,18 @@ def module(state: MemoryState) -> DispatchModule:
     return DispatchModule(groups=[group], state=state)
 
 
-def client(state: MemoryState, role: str | None = "operator", scheme: str = "community-token") -> TestClient:
+def client(
+    state: MemoryState, role: str | None = "operator", scheme: str = "community-token", authenticated: bool = True
+) -> TestClient:
     app = FastAPI(exception_handlers=EXCEPTION_HANDLERS)
-    if role is not None:
+    if authenticated:
 
         @app.middleware("http")
         async def set_auth(request, call_next):
-            request.state.auth_info = {"scheme": scheme, "subject": "user@example.com", "role": role}
+            info = {"scheme": scheme, "subject": "user@example.com"}
+            if role is not None:
+                info["role"] = role
+            request.state.auth_info = info
             return await call_next(request)
 
     app.include_router(module(state))
@@ -201,6 +209,10 @@ def test_override_write_roles():
 
     api_key = client(state, role=None, scheme="header")  # an API key holds full power
     assert api_key.post("/dispatch/default/v1/overrides", json=payload).status_code == 201
+
+    anonymous = client(state, authenticated=False)  # no auth info at all: fail closed
+    assert anonymous.post("/dispatch/default/v1/overrides", json=payload).status_code == 401
+    assert anonymous.delete("/dispatch/default/v1/overrides/x").status_code == 401
 
 
 def test_override_end_at_is_bounded():

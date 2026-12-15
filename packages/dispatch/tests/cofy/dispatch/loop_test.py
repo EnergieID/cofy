@@ -273,3 +273,147 @@ async def test_an_expired_override_stops_applying():
 
     assert channel.devices["pv"].report().state == DEFAULT
     assert (await state.twins.get("pv")).desired == DEFAULT
+
+
+@pytest.mark.asyncio
+async def test_observe_stores_a_broker_report_and_recomputes_the_verdict():
+    """The broker integration's path: a device report arrives between ticks."""
+    clock = Clock()
+    dispatcher, state, channel, _ = make(clock)
+    await dispatcher.tick(signals={"p50": -80.0})
+    twin = await state.twins.get("pv")
+    assert twin is not None and twin.verdict == "conforming"  # the simulated device reported at once
+
+    await dispatcher.observe("pv", CURTAILED, clock.now)
+    twin = await state.twins.get("pv")
+    assert twin is not None and twin.reported == CURTAILED and twin.verdict == "conforming"
+
+    await dispatcher.observe("pv", DEFAULT, clock.now)  # the device reports something else
+    twin = await state.twins.get("pv")
+    assert twin is not None and twin.verdict == "reports_something_else"
+
+    await dispatcher.observe("pv", DEFAULT, clock.now, online=False)
+    twin = await state.twins.get("pv")
+    assert twin is not None and twin.verdict == "offline"
+
+
+@pytest.mark.asyncio
+async def test_override_rejections_name_the_reason():
+    clock = Clock()
+    dispatcher, state, channel, _ = make(clock)
+    cases = [
+        ({"kind": "asset", "name": "ghost"}, "asset_override", CURTAILED, "no asset named"),
+        ({"kind": "group", "name": "ghost"}, "group_override", CURTAILED, "no group named"),
+        ({"kind": "asset", "name": "pv"}, "strategy", CURTAILED, "does not match scope"),
+        (
+            {"kind": "signal", "name": "p50"},
+            "signal_override",
+            {"kind": "power_limit", "percent": 0},
+            "must be a value",
+        ),
+        ({"kind": "asset", "name": "pv"}, "asset_override", None, "no target state"),
+        ({"kind": "asset", "name": "pv"}, "asset_override", {"kind": "nope"}, "no desired state"),
+    ]
+    for i, (scope, layer, target, _fragment) in enumerate(cases):
+        await state.overrides.request(
+            id=f"bad{i}",
+            scope=scope,
+            layer=layer,
+            target=target,
+            reason="?",
+            requested_by=None,
+            end_at=clock.now + dt.timedelta(hours=1),
+            now=clock.now,
+        )
+    result = await dispatcher.tick(signals={"p50": 10.0})
+    assert len(result.overrides_decided) == len(cases)
+    decided = {o.id: o for o in await state.overrides.list(states=("rejected",))}
+    for i, (_scope, _layer, _target, fragment) in enumerate(cases):
+        assert fragment in decided[f"bad{i}"].decided_reason
+    assert channel.devices["pv"].report().state == DEFAULT  # nothing was commanded
+
+
+@pytest.mark.asyncio
+async def test_a_too_far_out_override_is_rejected_and_a_past_one_too():
+    clock = Clock()
+    dispatcher, state, channel, _ = make(clock)
+    await state.overrides.request(
+        id="far",
+        scope={"kind": "community", "name": "demo"},
+        layer="emergency",
+        target=CURTAILED,
+        reason="?",
+        requested_by=None,
+        end_at=clock.now + dt.timedelta(days=8),
+        now=clock.now,
+    )
+    await state.overrides.request(
+        id="past",
+        scope={"kind": "community", "name": "demo"},
+        layer="emergency",
+        target=CURTAILED,
+        reason="?",
+        requested_by=None,
+        end_at=clock.now + dt.timedelta(hours=1),
+        now=clock.now + dt.timedelta(hours=2),
+    )
+    clock.advance(dt.timedelta(hours=2))  # the "past" override's end time has now passed
+    await dispatcher.tick(signals={"p50": 10.0})
+    decided = {o.id: o for o in await state.overrides.list(states=("rejected",))}
+    assert "more than" in decided["far"].decided_reason
+    assert "already passed" in decided["past"].decided_reason
+
+
+@pytest.mark.asyncio
+async def test_an_asset_that_fell_back_just_now_is_left_alone_on_resume():
+    clock = Clock()
+    dispatcher, state, channel, _ = make(clock)
+    dispatcher._settings = LoopSettings(
+        lease_ttl=dt.timedelta(seconds=60),
+        renew_before=dt.timedelta(seconds=30),
+        resume_max_per_tick=8,
+        min_fallback=dt.timedelta(minutes=10),
+    )
+    await dispatcher.tick(signals={"p50": -80.0})
+    assert channel.devices["pv"].report().state == CURTAILED
+
+    channel.fail()
+    clock.advance(dt.timedelta(seconds=61))
+    channel.tick()  # the device falls back
+    await dispatcher.tick(signals={"p50": -80.0})  # nothing sent, channel down
+    assert channel.devices["pv"].report().state == DEFAULT
+
+    channel.heal()
+    clock.advance(dt.timedelta(seconds=5))  # fell back only 5s ago, less than min_fallback
+    await dispatcher.tick(signals={"p50": -80.0})
+    assert channel.devices["pv"].report().state == DEFAULT  # left alone, still in fallback
+
+    clock.advance(dt.timedelta(minutes=10))  # now long enough in fallback
+    await dispatcher.tick(signals={"p50": -80.0})
+    assert channel.devices["pv"].report().state == CURTAILED
+
+
+class BrokenCollect:
+    """A channel whose collect() raises: observations must not fail the tick."""
+
+    @property
+    def available(self):
+        return True
+
+    async def command(self, *args):
+        raise AssertionError("not called in this test")
+
+    async def release(self, *args):
+        pass
+
+    async def collect(self):
+        raise ConnectionError("reports are broken")
+
+
+@pytest.mark.asyncio
+async def test_a_failing_collect_does_not_fail_the_tick():
+    clock = Clock()
+    dispatcher, state, channel, _ = make(clock)
+    dispatcher._channel = BrokenCollect()  # type: ignore[assignment]
+    result = await dispatcher.tick(signals={"p50": 10.0})
+    assert result.ran  # the tick ran; only the observation was skipped

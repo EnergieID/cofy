@@ -32,6 +32,10 @@ class MemoryRepository:
         issues = [row.issued_at for row in self.rows.get(series_id, [])]
         return max(issues) if issues else None
 
+    async def latest(self, series_id, end):
+        rows = [row for row in self.rows.get(series_id, []) if row.timestamp < end]
+        return max(rows, key=lambda row: (row.timestamp, row.issued_at)) if rows else None
+
 
 def frame(data: dict) -> nw.DataFrame:
     return nw.from_dict(data, backend="polars")

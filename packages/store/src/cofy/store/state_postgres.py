@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from .identifiers import validate_schema_name
-from .state import LEASE_CHANNEL, Decision, Lease, Override, OverrideState, Twin
+from .state import Decision, Lease, Override, OverrideState, Twin, channel_for
 from .tables import decisions_table, leases_table, overrides_table, twins_table
 
 
@@ -185,7 +185,7 @@ class PostgresOverrides(_Base):
                 )
             )
             # wake the dispatcher; the API never calls it directly
-            await conn.execute(select(func.pg_notify(LEASE_CHANNEL, "overrides")))
+            await conn.execute(select(func.pg_notify(channel_for(self._schema), "overrides")))
             return Override(
                 id=id,
                 scope=scope,
@@ -216,36 +216,22 @@ class PostgresOverrides(_Base):
             )
             if updated.first() is None:
                 raise ValueError(f"Override {id!r} is not requested, so it cannot be decided")
-            await conn.execute(select(func.pg_notify(LEASE_CHANNEL, "overrides")))
+            await conn.execute(select(func.pg_notify(channel_for(self._schema), "overrides")))
 
     async def cancel(self, id: str, now: dt.datetime) -> Override | None:
+        """Cancel a requested or active override; None when there is nothing to cancel (or it was just decided)."""
         async with self._engine.begin() as conn:
-            result = await conn.execute(select(self._table).where(self._table.c.id == id))
-            first = result.first()
-            if first is None:
-                return None
-            current = _override(first)
-            if current.state not in ("requested", "active"):
-                return None
-            await conn.execute(
+            cancelled = await conn.execute(
                 self._table.update()
                 .where(self._table.c.id == id, self._table.c.state.in_(("requested", "active")))
                 .values(state="cancelled", decided_at=_to_utc(now), decided_reason="cancelled by the requester")
+                .returning(self._table)
             )
-            await conn.execute(select(func.pg_notify(LEASE_CHANNEL, "overrides")))
-            return Override(
-                id=current.id,
-                scope=current.scope,
-                layer=current.layer,
-                target=current.target,
-                reason=current.reason,
-                state="cancelled",
-                requested_by=current.requested_by,
-                requested_at=current.requested_at,
-                end_at=current.end_at,
-                decided_at=_to_utc(now),
-                decided_reason="cancelled by the requester",
-            )
+            row = cancelled.first()
+            if row is None:
+                return None  # gone, or already decided/rejected/cancelled: a no-op, not a success
+            await conn.execute(select(func.pg_notify(channel_for(self._schema), "overrides")))
+            return _override(row)
 
 
 class PostgresDecisions(_Base):
@@ -274,12 +260,21 @@ class PostgresDecisions(_Base):
                 version=decision.version,
             )
 
-    async def list(self, *, since: dt.datetime | None = None, group: str | None = None) -> list[Decision]:
-        statement = select(self._table).order_by(self._table.c.id)
+    async def list(
+        self, *, since: dt.datetime | None = None, group: str | None = None, limit: int | None = None
+    ) -> list[Decision]:
+        statement = select(self._table)
         if since is not None:
             statement = statement.where(self._table.c.at >= _to_utc(since))
         if group is not None:
             statement = statement.where(self._table.c.group == group)
+        if limit is not None:
+            # the newest `limit` rows, returned oldest first
+            statement = statement.order_by(self._table.c.id.desc()).limit(limit)
+            async with self._engine.connect() as conn:
+                result = await conn.execute(statement)
+                return [_decision(row) for row in reversed(result.all())]
+        statement = statement.order_by(self._table.c.id)
         async with self._engine.connect() as conn:
             result = await conn.execute(statement)
             return [_decision(row) for row in result.all()]

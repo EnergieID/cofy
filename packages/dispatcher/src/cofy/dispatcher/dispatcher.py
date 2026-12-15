@@ -1,13 +1,17 @@
 """The dispatcher as a process: one active per community, woken by the store, ticking on a cadence.
 
 D1: a separate process, one active per community through a Postgres advisory lock, so a settings
-save never interrupts the loop and a second dispatcher cannot start over a live one. The store is
-the only thing the community API and this process share: the API writes override requests and reads
-twins, this process writes twins, leases and decisions. It is woken by the store's LISTEN/NOTIFY
-channel and ticks on a cadence regardless - level-triggered, so a missed wake-up only delays a tick.
+save never interrupts the loop and a second dispatcher cannot start over a live one. The lock is
+held on a dedicated connection that is pinged every tick: if that connection dies, Postgres has
+released the session lock, the ping fails, and the process exits instead of ticking on unlocked.
+The store is the only thing the community API and this process share: the API writes override
+requests and reads twins, this process writes twins, leases and decisions. It is woken by the
+store's LISTEN/NOTIFY channel (per community schema) and ticks on a cadence regardless -
+level-triggered, so a missed wake-up only delays a tick.
 """
 
 import asyncio
+import contextlib
 import datetime as dt
 import hashlib
 import logging
@@ -18,12 +22,10 @@ import sqlalchemy as sa
 from cofy.api import Asset, CofyAPI
 from cofy.dispatch import DeviceChannel, Dispatcher, LoopSettings
 from cofy.modules.dispatch import DispatchModule
-from cofy.store import LEASE_CHANNEL, PostgresSeriesRepository, StoreSettings, create_engine, dispatch_state
+from cofy.store import PostgresSeriesRepository, StoreSettings, channel_for, create_engine, dispatch_state
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 logger = logging.getLogger(__name__)
-
-_EPOCH = dt.datetime(1, 1, 1, tzinfo=dt.UTC)
 
 
 @dataclass(frozen=True)
@@ -80,75 +82,66 @@ class CommunityDispatcher:
         self._wake = asyncio.Event()
 
     async def run(self) -> None:
-        """Hold the community's advisory lock and tick until stopped; without the lock, exit at once."""
-        key = lock_key(self._settings.store.schema)
-        async with self._engine.connect() as conn:
-            locked = await conn.scalar(sa.text("SELECT pg_try_advisory_lock(:key)").bindparams(key=key))
-            if not locked:
-                raise RuntimeError(f"Another dispatcher holds the lock for schema {self._settings.store.schema!r}")
-            logger.info("Dispatcher for schema %r holds the advisory lock", self._settings.store.schema)
-            try:
-                await self._serve()
-            finally:
-                await conn.execute(sa.text("SELECT pg_advisory_unlock(:key)").bindparams(key=key))
-                await conn.commit()
+        """Hold the community's advisory lock on a dedicated connection and tick until stopped.
 
-    async def _serve(self) -> None:
-        """Tick on the cadence, wake early on a store notification, until stopped."""
-        listener = await self._start_listener()
-        try:
-            while not self._stop.is_set():
-                self._wake.clear()  # before the tick, so a notification during it is not lost
-                now = dt.datetime.now(dt.UTC)
-                try:
-                    await self._loop.tick(now, signals=await self.read_signals(now))
-                except Exception:
-                    # a failed tick is retried at the next one; the store's failure rule is inside the loop
-                    logger.exception("A tick failed; the next one retries")
-                sleeper = asyncio.ensure_future(asyncio.sleep(self._settings.tick.total_seconds()))
-                waker = asyncio.ensure_future(self._wake.wait())
-                _done, pending = await asyncio.wait({sleeper, waker}, return_when=asyncio.FIRST_COMPLETED)
-                for task in pending:
-                    task.cancel()
-        finally:
-            await self._stop_listener(listener)
-
-    async def _start_listener(self) -> asyncio.Task | None:
-        """LISTEN on the store's channel on a dedicated connection; None when the driver cannot (polling remains)."""
+        Without the lock, exit at once. The lock connection is pinged every tick: when it is gone the
+        session lock is gone with it, and this process stops rather than tick on unlocked.
+        """
         import asyncpg
 
+        key = lock_key(self._settings.store.schema)
         dsn = _asyncpg_dsn(self._settings.store.dsn)
         if dsn is None:
-            return None
-
-        async def listen() -> None:
-            connection = await asyncpg.connect(dsn)
+            raise RuntimeError("cofy-dispatcher needs the store on asyncpg (COFY_STORE_DSN postgresql+asyncpg://...)")
+        lock = await asyncpg.connect(dsn)
+        try:
+            if not await lock.fetchval("SELECT pg_try_advisory_lock($1)", key):
+                raise RuntimeError(f"Another dispatcher holds the lock for schema {self._settings.store.schema!r}")
+            logger.info("Dispatcher for schema %r holds the advisory lock", self._settings.store.schema)
+            channel = channel_for(self._settings.store.schema)
+            on_notify = lambda *_: self._wake.set()  # noqa: E731
+            await lock.add_listener(channel, on_notify)
             try:
-                await connection.add_listener(LEASE_CHANNEL, lambda *_: self._wake.set())
-                await self._stop.wait()
+                await self._serve(lock)
             finally:
-                await connection.close()
+                with contextlib.suppress(Exception):
+                    await lock.remove_listener(channel, on_notify)
+        finally:
+            with contextlib.suppress(Exception):
+                await lock.fetchval("SELECT pg_advisory_unlock($1)", key)
+                # if the connection is gone the unlock never ran, but Postgres released the
+                # session lock with it - that is the case this suppresses
+            await lock.close()
 
-        return asyncio.ensure_future(listen())
-
-    async def _stop_listener(self, listener: asyncio.Task | None) -> None:
-        if listener is None:
-            return
-        self._wake.set()  # unblock the listener's wait on _stop, which stop() also sets
-        await listener
+    async def _serve(self, lock) -> None:
+        """Tick on the cadence, wake early on a store notification, until stopped."""
+        while not self._stop.is_set():
+            self._wake.clear()  # before the tick, so a notification during it is not lost
+            await lock.fetchval("SELECT 1")  # the lock lives on this connection; dead means unlocked
+            now = dt.datetime.now(dt.UTC)
+            try:
+                await self._loop.tick(now, signals=await self.read_signals(now))
+            except Exception:
+                # a failed tick is retried at the next one; the store's failure rule is inside the loop
+                logger.exception("A tick failed; the next one retries")
+            sleeper = asyncio.ensure_future(asyncio.sleep(self._settings.tick.total_seconds()))
+            waker = asyncio.ensure_future(self._wake.wait())
+            _done, pending = await asyncio.wait({sleeper, waker}, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
 
     async def read_signals(self, now: dt.datetime) -> Mapping[str, float] | None:
-        """The signals' values at *now*: each column's latest stored row at or before it.
+        """The signals' values at *now*: each column's latest stored row before it.
 
         A column with no row is left out - missing data is never read as zero, the strategy treats
         it as stale and the default layer decides.
         """
         values: dict[str, float] = {}
         for column, series_id in self._settings.signals.items():
-            rows = await self._series.read(series_id, _EPOCH, now + dt.timedelta(microseconds=1))
-            if not rows:
+            row = await self._series.latest(series_id, now + dt.timedelta(microseconds=1))
+            if row is None:
                 continue
-            value = rows[-1].columns.get(column)
+            value = row.columns.get(column)
             if isinstance(value, bool) or not isinstance(value, int | float):
                 continue
             values[column] = value

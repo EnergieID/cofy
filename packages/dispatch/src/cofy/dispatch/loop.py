@@ -35,7 +35,7 @@ from cofy.store import (
 )
 from pydantic import TypeAdapter
 
-from .channel import DeviceChannel
+from .channel import DeviceChannel, Report
 from .models import verdict_of
 
 STATE = TypeAdapter(DesiredState)
@@ -101,6 +101,9 @@ class Dispatcher:
         self._settings = settings or LoopSettings()
         self._now = now or (lambda: dt.datetime.now(dt.UTC))
         self._channel_was_down = False
+        # when each asset's device fell back (its lease expired unreceived, channel down) - the
+        # min_fallback rule is measured from here, not from the dispatcher-side lease in the twin
+        self._fallback_since: dict[str, dt.datetime] = {}
 
     async def tick(self, now: dt.datetime | None = None, signals: Mapping[str, float] | None = None) -> TickResult:
         """One tick at *now* with the signals' values at that moment (None: nothing trustworthy to read).
@@ -116,6 +119,10 @@ class Dispatcher:
             return TickResult(ran=False, reason=f"the store is unreachable: {error}")
 
         result = TickResult(ran=True)
+        if not self._channel.available:
+            for asset_id, twin in twins.items():
+                if twin.lease_until is not None and twin.lease_until <= now:
+                    self._fallback_since[asset_id] = max(self._fallback_since.get(asset_id, now), twin.lease_until)
         active = await self._decide_overrides(overrides, now, result)
         values = self._apply_signal_overrides(signals, active, now)
 
@@ -154,11 +161,7 @@ class Dispatcher:
 
     async def observe(self, asset_id: str, reported: dict[str, Any], at: dt.datetime, online: bool = True) -> None:
         """A device report arrived (the broker integration calls this): store it and recompute the verdict."""
-        await self._twins.set_reported(asset_id, reported, at, online)
-        twin = await self._twins.get(asset_id)
-        if twin is not None:
-            desired = twin.desired
-            await self._twins.upsert(replace(twin, verdict=verdict_of(twin, desired, at, self._settings.renew_before)))
+        await self._store_report(Report(asset_id=asset_id, state=reported, at=at, online=online), at)
 
     # --- overrides ----------------------------------------------------------------------------------
 
@@ -170,9 +173,12 @@ class Dispatcher:
         for override in overrides:
             if override.state == "requested":
                 problem = self._override_problem(override, now)
-                await self._overrides.decide(
-                    override.id, "rejected" if problem else "active", problem or "fits the scope's assets", now
-                )
+                try:
+                    await self._overrides.decide(
+                        override.id, "rejected" if problem else "active", problem or "fits the scope's assets", now
+                    )
+                except ValueError:
+                    continue  # cancelled concurrently: nothing to decide anymore
                 result.overrides_decided.append(override.id)
                 if problem:
                     continue
@@ -345,19 +351,11 @@ class Dispatcher:
         for asset_id, seq in releases:
             await self._channel.release(asset_id, seq)
         for asset_id, target, seq, until, reason in sends:
-            if stagger and self._settings.min_fallback > dt.timedelta(0):
-                twin = await self._twins.get(asset_id)
-                if (
-                    twin is not None
-                    and twin.lease_until is not None
-                    and now - twin.lease_until < self._settings.min_fallback
-                ):
-                    continue  # fell back only just now; let it sit in fallback a while
+            since = self._fallback_since.get(asset_id)
+            if since is not None and now - since < self._settings.min_fallback:
+                continue  # fell back only just now; let it sit in fallback a while
             await self._channel.command(asset_id, target, seq, until, reason)
-
-    async def _release_sends(self, asset_id: str, seq: int) -> None:
-        if self._channel.available:
-            await self._channel.release(asset_id, seq)
+            self._fallback_since.pop(asset_id, None)
 
     async def _observe(self, now: dt.datetime, twins: dict[str, Twin]) -> None:
         """Collect the channel's reports, store them, and recompute each twin's verdict."""
@@ -366,9 +364,13 @@ class Dispatcher:
         except Exception:
             return  # reports are observations, not commands; a failing channel must not fail the tick
         for report in reports:
-            await self._twins.set_reported(report.asset_id, report.state, report.at, report.online)
-            twin = await self._twins.get(report.asset_id)
-            if twin is not None:
-                await self._twins.upsert(
-                    replace(twin, verdict=verdict_of(twin, twin.desired, now, self._settings.renew_before))
-                )
+            await self._store_report(report, now)
+
+    async def _store_report(self, report: Report, now: dt.datetime) -> None:
+        """Store one device report and recompute the twin's verdict from the stored facts."""
+        await self._twins.set_reported(report.asset_id, report.state, report.at, report.online)
+        twin = await self._twins.get(report.asset_id)
+        if twin is not None:
+            await self._twins.upsert(
+                replace(twin, verdict=verdict_of(twin, twin.desired, now, self._settings.renew_before))
+            )

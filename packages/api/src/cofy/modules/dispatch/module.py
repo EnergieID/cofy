@@ -160,5 +160,5 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
         limit: Annotated[int, Query(le=10000)] = 1000,
     ) -> list[DecisionOut]:
         """The decisions the dispatcher recorded, newest last, optionally from one moment or one group."""
-        records = await self.state.decisions.list(since=since, group=group)
-        return [DecisionOut.from_record(d) for d in records[-limit:]]
+        records = await self.state.decisions.list(since=since, group=group, limit=limit)
+        return [DecisionOut.from_record(d) for d in records]

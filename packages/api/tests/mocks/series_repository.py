@@ -30,3 +30,9 @@ class MemorySeriesRepository:
     async def latest_issue(self, series_id: str) -> dt.datetime | None:
         rows = self.rows.get(series_id, [])
         return max((row.issued_at for row in rows), default=None)
+
+    async def latest(self, series_id: str, end: dt.datetime) -> SeriesRow | None:
+        rows = [row for row in self.rows.get(series_id, []) if row.timestamp < end]
+        if not rows:
+            return None
+        return max(rows, key=lambda row: (row.timestamp, row.issued_at))

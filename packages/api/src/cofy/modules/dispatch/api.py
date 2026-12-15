@@ -13,7 +13,7 @@ from cofy.store import Decision, Override, OverrideState, Twin
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator
 
-from cofy.api import ForbiddenError
+from cofy.api import ForbiddenError, NotAuthenticatedError
 
 from .model import MAX_OVERRIDE_HORIZON, SCOPE_LAYER, Layer, OverrideScopeKind
 
@@ -22,13 +22,23 @@ OVERRIDE_WRITE_ROLES = frozenset({"community_admin", "community_editor", "operat
 
 
 def require_override_write(request: Request) -> None:
-    """The dependency on the override writes: a community token must carry a role that may operate the fleet."""
+    """The dependency on the override writes: a community token must carry a role that may operate the fleet.
+
+    Fails closed: without auth info there is no authenticated caller at all; only an API key
+    (header or query scheme) holds the community's full power; any other scheme is refused.
+    """
     info = getattr(request.state, "auth_info", None)
-    if not isinstance(info, dict) or info.get("scheme") != "community-token":
-        return  # not a community token: an API key holds the community's full power
-    role = info.get("role")
-    if role not in OVERRIDE_WRITE_ROLES:
-        raise ForbiddenError(f"A {role!r} token may watch the fleet but not change it; an operator's token may.")
+    if not isinstance(info, dict):
+        raise NotAuthenticatedError("No authenticated caller")
+    scheme = info.get("scheme")
+    if scheme in ("header", "query"):
+        return  # an API key holds the community's full power
+    if scheme == "community-token":
+        role = info.get("role")
+        if role not in OVERRIDE_WRITE_ROLES:
+            raise ForbiddenError(f"A {role!r} token may watch the fleet but not change it; an operator's token may.")
+        return
+    raise ForbiddenError(f"Auth scheme {scheme!r} may not change overrides")
 
 
 class OverrideScope(BaseModel):
