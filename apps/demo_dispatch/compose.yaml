@@ -21,10 +21,15 @@ services:
       POSTGRES_USER: cofy
       POSTGRES_PASSWORD: cofy-dev
       POSTGRES_DB: cofy
+      # DEMO DEFAULT ONLY (grafana-dev) - a deployed compose must set GRAFANA_READER_PASSWORD from
+      # its own secrets (services/postgres/init.sh fails closed without it). The grafana service
+      # needs the same variable for the datasource provisioning's ${GRAFANA_READER_PASSWORD}.
+      GRAFANA_READER_PASSWORD: ${GRAFANA_READER_PASSWORD:-grafana-dev}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       # Provisioned as code, once, on first init of the volume.
-      - ../../services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../../services/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../../services/postgres/init.sql:/docker-entrypoint-initdb.d/sql/init.sql:ro
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
@@ -57,20 +62,25 @@ services:
     ports:
       - "127.0.0.1:1885:1883"
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -u bootstrap -P cofy-dev-bootstrap -t '$$CONTROL/#' -C 1 -W 2 || exit 1"]
+      # A plain TCP probe: an authenticated probe would break as soon as provisioning drops the
+      # account it used (the bootstrap client is deleted on first provisioning).
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
       interval: 5s
       timeout: 5s
       retries: 12
 
   grafana:
-    image: grafana/grafana-oss:11
+    image: grafana/grafana-oss:11.6.0
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin-dev
       GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+      # Same value the postgres service used to create the grafana_reader role (demo default).
+      GRAFANA_READER_PASSWORD: ${GRAFANA_READER_PASSWORD:-grafana-dev}
     volumes:
       - ../../services/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
       - ../../services/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../services/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
@@ -122,7 +132,9 @@ services:
     build:
       context: ../..
       dockerfile: apps/demo_dispatch/Dockerfile
-    command: ["/app/packages/dispatcher/.venv/bin/python", "/simulator.py", "http://runner:8080/demo/ingest/forecast", "demo-ingest-key"]
+    # Trailing slash matters: the ingest route is mounted at /ingest/<name>/ and a POST to the
+    # slash-less path gets a 307, which urllib does not follow - every push would fail silently.
+    command: ["/app/packages/dispatcher/.venv/bin/python", "/simulator.py", "http://runner:8080/demo/ingest/forecast/", "demo-ingest-key"]
     volumes:
       - ./simulator.py:/simulator.py:ro
     depends_on:

@@ -39,7 +39,9 @@ VOLUME /communities
 # under a path prefix it strips.
 ENV UVICORN_HOST=0.0.0.0 \
     UVICORN_PORT=8080 \
-    UVICORN_FORWARDED_ALLOW_IPS=*
+    # Trust X-Forwarded-For only from the loopback proxy; a deployment behind a proxy on another
+    # address overrides this with that address - never with *, or clients can spoof their origin.
+    UVICORN_FORWARDED_ALLOW_IPS=127.0.0.1
 HEALTHCHECK --interval=5s --timeout=3s --start-period=120s CMD nc -z 127.0.0.1 "$UVICORN_PORT"
 CMD ["/app/packages/runner/.venv/bin/uvicorn", "cofy.runner.main:app"]
 

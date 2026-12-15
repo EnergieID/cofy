@@ -4,7 +4,7 @@ Every minute it pushes the next few quarter-hours of a price that swings around 
 threshold strategy (curtail below -50 EUR/MWh) trips and releases on its own - watch the fleet in
 the console. Stdlib only, so it runs in any Python image without installs.
 
-    python simulator.py http://localhost:8001/demo/ingest/forecast demo-ingest-key
+    python simulator.py http://localhost:8001/demo/ingest/forecast/ demo-ingest-key
 """
 
 import json
@@ -46,6 +46,10 @@ def forecast(now: datetime) -> list[dict]:
 
 def main() -> int:
     url, key = sys.argv[1], sys.argv[2]
+    # The ingest route lives at /ingest/<name>/; a POST to the slash-less path gets a 307 that
+    # urllib does not follow, so every push would fail - normalise instead of failing silently.
+    if not url.endswith("/"):
+        url += "/"
     while True:
         body = json.dumps(forecast(datetime.now(UTC))).encode()
         request = urllib.request.Request(
