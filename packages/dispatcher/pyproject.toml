@@ -49,7 +49,7 @@ dev = [
 PYTHONPYCACHEPREFIX = ".pycache"
 
 [tool.poe.tasks]
-test = "pytest --cov=cofy.dispatcher --cov-report=term-missing tests"
+test = "pytest --cov=cofy.dispatcher --cov-report=term-missing --import-mode=importlib tests"
 lint = "ruff check --fix"
 format = "ruff format"
 check = "ty check src tests"
