@@ -119,7 +119,12 @@ async def test_the_advisory_lock_is_exclusive(store):
 
     first = make_dispatcher(store, dt.timedelta(seconds=60))
     task = asyncio.create_task(first.run())
+    engine = create_engine(store)
+    state = dispatch_state(engine, store.schema)
     try:
+        # wait until the first dispatcher is actually ticking (a decision recorded): only then
+        # is the lock surely held, so probing cannot race the acquisition itself
+        await wait_for(lambda: _nonempty(state), what="the first dispatcher's first tick")
         key = lock_key(store.schema)
 
         async def held() -> bool:
@@ -143,6 +148,7 @@ async def test_the_advisory_lock_is_exclusive(store):
         first.stop()
         await task
         await first.close()
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
