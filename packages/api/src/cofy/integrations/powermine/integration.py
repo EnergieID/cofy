@@ -96,8 +96,8 @@ class PowerMineIntegration(Integration, settings=PowerMineSettings):
             self._assets.append(asset)
 
     def signal_series_id(self, topic: str) -> str:
-        """The series id a signal source's values are recorded under."""
-        return f"{self.name}/signal/{topic.replace('/', '.')}"
+        """The series id a signal source's values are recorded under; `/` percent-escaped so two topics can never collide."""
+        return f"{self.name}/signal/{topic.replace('%', '%25').replace('/', '%2F')}"
 
     def _connect(self) -> Callable[[], Awaitable]:
         from .mqtt import ListenEndpoint, client

@@ -25,6 +25,7 @@ class LegacyRelaySettings(AssetSettings):
     )
     prefixes: list[str] = Field(
         min_length=1,
+        max_length=4,
         description="The topic roots the device announces under - its ELAN MAC prefix, its Shelly device id; "
         "up to four, as the legacy fleet used. Each is one MQTT level, never a wildcard.",
     )

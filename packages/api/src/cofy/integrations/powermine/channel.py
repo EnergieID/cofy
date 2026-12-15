@@ -52,8 +52,15 @@ class PowerMineChannel:
         return self._connected
 
     async def start(self) -> None:
-        """Subscribe to the fleet's and the signal sources' topics and start listening."""
+        """Open the integration's store (the signal series are recorded in it), then subscribe and listen."""
+        await self._broker.start()
+        roots = [prefix for asset in self._broker.assets for prefix in asset.prefixes]
+        if len(set(roots)) != len(roots):
+            raise ValueError("two legacy assets share a topic prefix; their traffic could not be told apart")
         self._by_root = {prefix: asset.name for asset in self._broker.assets for prefix in asset.prefixes}
+        logger.warning(
+            "powermine shadow channel started: listen-only, command/release are no-ops - no publish path exists"
+        )
         self._task = asyncio.create_task(self._run())
 
     async def stop(self) -> None:
@@ -63,6 +70,7 @@ class PowerMineChannel:
                 await self._task
             self._task = None
         self._connected = False
+        await self._broker.stop()
 
     async def command(self, asset_id: str, target: dict[str, Any], seq: int, until: dt.datetime, reason: str) -> None:
         # shadow: COFY never commands the legacy fleet. The decision is still logged by the
@@ -93,7 +101,8 @@ class PowerMineChannel:
                     await endpoint.subscribe(topic)
                 logger.info("Listening to the legacy fleet (%d filters)", len(filters))
                 while True:
-                    topic, payload = await endpoint.receive()
+                    # no timeout: an idle broker is not a lost connection - the keepalive detects a dead one
+                    topic, payload = await endpoint.receive(None)
                     await self._handle(topic, payload)
             except asyncio.CancelledError:
                 raise

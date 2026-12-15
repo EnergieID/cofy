@@ -160,3 +160,64 @@ async def test_channel_unavailable_until_connected(fleet):
     assert await wait_for(lambda: channel.available)
     await channel.stop()
     assert not channel.available
+
+
+@pytest.mark.asyncio
+async def test_start_opens_the_integration_store_so_signals_are_recorded(fleet, monkeypatch):
+    integration, repository = fleet
+    integration._repository = None  # as when the dispatcher process starts the channel without the runner's lifespan
+    monkeypatch.setenv("COFY_STORE_DSN", "postgresql+asyncpg://postgres:postgres@localhost:54329/postgres")
+    monkeypatch.delenv("COFY_STORE_SCHEMA", raising=False)
+    broker = make_broker()
+    channel = PowerMineChannel(integration, connect=lambda: broker.connect("listen", "pw"))
+    await channel.start()
+    try:
+        assert integration._repository is not None  # the store was opened by start, not left to the runner
+    finally:
+        await channel.stop()
+    assert integration._repository is None  # and stop closed it again
+
+
+@pytest.mark.asyncio
+async def test_duplicate_prefixes_across_assets_are_refused():
+    app = CofyAPI.create(
+        {
+            "type": "cofy_api",
+            "integrations": [
+                {
+                    "type": "powermine",
+                    "host": "unused",
+                    "tls": False,
+                    "username": "listen",
+                    "password": {"value": "pw"},
+                }
+            ],
+            "assets": [
+                {"type": "legacy_relay", "name": "a", "prefixes": ["aabb"]},
+                {"type": "legacy_relay", "name": "b", "prefixes": ["aabb"]},
+            ],
+            "modules": [
+                {
+                    "type": "dispatch",
+                    "groups": [
+                        {
+                            "name": "g",
+                            "assets": [{"type": "asset", "name": "a"}, {"type": "asset", "name": "b"}],
+                            "strategy": {
+                                "type": "threshold",
+                                "signal": "p50",
+                                "below": -50,
+                                "active": {"kind": "power_limit", "percent": 0},
+                                "inactive": {"kind": "power_limit", "percent": 100},
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    integration = next(i for i in app.integrations if isinstance(i, PowerMineIntegration))
+    integration._repository = FakeRepository()
+    channel = PowerMineChannel(integration, connect=lambda: make_broker().connect("listen", "pw"))
+    with pytest.raises(ValueError, match="share a topic prefix"):
+        await channel.start()

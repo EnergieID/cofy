@@ -68,7 +68,7 @@ def test_a_legacy_relay_resolves_onto_its_integration():
     assert relay.name == "pv-1" and relay.integration is powermine
     assert relay.capability().kind == "power_limit"
     assert relay.state_filters() == ["aabbccddeeff/#"]
-    assert powermine.signal_series_id("sig-1/PUB/CH1") == "powermine/signal/sig-1.PUB.CH1"
+    assert powermine.signal_series_id("sig-1/PUB/CH1") == "powermine/signal/sig-1%2FPUB%2FCH1"
 
 
 def test_a_legacy_relay_on_another_integration_is_refused():
@@ -90,4 +90,22 @@ def test_a_legacy_relay_on_another_integration_is_refused():
                 "assets": [{"type": "legacy_relay", "name": "pv-1", "prefixes": ["aabb"]}],
                 "modules": [],
             }
+        )
+
+
+def test_signal_series_ids_cannot_collide():
+    from cofy.integrations.powermine import PowerMineSettings
+
+    integration = PowerMineSettings.model_validate(
+        {"type": "powermine", "host": "h", "username": "u", "password": {"value": "p"}}
+    ).convert()
+    integration.name = "powermine"  # set when resolved from settings
+    assert integration.signal_series_id("a/b") != integration.signal_series_id("a.b")
+    assert integration.signal_series_id("a/b") == "powermine/signal/a%2Fb"
+
+
+def test_at_most_four_prefixes():
+    with pytest.raises(ValidationError):
+        LegacyRelaySettings.model_validate(
+            {"type": "legacy_relay", "name": "a", "prefixes": ["p1", "p2", "p3", "p4", "p5"]}
         )

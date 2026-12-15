@@ -149,7 +149,11 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     if args.compare:
-        return asyncio.run(_compare(dispatcher, args))
+        try:
+            return asyncio.run(_compare(dispatcher, args))
+        except (ValueError, OSError) as error:
+            print(error, file=sys.stderr)
+            return 1
     try:
         asyncio.run(_run(dispatcher))
     except (RuntimeError, SourceError) as error:
@@ -168,14 +172,19 @@ async def _compare(dispatcher: CommunityDispatcher, args: argparse.Namespace) ->
 
     end = dt.datetime.fromisoformat(args.to) if args.to else dt.datetime.now(dt.UTC)
     start = dt.datetime.fromisoformat(args.from_) if args.from_ else end - dt.timedelta(hours=24)
-    report = await shadow_report(
-        dispatcher.series,
-        dispatcher.state.decisions,
-        signal_series=args.compare,
-        start=start,
-        end=end,
-        group=args.group,
-    )
+    if start >= end:
+        raise ValueError(f"--from ({start.isoformat()}) must be before --to ({end.isoformat()})")
+    try:
+        report = await shadow_report(
+            dispatcher.series,
+            dispatcher.state.decisions,
+            signal_series=args.compare,
+            start=start,
+            end=end,
+            group=args.group,
+        )
+    finally:
+        await dispatcher.close()
     print(
         json.dumps(
             {
@@ -199,5 +208,4 @@ async def _compare(dispatcher: CommunityDispatcher, args: argparse.Namespace) ->
             indent=2,
         )
     )
-    await dispatcher.close()
     return 0
