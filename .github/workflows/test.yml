@@ -173,15 +173,10 @@ jobs:
 
   broker-tests:
     # the cofy_broker integration against a real Mosquitto with the dynamic-security plugin,
-    # from services/mosquitto/test: provisioning, ACL probes, revocation, drift, conformance over MQTT
+    # from services/mosquitto/test: provisioning, ACL probes, revocation, drift, conformance over MQTT.
+    # The broker runs as a step, not a service container: services start before checkout, so a bind
+    # mount of the workspace would not exist yet.
     runs-on: ubuntu-latest
-    services:
-      mosquitto:
-        image: eclipse-mosquitto:2
-        ports:
-          - 1883:1883
-        options: >-
-          --mount type=bind,source=${{ github.workspace }}/services/mosquitto/test,target=/mosquitto/config
     env:
       COFY_BROKER_TEST_URL: mqtt://localhost:1883
       COFY_BROKER_TEST_BOOTSTRAP_PASSWORD: cofy-dev-bootstrap
@@ -194,12 +189,22 @@ jobs:
           python-version: '3.14'
       - name: Install dependencies
         run: uv sync --project packages/api --group dev
-      - name: Wait for the broker
+      - name: Start the test broker and wait for it
         run: |
+          # the plugin runs as the mosquitto user: the config file must be readable, the dir writable
+          chmod 777 services/mosquitto/test
           chmod 666 services/mosquitto/test/dynamic-security.json
+          docker run -d --name cofy-broker-test -p 127.0.0.1:1883:1883 \
+            -v "$PWD/services/mosquitto/test:/mosquitto/config" \
+            eclipse-mosquitto:2 mosquitto -c /mosquitto/config/mosquitto.conf
           for i in $(seq 1 30); do (echo > /dev/tcp/localhost/1883) 2>/dev/null && break; sleep 1; done
+          docker exec cofy-broker-test mosquitto_pub -h localhost -p 1883 -u bootstrap -P cofy-dev-bootstrap \
+            -t '$CONTROL/dynamic-security/v1' -m '{"commands":[{"command":"listClients"}]}' -q 1
       - name: Run broker tests
         run: uv run --project packages/api --directory packages/api pytest tests/cofy/integrations/cofy_broker --import-mode=importlib --cov=cofy.integrations.cofy_broker --cov-report=lcov:../../cov-broker.info --cov-report=xml:../../cov-broker.xml -q
+      - name: Stop the test broker
+        if: always()
+        run: docker rm -f cofy-broker-test
       - name: Code Coverage Annotation
         uses: ggilder/codecoverage@v1
         with:
