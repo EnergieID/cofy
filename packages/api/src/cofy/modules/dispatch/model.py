@@ -31,6 +31,19 @@ Layer = Literal[
 
 LAYER_ORDER: tuple[str, ...] = get_args(Layer)
 
+OverrideScopeKind = Literal["asset", "group", "signal", "community"]
+"""What an override applies to: one asset, one group, one signal's value, or the whole community."""
+
+SCOPE_LAYER: dict[str, str] = {
+    "asset": "asset_override",
+    "group": "group_override",
+    "community": "emergency",
+}
+"""The layer an override's scope puts it on; a signal override lands on `signal_override`."""
+
+MAX_OVERRIDE_HORIZON = dt.timedelta(days=7)
+"""No override may reach further out than this: time-bounded by construction, not by policy."""
+
 
 class SignalError(Exception):
     """The signal could not answer: a column a strategy reads is not among the values it got."""

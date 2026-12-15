@@ -121,13 +121,75 @@ jobs:
           name: coverage-runner
           path: cov-runner.xml
 
+  dispatch-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.21'
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --project packages/dispatch --group dev
+      - name: Run dispatch tests
+        run: uv run --project packages/dispatch --directory packages/dispatch poe test --cov-report=lcov:../../cov-dispatch.info --cov-report=xml:../../cov-dispatch.xml
+      - name: Code Coverage Annotation
+        uses: ggilder/codecoverage@v1
+        with:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          COVERAGE_FILE_PATH: "cov-dispatch.info"
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-dispatch
+          path: cov-dispatch.xml
+
+  dispatcher-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      COFY_STORE_TEST_DSN: postgresql+asyncpg://postgres:postgres@localhost:54329/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.21'
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --project packages/dispatcher --group dev
+      - name: Run dispatcher tests
+        run: uv run --project packages/dispatcher --directory packages/dispatcher poe test --cov-report=lcov:../../cov-dispatcher.info --cov-report=xml:../../cov-dispatcher.xml
+      - name: Code Coverage Annotation
+        uses: ggilder/codecoverage@v1
+        with:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          COVERAGE_FILE_PATH: "cov-dispatcher.info"
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-dispatcher
+          path: cov-dispatcher.xml
+
   # Each package against the lowest versions its own ranges allow, on the lowest Python it allows: a floor nothing installs isn't one.
   lowest-versions:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        package: [api, store, management-api, runner]
+        package: [api, store, dispatch, dispatcher, management-api, runner]
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
@@ -147,6 +209,8 @@ jobs:
     needs:
       - api-tests
       - store-tests
+      - dispatch-tests
+      - dispatcher-tests
       - management-tests
       - runner-tests
     steps:
@@ -162,6 +226,14 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: coverage-management
+      - name: Download dispatch coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-dispatch
+      - name: Download dispatcher coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-dispatcher
       - name: Download runner coverage data
         uses: actions/download-artifact@v8
         with:
@@ -169,7 +241,7 @@ jobs:
       - name: Code Coverage Report
         uses: irongut/CodeCoverageSummary@v1.3.0
         with:
-          filename: cov-api.xml,cov-store.xml,cov-management.xml,cov-runner.xml
+          filename: cov-api.xml,cov-store.xml,cov-dispatch.xml,cov-dispatcher.xml,cov-management.xml,cov-runner.xml
           badge: true
           hide_complexity: true
           hide_branch_rate: true

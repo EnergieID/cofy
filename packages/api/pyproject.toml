@@ -44,6 +44,8 @@ simultaneity = [
 ]
 dispatch = [
     "cofy-api[timeseries]",
+    "cofy-store>=0.0.0",
+    "sqlalchemy[asyncio]>=2.1.0",
 ]
 entsoe = [
     "cofy-api[tariff]",

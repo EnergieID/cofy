@@ -62,6 +62,10 @@ class SeriesRepository(Protocol):
 
     async def latest_issue(self, series_id: str) -> dt.datetime | None: ...
 
+    async def latest(self, series_id: str, end: dt.datetime) -> SeriesRow | None:
+        """The row with the newest timestamp before *end* (exclusive), at its latest issue time - or None."""
+        ...
+
 
 class PostgresSeriesRepository:
     """The Postgres implementation, one community schema per repository."""
@@ -130,6 +134,17 @@ class PostgresSeriesRepository:
             return await conn.scalar(
                 sa.select(sa.func.max(self._table.c.issued_at)).where(self._table.c.series_id == series_id)
             )
+
+    async def latest(self, series_id: str, end: dt.datetime) -> SeriesRow | None:
+        statement = (
+            sa.select(self._table.c.timestamp, self._table.c.issued_at, self._table.c.columns)
+            .where(self._table.c.series_id == series_id, self._table.c.timestamp < _to_utc(end))
+            .order_by(self._table.c.timestamp.desc(), self._table.c.issued_at.desc())
+            .limit(1)
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(statement)).first()
+            return SeriesRow(row[0], row[1], row[2]) if row else None
 
     async def close(self) -> None:
         await self._engine.dispose()

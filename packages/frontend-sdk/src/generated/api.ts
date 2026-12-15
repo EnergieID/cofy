@@ -2037,7 +2037,7 @@ export interface components {
         };
         /**
          * DispatchModuleSettings
-         * @description Decides desired states for groups of assets from signal strategies: the planning half of dispatch, arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that commands devices - runs it and records its decisions.
+         * @description Decides desired states for groups of assets from signal strategies: the planning half of dispatch, arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that commands devices - runs it and records its decisions; this module serves the loop's twins, overrides and decisions over the API.
          */
         "DispatchModuleSettings-Input": {
             /**
@@ -2069,7 +2069,7 @@ export interface components {
         };
         /**
          * DispatchModuleSettings
-         * @description Decides desired states for groups of assets from signal strategies: the planning half of dispatch, arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that commands devices - runs it and records its decisions.
+         * @description Decides desired states for groups of assets from signal strategies: the planning half of dispatch, arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that commands devices - runs it and records its decisions; this module serves the loop's twins, overrides and decisions over the API.
          */
         "DispatchModuleSettings-Output": {
             /**

@@ -16,6 +16,7 @@ from .directive_steps import DIRECTIVE_STEPS, DirectiveSteps
 from .docs_router import DocsRouter
 from .errors import (
     CofyError,
+    ForbiddenError,
     NotAuthenticatedError,
     NotFoundError,
     SourceError,
@@ -84,6 +85,7 @@ __all__ = [
     "check_state",
     "default_state",
     "CofyError",
+    "ForbiddenError",
     "NotAuthenticatedError",
     "NotFoundError",
     "SourceError",

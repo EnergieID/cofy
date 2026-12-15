@@ -4,8 +4,11 @@ safety layer stack. The planning half of dispatch, as pure computation; the disp
 from .group import DispatchGroup, DispatchGroupSettings
 from .model import (
     LAYER_ORDER,
+    MAX_OVERRIDE_HORIZON,
+    SCOPE_LAYER,
     Decision,
     Layer,
+    OverrideScopeKind,
     Planner,
     SignalError,
     Target,
@@ -40,7 +43,10 @@ __all__ = [
     "DispatchModule",
     "DispatchModuleSettings",
     "LAYER_ORDER",
+    "MAX_OVERRIDE_HORIZON",
+    "SCOPE_LAYER",
     "Layer",
+    "OverrideScopeKind",
     "Planner",
     "SignalError",
     "Strategy",

@@ -1,12 +1,26 @@
-"""The dispatch module: groups of assets with a strategy and a minimum hold each."""
+"""The dispatch module: groups of assets with a strategy each, plus the loop's read/write endpoints.
 
-from typing import Literal
+The module is the planning half of dispatch plus the community API's window onto the running
+loop: twins and decisions are read here, overrides are requested here and decided by the
+dispatcher process. The store is the contract between the two - this module writes override
+requests and reads twins, the dispatcher writes twins, leases and decisions.
+"""
 
+import datetime as dt
+import uuid
+from typing import TYPE_CHECKING, Annotated, Literal
+
+from cofy.store import DispatchStateLike, OverrideState, StoreSettings, create_engine, dispatch_state
+from fastapi import Depends, Query, Request
 from pydantic import Field
 
-from cofy.api import Module, ModuleSettings
+from cofy.api import Module, ModuleSettings, NotFoundError
 
+from .api import DecisionOut, OverrideOut, OverrideRequest, TwinOut, require_override_write
 from .group import DispatchGroup, DispatchGroupSettings
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncEngine
 
 
 class DispatchModuleSettings(ModuleSettings):
@@ -23,10 +37,18 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
     type_description: str = (
         "Decides desired states for groups of assets from signal strategies: the planning half of dispatch, "
         "arbitrated through the safety layer stack down to each group's default. The dispatcher - the loop that "
-        "commands devices - runs it and records its decisions."
+        "commands devices - runs it and records its decisions; this module serves the loop's twins, overrides "
+        "and decisions over the API."
     )
 
-    def __init__(self, *, groups: list[DispatchGroup], **kwargs):
+    def __init__(
+        self,
+        *,
+        groups: list[DispatchGroup],
+        store: StoreSettings | None = None,
+        state: DispatchStateLike | None = None,
+        **kwargs,
+    ):
         names = [group.name for group in groups]
         duplicates = sorted({name for name in names if names.count(name) > 1})
         if duplicates:
@@ -43,7 +65,100 @@ class DispatchModule(Module, settings=DispatchModuleSettings):
                     )
                 seen.add(asset.name)
         self.groups = groups
+        self._store_settings = store
+        self._state: DispatchStateLike | None = state
+        self._engine: AsyncEngine | None = None
         super().__init__(**kwargs)
 
+    @property
+    def state(self) -> DispatchStateLike:
+        """The store's dispatch state; only there once the module has started."""
+        if self._state is None:
+            raise NotFoundError("The dispatch module has not started, so its store is not open.")
+        return self._state
+
+    async def start(self) -> None:
+        """Open the store this module's endpoints read and write; the dispatcher process is its other client."""
+        if self._state is None:
+            store = self._store_settings or StoreSettings.from_env()
+            self._engine = create_engine(store)
+            self._state = dispatch_state(self._engine, store.schema)
+
+    async def stop(self) -> None:
+        if self._engine is not None:
+            await self._engine.dispose()
+            self._engine = None
+            self._state = None
+
     def init_routes(self):
-        """No routes of its own: the dispatcher runs this module's planning and serves the loop's endpoints."""
+        self.add_api_route("/twins", self.twins, methods=["GET"], response_model=list[TwinOut])
+        self.add_api_route("/twins/{asset_id}", self.twin, methods=["GET"], response_model=TwinOut)
+        self.add_api_route("/overrides", self.overrides, methods=["GET"], response_model=list[OverrideOut])
+        self.add_api_route(
+            "/overrides",
+            self.request_override,
+            methods=["POST"],
+            status_code=201,
+            response_model=OverrideOut,
+            dependencies=[Depends(require_override_write)],
+        )
+        self.add_api_route(
+            "/overrides/{override_id}",
+            self.cancel_override,
+            methods=["DELETE"],
+            status_code=204,
+            dependencies=[Depends(require_override_write)],
+        )
+        self.add_api_route("/decisions", self.decisions, methods=["GET"], response_model=list[DecisionOut])
+
+    # --- the loop's endpoints ------------------------------------------------------------------------------------
+
+    async def twins(self) -> list[TwinOut]:
+        """Every asset's twin: what it is asked for, what it reports, its lease and verdict."""
+        return [TwinOut.from_record(twin) for twin in await self.state.twins.list()]
+
+    async def twin(self, asset_id: str) -> TwinOut:
+        """One asset's twin."""
+        twin = await self.state.twins.get(asset_id)
+        if twin is None:
+            raise NotFoundError(f"No twin for asset {asset_id!r}")
+        return TwinOut.from_record(twin)
+
+    async def overrides(self, state: Annotated[OverrideState | None, Query()] = None) -> list[OverrideOut]:
+        """The overrides, all of them or one state's (requested, active, rejected, cancelled)."""
+        states = (state,) if state is not None else None
+        return [OverrideOut.from_record(o) for o in await self.state.overrides.list(states=states)]
+
+    async def request_override(self, request: Request, payload: OverrideRequest) -> OverrideOut:
+        """Request an override: stored as *requested* and the dispatcher decides it (active or rejected, with a reason)."""
+        now = dt.datetime.now(dt.UTC)
+        info = getattr(request.state, "auth_info", None)
+        subject = info.get("subject") if isinstance(info, dict) else None
+        override = await self.state.overrides.request(
+            id=uuid.uuid4().hex,
+            scope=payload.scope.model_dump(mode="json"),
+            layer=payload.resolved_layer(),
+            target=payload.target,
+            reason=payload.reason,
+            requested_by=subject,
+            end_at=payload.end_at,
+            now=now,
+        )
+        return OverrideOut.from_record(override)
+
+    async def cancel_override(self, override_id: str) -> None:
+        """Cancel a requested or active override; nothing to cancel is a 404."""
+        cancelled = await self.state.overrides.cancel(override_id, dt.datetime.now(dt.UTC))
+        if cancelled is None:
+            raise NotFoundError(f"No override {override_id!r} to cancel")
+        return None
+
+    async def decisions(
+        self,
+        since: Annotated[dt.datetime | None, Query()] = None,
+        group: Annotated[str | None, Query()] = None,
+        limit: Annotated[int, Query(le=10000)] = 1000,
+    ) -> list[DecisionOut]:
+        """The decisions the dispatcher recorded, newest last, optionally from one moment or one group."""
+        records = await self.state.decisions.list(since=since, group=group, limit=limit)
+        return [DecisionOut.from_record(d) for d in records]
