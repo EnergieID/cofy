@@ -73,6 +73,14 @@ class NotFoundError(CofyError):
     code = "not-found"
 
 
+class ForbiddenError(CofyError):
+    """An authenticated caller whose role does not hold this action."""
+
+    status = 403
+    title = "Forbidden"
+    code = "forbidden"
+
+
 class ValidationFailedError(CofyError, ValueError):
     """A request that can't be served as asked, which the caller can fix."""
 

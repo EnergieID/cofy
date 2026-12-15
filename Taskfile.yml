@@ -17,6 +17,8 @@ tasks:
     cmds:
       - uv run --project packages/api --directory packages/api poe test
       - uv run --project packages/store --directory packages/store poe test
+      - uv run --project packages/dispatch --directory packages/dispatch poe test
+      - uv run --project packages/dispatcher --directory packages/dispatcher poe test
       - uv run --project packages/management-api --directory packages/management-api poe test
       - uv run --project packages/runner --directory packages/runner poe test
       - task: test-frontend
@@ -38,6 +40,8 @@ tasks:
     cmds:
       - uv run --project packages/api --directory packages/api poe lint
       - uv run --project packages/store --directory packages/store poe lint
+      - uv run --project packages/dispatch --directory packages/dispatch poe lint
+      - uv run --project packages/dispatcher --directory packages/dispatcher poe lint
       - uv run --project packages/management-api --directory packages/management-api poe lint
       - uv run --project packages/runner --directory packages/runner poe lint
       - |
@@ -52,6 +56,8 @@ tasks:
     cmds:
       - uv run --project packages/api --directory packages/api poe format
       - uv run --project packages/store --directory packages/store poe format
+      - uv run --project packages/dispatch --directory packages/dispatch poe format
+      - uv run --project packages/dispatcher --directory packages/dispatcher poe format
       - uv run --project packages/management-api --directory packages/management-api poe format
       - uv run --project packages/runner --directory packages/runner poe format
       - |
@@ -67,6 +73,8 @@ tasks:
     cmds:
       - uv run --project packages/api --directory packages/api poe check
       - uv run --project packages/store --directory packages/store poe check
+      - uv run --project packages/dispatch --directory packages/dispatch poe check
+      - uv run --project packages/dispatcher --directory packages/dispatcher poe check
       - uv run --project packages/management-api --directory packages/management-api poe check
       - uv run --project packages/runner --directory packages/runner poe check
       - |

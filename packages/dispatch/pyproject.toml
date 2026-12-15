@@ -1,0 +1,72 @@
+[project]
+name = "cofy-dispatch"
+authors = [
+    { name="EnergyID", email="info@energieid.be" },
+    { name="Jorg" }
+]
+version = "0.0.0"
+description = "The dispatch loop: leases, twins and overrides, host-agnostic - the process wrapper lives in cofy-dispatcher."
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "cofy-api[timeseries]",
+    "cofy-store",
+    "pydantic>=2.11.5",
+]
+
+[project.urls]
+Source = "https://github.com/EnergieID/cofy"
+
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.uv.sources]
+cofy-api = { path = "../api", editable = true }
+cofy-store = { path = "../store", editable = true }
+
+[dependency-groups]
+dev = [
+    "poethepoet>=0.37.0",
+    "pytest-asyncio>=1.3.0",
+    "pytest-cov>=7.0.0",
+    "pytest>=9.0.2",
+    "ruff>=0.14.13",
+    "ty>=0.0.12",
+]
+
+[tool.poe.env]
+PYTHONPYCACHEPREFIX = ".pycache"
+
+[tool.poe.tasks]
+test = "pytest --cov=cofy.dispatch --cov-report=term-missing tests"
+lint = "ruff check --fix"
+format = "ruff format"
+check = "ty check src tests"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "UP",
+    "B",
+    "SIM",
+    "I",
+]
+ignore = [
+    "E501",
+]
+
+[tool.ty.rules]
+# Settings subclasses narrow their `type` discriminator (`Literal["timeseries"]` etc.), which
+# pydantic requires for its discriminated unions but ty's override rules reject in both directions.
+incompatible-attribute-override = "ignore"
+incompatible-mutable-override = "ignore"
