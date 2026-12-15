@@ -1,7 +1,9 @@
 """The cofy-dispatcher command: argument parsing and the build/startup failures, without running the loop."""
 
 import argparse
+import asyncio
 import datetime as dt
+import os
 
 import pytest
 from cofy.dispatch import SimulatedChannel
@@ -109,7 +111,18 @@ def test_main_returns_1_when_another_dispatcher_holds_the_lock(tmp_path, monkeyp
 
     from cofy.dispatcher import lock_key
 
-    dsn = "postgresql+asyncpg://postgres:postgres@localhost:54329/postgres"
+    dsn = os.environ.get("COFY_STORE_TEST_DSN", "postgresql+asyncpg://postgres:postgres@localhost:54329/postgres")
+
+    async def reachable() -> bool:
+        try:
+            connection = await asyncpg.connect(dsn.replace("+asyncpg", ""))
+        except (OSError, asyncpg.PostgresError):
+            return False
+        await connection.close()
+        return True
+
+    if not asyncio.run(reachable()):
+        pytest.skip("no Postgres reachable on COFY_STORE_TEST_DSN")
     monkeypatch.setenv("COFY_STORE_DSN", dsn)
     monkeypatch.setenv("COFY_STORE_SCHEMA", "public")
 
@@ -123,8 +136,6 @@ def test_main_returns_1_when_another_dispatcher_holds_the_lock(tmp_path, monkeyp
         finally:
             await connection.fetchval("SELECT pg_advisory_unlock($1)", lock_key("public"))
             await connection.close()
-
-    import asyncio
 
     assert asyncio.run(hold()) == 1
 
