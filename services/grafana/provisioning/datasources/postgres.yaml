@@ -1,0 +1,21 @@
+# The one datasource every community's dashboards use: COFY's Postgres, queried as the hardened
+# grafana_reader role (statement_timeout 10s and read-only transactions are set on the role in
+# services/postgres/init.sql). Per-community datasources that scope to a community's schema and
+# role are provisioned per community (chunk 12); this default serves the shared, already-scoped
+# views only. Applied by Grafana's provisioning on startup - nothing is configured by hand.
+apiVersion: 1
+
+datasources:
+  - name: COFY Postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: grafana_reader
+    password: grafana-dev
+    database: cofy
+    isDefault: true
+    editable: false
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
