@@ -1,0 +1,46 @@
+{
+  "defaultACLAccess": {
+    "publishClientSend": false,
+    "publishClientReceive": false,
+    "subscribe": false,
+    "unsubscribe": false
+  },
+  "clients": [
+    {
+      "username": "bootstrap",
+      "roles": [
+        {
+          "rolename": "bootstrap",
+          "priority": 0
+        }
+      ],
+      "encoded_password": "$7$20000$q0A2ERuLk19VA116MwtYdB2EIcVKSqOyGY+2pOLf6D7meeT2Dxq4GCK0JYbcRlNymm6O4caS6F97PGKRyXfw+Q==$FQ/OY/MBFpgeyeL8JbJB8Kk5g4UmW0FQYr0KKB0G342IUqBeyy1cNQjd+Vh2IzsxTfbdh6WEbCaQNQ7Zlee+Dw=="
+    }
+  ],
+  "roles": [
+    {
+      "rolename": "bootstrap",
+      "allowwildcardsubs": true,
+      "acls": [
+        {
+          "acltype": "publishClientSend",
+          "topic": "$CONTROL/dynamic-security/v1",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "publishClientReceive",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        },
+        {
+          "acltype": "subscribeLiteral",
+          "topic": "$CONTROL/dynamic-security/v1/response",
+          "priority": 0,
+          "allow": true
+        }
+      ]
+    }
+  ]
+}

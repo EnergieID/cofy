@@ -22,8 +22,10 @@ jobs:
           python-version: '3.14'
       - name: Install dependencies
         run: uv sync --project packages/api --group dev
+      # cofy_broker is omitted here: the broker-tests job covers it against a real Mosquitto, and the
+      # aggregate report would otherwise count those files twice (once mostly uncovered)
       - name: Run API tests
-        run: uv run --project packages/api --directory packages/api poe test --cov-report=lcov:../../cov-api.info --cov-report=xml:../../cov-api.xml
+        run: uv run --project packages/api --directory packages/api poe test --omit="*/cofy/integrations/cofy_broker/*" --cov-report=lcov:../../cov-api.info --cov-report=xml:../../cov-api.xml
       - name: Code Coverage Annotation
         uses: ggilder/codecoverage@v1
         with:
@@ -145,6 +147,70 @@ jobs:
           name: coverage-dispatch
           path: cov-dispatch.xml
 
+  dispatch-protocol-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.21'
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --project packages/dispatch-protocol --group dev
+      - name: Run dispatch-protocol tests
+        run: uv run --project packages/dispatch-protocol --directory packages/dispatch-protocol poe test --cov-report=lcov:../../cov-dispatch-protocol.info --cov-report=xml:../../cov-dispatch-protocol.xml
+      - name: Code Coverage Annotation
+        uses: ggilder/codecoverage@v1
+        with:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          COVERAGE_FILE_PATH: "cov-dispatch-protocol.info"
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-dispatch-protocol
+          path: cov-dispatch-protocol.xml
+
+  broker-tests:
+    # the cofy_broker integration against a real Mosquitto with the dynamic-security plugin,
+    # from services/mosquitto/test: provisioning, ACL probes, revocation, drift, conformance over MQTT
+    runs-on: ubuntu-latest
+    services:
+      mosquitto:
+        image: eclipse-mosquitto:2
+        ports:
+          - 1883:1883
+        options: >-
+          --mount type=bind,source=${{ github.workspace }}/services/mosquitto/test,target=/mosquitto/config
+    env:
+      COFY_BROKER_TEST_URL: mqtt://localhost:1883
+      COFY_BROKER_TEST_BOOTSTRAP_PASSWORD: cofy-dev-bootstrap
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.21'
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --project packages/api --group dev
+      - name: Wait for the broker
+        run: |
+          chmod 666 services/mosquitto/test/dynamic-security.json
+          for i in $(seq 1 30); do (echo > /dev/tcp/localhost/1883) 2>/dev/null && break; sleep 1; done
+      - name: Run broker tests
+        run: uv run --project packages/api --directory packages/api pytest tests/cofy/integrations/cofy_broker --import-mode=importlib --cov=cofy.integrations.cofy_broker --cov-report=lcov:../../cov-broker.info --cov-report=xml:../../cov-broker.xml -q
+      - name: Code Coverage Annotation
+        uses: ggilder/codecoverage@v1
+        with:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          COVERAGE_FILE_PATH: "cov-broker.info"
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-broker
+          path: cov-broker.xml
+
   dispatcher-tests:
     runs-on: ubuntu-latest
     services:
@@ -189,7 +255,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [api, store, dispatch, dispatcher, management-api, runner]
+        package: [api, store, dispatch, dispatch-protocol, dispatcher, management-api, runner]
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
@@ -210,6 +276,8 @@ jobs:
       - api-tests
       - store-tests
       - dispatch-tests
+      - dispatch-protocol-tests
+      - broker-tests
       - dispatcher-tests
       - management-tests
       - runner-tests
@@ -230,6 +298,14 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: coverage-dispatch
+      - name: Download dispatch-protocol coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-dispatch-protocol
+      - name: Download broker coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-broker
       - name: Download dispatcher coverage data
         uses: actions/download-artifact@v8
         with:
@@ -241,7 +317,7 @@ jobs:
       - name: Code Coverage Report
         uses: irongut/CodeCoverageSummary@v1.3.0
         with:
-          filename: cov-api.xml,cov-store.xml,cov-dispatch.xml,cov-dispatcher.xml,cov-management.xml,cov-runner.xml
+          filename: cov-api.xml,cov-store.xml,cov-dispatch.xml,cov-dispatch-protocol.xml,cov-broker.xml,cov-dispatcher.xml,cov-management.xml,cov-runner.xml
           badge: true
           hide_complexity: true
           hide_branch_rate: true

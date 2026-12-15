@@ -56,6 +56,11 @@ class AssetSettings(BaseSettingsModel):
         """What a reference to this asset stands for: the asset, built."""
         return self.convert()
 
+    def prepared_for_create(self, community: str) -> AssetSettings:
+        """What the management API turns the asset into on create - e.g. generating credentials - inside its
+        secret-storing context, so a generated value is stored encrypted. No-op by default."""
+        return self
+
 
 class Asset(FromSettingsMixin, ABC, settings=AssetSettings, abstract=True):
     """An installation a device integration can command: what it can be told depends on its family."""

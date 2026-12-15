@@ -87,6 +87,8 @@ class AssetsRouter:
 
     def create(self, slug: str, payload: AnyAssetSettings) -> AnyAssetSettings:
         self.allowed.restrictions(slug).check(payload)
+        # inside the storing context (a dependency of this route): a generated credential is stored encrypted
+        payload = payload.prepared_for_create(slug)
         return self.persistence.create(slug, payload)
 
     def put(self, slug: str, name: str, payload: AnyAssetSettings) -> AnyAssetSettings:

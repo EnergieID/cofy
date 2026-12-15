@@ -141,6 +141,15 @@ def test_a_credential_is_stored_encrypted_and_reported_by_its_id(client: TestCli
     assert changed.json()["credential"] == reported
 
 
+def test_create_runs_the_assets_prepared_for_create_hook(client: TestClient, data: Path):
+    created = client.post(ASSETS, json={"type": "test_generated", "name": "gen-1"})
+    assert created.status_code == 201
+    assert created.json()["generated"] == "gen-test-gen-1"
+
+    given = client.post(ASSETS, json={"type": "test_generated", "name": "gen-2", "generated": "given"})
+    assert given.json()["generated"] == "given"
+
+
 def test_deleting_an_integration_an_asset_is_on_is_refused(client: TestClient):
     response = client.delete(f"{INTEGRATIONS}/test_device")
 
@@ -155,7 +164,7 @@ def test_the_catalog_leaves_out_what_the_integration_does_not_offer(client: Test
     here = client.get(f"{COMMUNITY}/catalog/assets").json()
     there = empty.get("/management/communities/empty/catalog/assets").json()
 
-    assert [entry["type"] for entry in here] == ["test_cloud", "test_relay"]
+    assert [entry["type"] for entry in here] == ["test_cloud", "test_generated", "test_relay"]
     relay = next(entry for entry in here if entry["type"] == "test_relay")
     assert relay["description"] == StubRelaySettings.describe()
     assert there == []

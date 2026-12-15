@@ -11,15 +11,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
+from cofy.dispatch_protocol import Report
 
-@dataclass(frozen=True)
-class Report:
-    """What one device reports: its applied state, when it was observed, and its liveness."""
-
-    asset_id: str
-    state: dict[str, Any]
-    at: dt.datetime
-    online: bool = True
+__all__ = ["DeviceChannel", "Report", "SimulatedChannel", "SimulatedDevice"]
 
 
 @runtime_checkable

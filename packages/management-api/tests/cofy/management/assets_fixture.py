@@ -44,3 +44,26 @@ class StubCloudAssetSettings(AssetSettings):
 
 class StubCloudAsset(Asset, settings=StubCloudAssetSettings):
     """A test asset whose fallback is enforced nowhere."""
+
+
+class StubGeneratedSettings(AssetSettings):
+    """A test asset whose type generates a value on create, as a device credential would."""
+
+    type: Literal["test_generated"] = "test_generated"
+    integration: IntegrationRef[StubDeviceSettings] = integration_field("The device integration this asset is on.")
+    generated: str | None = None
+
+    def prepared_for_create(self, community: str) -> StubGeneratedSettings:
+        if self.generated is None:
+            return type(self).model_validate(
+                {**self.model_dump(mode="json"), "generated": f"gen-{community}-{self.name}"}
+            )
+        return self
+
+
+class StubGenerated(Asset, settings=StubGeneratedSettings):
+    """A test asset with a generated field."""
+
+    def __init__(self, name, integration=None, fallback="device", fallback_waiver=None, generated=None):
+        super().__init__(name, integration, fallback, fallback_waiver)
+        self.generated = generated
