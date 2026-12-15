@@ -58,6 +58,7 @@ def client_for(data: Path) -> TestClient:
             FileResourcesPersistence(data),
             allowed,
             ENCRYPTION_KEY,
+            DECRYPTION_KEY,
         ).router
     )
     app.include_router(
@@ -141,6 +142,34 @@ def test_a_credential_is_stored_encrypted_and_reported_by_its_id(client: TestCli
     assert changed.json()["credential"] == reported
 
 
+def test_credentials_can_be_revealed_once_stored_but_never_read_back_in_a_listing(client: TestClient, data: Path):
+    created = client.post(
+        ASSETS,
+        json={**RELAY, "name": "device", "credentials": {"username": "test.device", "password": {"value": "s3cret"}}},
+    )
+    assert created.status_code == 201
+    # stored encrypted, reported by id only - the listing and the get agree
+    assert created.json()["credentials"]["password"] == {"stored": created.json()["credentials"]["password"]["stored"]}
+    assert "s3cret" not in client.get(ASSETS).text and "s3cret" not in client.get(f"{ASSETS}/device").text
+
+    # the installer handover: POST reveal-credentials returns the plain text, and only that route does
+    revealed = client.post(f"{ASSETS}/device/reveal-credentials")
+    assert revealed.status_code == 200
+    assert revealed.json() == {"username": "test.device", "password": "s3cret"}
+
+    # an asset without stored credentials has nothing to reveal
+    assert client.post(f"{ASSETS}/pv-depot/reveal-credentials").status_code == 404
+
+
+def test_create_runs_the_assets_prepared_for_create_hook(client: TestClient, data: Path):
+    created = client.post(ASSETS, json={"type": "test_generated", "name": "gen-1"})
+    assert created.status_code == 201
+    assert created.json()["generated"] == "gen-test-gen-1"
+
+    given = client.post(ASSETS, json={"type": "test_generated", "name": "gen-2", "generated": "given"})
+    assert given.json()["generated"] == "given"
+
+
 def test_deleting_an_integration_an_asset_is_on_is_refused(client: TestClient):
     response = client.delete(f"{INTEGRATIONS}/test_device")
 
@@ -155,7 +184,7 @@ def test_the_catalog_leaves_out_what_the_integration_does_not_offer(client: Test
     here = client.get(f"{COMMUNITY}/catalog/assets").json()
     there = empty.get("/management/communities/empty/catalog/assets").json()
 
-    assert [entry["type"] for entry in here] == ["test_cloud", "test_relay"]
+    assert [entry["type"] for entry in here] == ["test_cloud", "test_generated", "test_relay"]
     relay = next(entry for entry in here if entry["type"] == "test_relay")
     assert relay["description"] == StubRelaySettings.describe()
     assert there == []

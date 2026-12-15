@@ -16,10 +16,11 @@ import os
 import signal
 import sys
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import isodate
 import yaml
-from cofy.api import DECRYPTION_KEY, CofyAPI
+from cofy.api import DECRYPTION_KEY, CofyAPI, SourceError
 from cofy.api.families import default_state
 from cofy.dispatch import SimulatedChannel
 from cofy.modules.discovery import discover_all_types
@@ -31,6 +32,15 @@ from .dispatcher import CommunityDispatcher, DispatcherSettings
 logger = logging.getLogger(__name__)
 
 DECRYPTION_KEY_ENV_VAR = "COFY_DISPATCHER_SECRETS_DECRYPTION_KEY"
+
+
+@runtime_checkable
+class _LifecycleChannel(Protocol):
+    """A channel with its own start/stop, such as the broker's (which provisions and verifies first)."""
+
+    async def start(self) -> None: ...
+
+    async def stop(self) -> None: ...
 
 
 def parse_signal(argument: str) -> tuple[str, str]:
@@ -59,6 +69,13 @@ def build(settings_path: Path, channel_name: str, tick: dt.timedelta, signals: d
         channel = SimulatedChannel.with_devices(
             {name: default_state(asset.capability()).model_dump(mode="json") for name, asset in assets.items()}, now
         )
+    elif channel_name == "broker":
+        from cofy.integrations.cofy_broker import CofyBrokerIntegration
+
+        broker = next((i for i in app.integrations if isinstance(i, CofyBrokerIntegration)), None)
+        if broker is None:
+            raise ValueError(f"{settings_path} has no cofy_broker integration, so there is no broker channel")
+        channel = broker.channel()
     else:
         raise ValueError(f"unknown channel {channel_name!r}")
     return CommunityDispatcher(DispatcherSettings(cofy=app, store=store, channel=channel, tick=tick, signals=signals))
@@ -68,16 +85,27 @@ async def _run(dispatcher: CommunityDispatcher) -> None:
     loop = asyncio.get_running_loop()
     for received in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(received, dispatcher.stop)
+    # a channel may need starting, such as the broker's (which provisions and verifies the ACLs first)
+    channel = dispatcher.settings.channel
+    if isinstance(channel, _LifecycleChannel):
+        await channel.start()
     try:
         await dispatcher.run()
     finally:
+        if isinstance(channel, _LifecycleChannel):
+            await channel.stop()
         await dispatcher.close()
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cofy-dispatcher", description=__doc__)
     parser.add_argument("settings", type=Path, help="The community's settings YAML, as the runner serves it.")
-    parser.add_argument("--channel", choices=["simulate"], default="simulate", help="The device channel to run over.")
+    parser.add_argument(
+        "--channel",
+        choices=["simulate", "broker"],
+        default="simulate",
+        help="The device channel to run over: the simulated devices, or the cofy_broker integration's MQTT channel.",
+    )
     parser.add_argument("--tick", default="PT15S", help="The tick cadence, an ISO 8601 duration; PT15S by default.")
     parser.add_argument(
         "--signal",
@@ -105,8 +133,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         asyncio.run(_run(dispatcher))
-    except RuntimeError as error:
-        # the advisory lock is held by a live dispatcher: that is a startup failure, not a crash
+    except (RuntimeError, SourceError) as error:
+        # the advisory lock is held by a live dispatcher, or the broker's ACLs drifted: a startup
+        # failure, not a crash
         print(error, file=sys.stderr)
         return 1
     return 0

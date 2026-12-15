@@ -18,6 +18,7 @@ tasks:
       - uv run --project packages/api --directory packages/api poe test
       - uv run --project packages/store --directory packages/store poe test
       - uv run --project packages/dispatch --directory packages/dispatch poe test
+      - uv run --project packages/dispatch-protocol --directory packages/dispatch-protocol poe test
       - uv run --project packages/dispatcher --directory packages/dispatcher poe test
       - uv run --project packages/management-api --directory packages/management-api poe test
       - uv run --project packages/runner --directory packages/runner poe test
@@ -41,6 +42,7 @@ tasks:
       - uv run --project packages/api --directory packages/api poe lint
       - uv run --project packages/store --directory packages/store poe lint
       - uv run --project packages/dispatch --directory packages/dispatch poe lint
+      - uv run --project packages/dispatch-protocol --directory packages/dispatch-protocol poe lint
       - uv run --project packages/dispatcher --directory packages/dispatcher poe lint
       - uv run --project packages/management-api --directory packages/management-api poe lint
       - uv run --project packages/runner --directory packages/runner poe lint
@@ -57,6 +59,7 @@ tasks:
       - uv run --project packages/api --directory packages/api poe format
       - uv run --project packages/store --directory packages/store poe format
       - uv run --project packages/dispatch --directory packages/dispatch poe format
+      - uv run --project packages/dispatch-protocol --directory packages/dispatch-protocol poe format
       - uv run --project packages/dispatcher --directory packages/dispatcher poe format
       - uv run --project packages/management-api --directory packages/management-api poe format
       - uv run --project packages/runner --directory packages/runner poe format
@@ -74,6 +77,7 @@ tasks:
       - uv run --project packages/api --directory packages/api poe check
       - uv run --project packages/store --directory packages/store poe check
       - uv run --project packages/dispatch --directory packages/dispatch poe check
+      - uv run --project packages/dispatch-protocol --directory packages/dispatch-protocol poe check
       - uv run --project packages/dispatcher --directory packages/dispatcher poe check
       - uv run --project packages/management-api --directory packages/management-api poe check
       - uv run --project packages/runner --directory packages/runner poe check

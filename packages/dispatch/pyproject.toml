@@ -11,6 +11,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "cofy-api[timeseries]",
+    "cofy-dispatch-protocol>=0.0.0",
     "cofy-store",
     "pydantic>=2.11.5",
 ]
@@ -28,6 +29,7 @@ namespaces = true
 
 [tool.uv.sources]
 cofy-api = { path = "../api", editable = true }
+cofy-dispatch-protocol = { path = "../dispatch-protocol", editable = true }
 cofy-store = { path = "../store", editable = true }
 
 [dependency-groups]

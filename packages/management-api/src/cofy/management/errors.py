@@ -44,6 +44,14 @@ class ResourceNotFoundError(CofyError):
     code = "resource-not-found"
 
 
+class DecryptionKeyNotConfiguredError(CofyError):
+    """A stored secret was asked to be revealed, but this deployment has no key to decrypt it with."""
+
+    status = 503
+    title = "Service Unavailable"
+    code = "decryption-key-not-configured"
+
+
 class ResourceAlreadyExistsError(CofyError):
     status = 409
     title = "Conflict"

@@ -10,7 +10,7 @@ license = "MIT"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "cofy-api[timeseries]",
+    "cofy-api[timeseries,broker]",
     "cofy-dispatch",
     "cofy-store",
     "sqlalchemy[asyncio]>=2.1.0",

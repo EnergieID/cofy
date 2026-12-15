@@ -31,6 +31,8 @@ IMPORT_OVERRIDES: dict[str, set[str]] = {
     "google-auth": {"google"},
     "opentelemetry-api": {"opentelemetry"},
     "PyYAML": {"yaml"},
+    # aiomqtt wraps paho-mqtt, so the broker extra provides both import names
+    "aiomqtt": {"aiomqtt", "paho"},
 }
 
 # Extra name → source path prefix(es) it "owns" (relative to src/cofy/).
@@ -49,6 +51,7 @@ EXTRA_ZONES: dict[str, set[str]] = {
     "elia": {"integrations/elia/"},
     "ned": {"integrations/ned/"},
     "forecast-push": {"integrations/forecast_push/"},
+    "broker": {"integrations/cofy_broker/"},
     "demo": {"integrations/demo/"},
     "debug": {"api/debug_"},
 }

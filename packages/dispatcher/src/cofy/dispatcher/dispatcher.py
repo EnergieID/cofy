@@ -81,6 +81,10 @@ class CommunityDispatcher:
         self._stop = asyncio.Event()
         self._wake = asyncio.Event()
 
+    @property
+    def settings(self) -> DispatcherSettings:
+        return self._settings
+
     async def run(self) -> None:
         """Hold the community's advisory lock on a dedicated connection and tick until stopped.
 

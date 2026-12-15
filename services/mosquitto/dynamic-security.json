@@ -1,0 +1,28 @@
+{
+  "defaultACLAccess": {
+    "publishClientSend": false,
+    "publishClientReceive": false,
+    "subscribe": false,
+    "unsubscribe": false
+  },
+  "clients": [
+    {
+      "username": "bootstrap",
+      "encoded_password": "REPLACE_ME - see services/mosquitto/README.md; a real deploy never commits a usable hash",
+      "roles": [{ "rolename": "bootstrap" }]
+    }
+  ],
+  "groups": [],
+  "roles": [
+    {
+      "rolename": "bootstrap",
+      "acls": [
+        { "acltype": "publishClientSend", "topic": "$CONTROL/dynamic-security/v1", "priority": 0, "allow": true },
+        { "acltype": "subscribeLiteral", "topic": "$CONTROL/dynamic-security/v1", "priority": 0, "allow": true },
+        { "acltype": "publishClientReceive", "topic": "$CONTROL/dynamic-security/v1", "priority": 0, "allow": true },
+        { "acltype": "subscribeLiteral", "topic": "$CONTROL/dynamic-security/v1/response", "priority": 0, "allow": true },
+        { "acltype": "publishClientReceive", "topic": "$CONTROL/dynamic-security/v1/response", "priority": 0, "allow": true }
+      ]
+    }
+  ]
+}

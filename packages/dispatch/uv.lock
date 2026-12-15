@@ -242,6 +242,7 @@ timeseries = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiomqtt", marker = "extra == 'broker'", specifier = ">=2.5.0" },
     { name = "cofy-api", extras = ["tariff"], marker = "extra == 'energy-cost'" },
     { name = "cofy-api", extras = ["tariff"], marker = "extra == 'entsoe'" },
     { name = "cofy-api", extras = ["tariff", "directive", "simultaneity", "members"], marker = "extra == 'demo'" },
@@ -255,7 +256,8 @@ requires-dist = [
     { name = "cofy-api", extras = ["timeseries"], marker = "extra == 'ned'" },
     { name = "cofy-api", extras = ["timeseries"], marker = "extra == 'simultaneity'" },
     { name = "cofy-api", extras = ["timeseries"], marker = "extra == 'tariff'" },
-    { name = "cofy-api", extras = ["timeseries", "tariff", "members", "directive", "simultaneity", "dispatch", "billing", "entsoe", "energy-cost", "energyid", "evo", "elia", "ned", "forecast-push", "demo"], marker = "extra == 'all'" },
+    { name = "cofy-api", extras = ["timeseries", "tariff", "members", "directive", "simultaneity", "dispatch", "billing", "entsoe", "energy-cost", "energyid", "evo", "elia", "ned", "forecast-push", "broker", "demo"], marker = "extra == 'all'" },
+    { name = "cofy-dispatch-protocol", marker = "extra == 'broker'", editable = "../dispatch-protocol" },
     { name = "cofy-store", marker = "extra == 'dispatch'", editable = "../store" },
     { name = "cofy-store", marker = "extra == 'forecast-push'", editable = "../store" },
     { name = "cryptography", specifier = ">=47.0.0" },
@@ -289,7 +291,7 @@ requires-dist = [
     { name = "starlette", specifier = ">=0.46.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'demo'", specifier = ">=0.30.0" },
 ]
-provides-extras = ["timeseries", "tariff", "billing", "members", "directive", "simultaneity", "dispatch", "entsoe", "energy-cost", "energyid", "evo", "elia", "ned", "forecast-push", "demo", "all"]
+provides-extras = ["timeseries", "tariff", "billing", "members", "directive", "simultaneity", "dispatch", "entsoe", "energy-cost", "energyid", "evo", "elia", "ned", "forecast-push", "broker", "demo", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -311,6 +313,7 @@ version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "cofy-api", extra = ["timeseries"] },
+    { name = "cofy-dispatch-protocol" },
     { name = "cofy-store" },
     { name = "pydantic" },
 ]
@@ -328,9 +331,31 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cofy-api", extras = ["timeseries"], editable = "../api" },
+    { name = "cofy-dispatch-protocol", editable = "../dispatch-protocol" },
     { name = "cofy-store", editable = "../store" },
     { name = "pydantic", specifier = ">=2.11.5" },
 ]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "poethepoet", specifier = ">=0.37.0" },
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-asyncio", specifier = ">=1.3.0" },
+    { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "ruff", specifier = ">=0.14.13" },
+    { name = "ty", specifier = ">=0.0.12" },
+]
+
+[[package]]
+name = "cofy-dispatch-protocol"
+version = "0.0.0"
+source = { editable = "../dispatch-protocol" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.11.5" }]
 
 [package.metadata.requires-dev]
 dev = [
