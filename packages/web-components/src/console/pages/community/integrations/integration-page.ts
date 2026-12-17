@@ -40,6 +40,7 @@ export class CofyIntegrationPage extends CofyCommunityPage {
         @resource-create=${(event: CustomEvent<{ kind: string; type: string }>): void => this.createResource(event.detail)}
         @resource-edit=${(event: CustomEvent<{ kind: string; name: string }>): void => this.openResource(event.detail)}
       ></cofy-integration-offers>
+      <cofy-integration-outputs .slug=${this.slug} .name=${this.name}></cofy-integration-outputs>
     </div>`;
   }
 

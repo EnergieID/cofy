@@ -7,6 +7,7 @@ export {
   type Action,
   type Availability,
   type CatalogEntry,
+  type CatalogOutput,
   type CommunityBody,
   type CommunityCreate,
   type CommunityInfo,

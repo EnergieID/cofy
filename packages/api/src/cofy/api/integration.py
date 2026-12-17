@@ -6,14 +6,49 @@ typed `IntegrationRef[<its settings>]`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
 
-from pydantic import Field, GetJsonSchemaHandler, model_validator
+from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
 from pydantic_core import core_schema
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .references import Items, NamedRef, _a
 from .secret import NAME_PATTERN
+
+
+class Output(BaseModel):
+    """A module an integration offers ready-made: switched on, it is created with this source, nothing else to set.
+
+    The source's `type` names a source reading from the integration; the rest of it holds what differs from the
+    defaults its type gives it.
+    """
+
+    name: str = Field(
+        description="What the output is called, and the name of the module serving it.",
+        pattern=NAME_PATTERN,
+    )
+    module: str = Field(description="The type of module serving the source.")
+    source: dict[str, Any] = Field(description="The source's settings, on top of the defaults its type gives them.")
+    description: str | None = Field(
+        None, description="What the output is, shown beside its switch. Defaults to the source type's own."
+    )
+
+
+_outputs: dict[str, tuple[Output, ...]] = {}
+
+
+def register_outputs(integration: str, outputs: Sequence[Output]) -> None:
+    """Declare the ready-made modules the type of *integration* offers, by integration type.
+
+    Called where the integration's sources are defined, so installing them is what offers the outputs.
+    """
+    _outputs[integration] = tuple(outputs)
+
+
+def outputs_of(integration: str) -> tuple[Output, ...]:
+    """The ready-made modules the type of *integration* offers."""
+    return _outputs.get(integration, ())
 
 
 class IntegrationSettings(BaseSettingsModel):

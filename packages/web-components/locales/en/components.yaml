@@ -311,6 +311,11 @@ integrationOffers:
   title: What it offers
   description: The sources and community data this integration offers, and what reads from it.
 
+integrationOutputs:
+  title: Outputs
+  description: The modules this integration offers ready-made. Switch one on to serve it, off to stop serving it.
+  switch: "Serve {{name}} as a module"
+
 integrationCreate:
   title: "Add a {{type}} integration"
   submit: Create integration

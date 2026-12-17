@@ -3,7 +3,7 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from cofy.api import CofyAPI, IntegrationRef, finalize, integration_of
+from cofy.api import CofyAPI, IntegrationRef, Output, finalize, integration_of, outputs_of, register_outputs
 from cofy.api.cofy_api import CofyAPISettings
 from cofy.integrations.demo import DemoIntegration
 from cofy.integrations.energy_cost import TariffResourceSettings
@@ -100,6 +100,16 @@ def test_what_an_integration_offers_follows_from_its_field():
     assert integration_of(TariffResourceSettings) == "energy_cost"
     # Computed from other sources, it reads from no integration itself.
     assert integration_of(SimultaneitySourceSettings) is None
+
+
+def test_ready_made_outputs_are_registered_per_integration_type():
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        assert [output.name for output in outputs_of("demo")] == ["members"]
+        assert outputs_of("entsoe") == ()
+    finally:
+        register_outputs("demo", [])
+    assert outputs_of("demo") == ()
 
 
 def test_what_is_left_unnamed_is_named_after_its_type():

@@ -6,11 +6,20 @@ from pathlib import Path
 
 import pytest
 import yaml
-from cofy.api import SourceUnauthorizedError, decrypt_secret, encrypt_secret, generate_keypair, secret_id
+from cofy.api import (
+    Output,
+    SourceUnauthorizedError,
+    decrypt_secret,
+    encrypt_secret,
+    generate_keypair,
+    register_outputs,
+    secret_id,
+)
 from cofy.integrations.entsoe import EntsoeIntegration
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from cofy.management.api.catalog import integration_outputs
 from cofy.management.api.integration_status import IntegrationStatusRouter
 from cofy.management.api.integrations import IntegrationsRouter
 from cofy.management.errors import EXCEPTION_HANDLERS
@@ -152,6 +161,32 @@ def test_each_type_of_integration_says_what_it_offers(client: TestClient):
     assert {"kind": "source", "type": "entsoe_day_ahead"} in catalog["entsoe"]["offers"]
     assert {"kind": "tariff"} in catalog["energy_cost"]["offers"]
     assert {"kind": "member_source", "type": "demo_members"} in catalog["demo"]["offers"]
+
+
+def test_an_integration_type_lists_the_ready_made_modules_it_offers(client: TestClient):
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        catalog = {entry["type"]: entry for entry in client.get(f"{COMMUNITY}/catalog/integrations").json()}
+        outputs = catalog["demo"]["outputs"]
+        assert len(outputs) == 1
+        assert outputs[0]["name"] == "members"
+        assert outputs[0]["module"] == "members"
+        assert outputs[0]["source"] == {"type": "demo_members"}
+        assert outputs[0]["integration"] == "demo"
+        assert outputs[0]["description"]
+        # an integration type without outputs says so with an empty list, not a missing one
+        assert catalog["entsoe"]["outputs"] == []
+    finally:
+        register_outputs("demo", [])
+
+
+def test_a_misdeclared_output_is_reported():
+    register_outputs("demo", [Output(name="wrong", module="billing", source={"type": "demo_members"})])
+    try:
+        with pytest.raises(ValueError, match="does not serve source 'demo_members'"):
+            integration_outputs("demo")
+    finally:
+        register_outputs("demo", [])
 
 
 def test_only_what_the_communitys_integrations_offer_can_be_configured(client: TestClient):

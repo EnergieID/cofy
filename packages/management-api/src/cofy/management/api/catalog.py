@@ -8,15 +8,17 @@ schema that governs writes and keeps every `$ref` local to the schema it appears
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, get_args
 
 from cofy.api import (
     BaseSettingsModel,
     IntegrationSettings,
+    ModuleSettings,
     ResourceSettings,
     SelectContext,
     inject_options,
     integration_of,
+    outputs_of,
 )
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,6 +54,80 @@ def offers(integration: str) -> list[Offer]:
     return found
 
 
+class CatalogOutput(BaseModel):
+    """A ready-made module an integration type offers: the module to create, and the source to serve in it."""
+
+    name: str = Field(description="What the output is called, and the name of the module serving it.")
+    module: str = Field(description="The type of module serving the source.")
+    source: dict[str, Any] = Field(description="The source's settings, on top of the defaults its type gives them.")
+    description: str = Field(description="What the output is, shown beside its switch.")
+    integration: str | None = Field(
+        None, description="The type of integration the source reads from, when it has an `integration` field."
+    )
+
+
+def integration_outputs(integration: str) -> list[CatalogOutput]:
+    """The ready-made modules the type of *integration* offers, checked against the types registered.
+
+    A misdeclared output is a configuration error, so it is reported rather than served.
+    """
+    modules = ModuleSettings.registry()
+    found = []
+    for output in outputs_of(integration):
+        if output.module not in modules:
+            raise ValueError(
+                f"Integration {integration!r} offers output {output.name!r} served by unknown module type {output.module!r}"
+            )
+        source_type = output.source.get("type")
+        settings = _held_settings(source_type)
+        if settings is None:
+            raise ValueError(
+                f"Integration {integration!r} offers output {output.name!r} with unknown source type {source_type!r}"
+            )
+        if integration_of(settings) != integration:
+            raise ValueError(
+                f"Integration {integration!r} offers output {output.name!r} whose source {source_type!r} reads from another integration"
+            )
+        served = _served_by(modules[output.module], settings)
+        if not served:
+            raise ValueError(
+                f"Module type {output.module!r} does not serve source {source_type!r}, offered as output {output.name!r} of integration {integration!r}"
+            )
+        found.append(
+            CatalogOutput(
+                name=output.name,
+                module=output.module,
+                source=output.source,
+                description=output.description or describe(settings),
+                integration=integration,
+            )
+        )
+    return found
+
+
+def _held_settings(type_name: Any) -> type[BaseSettingsModel] | None:
+    """The settings class of the resource value of *type_name*, across every kind of resource."""
+    if not isinstance(type_name, str):
+        return None
+    for settings in ResourceSettings.registry().values():
+        held = settings.held_types()
+        if type_name in held and isinstance(held[type_name], type):
+            return held[type_name]
+    return None
+
+
+def _served_by(module_settings: type[BaseSettingsModel], source_settings: type[BaseSettingsModel]) -> bool:
+    """Whether the module's `source` field accepts *source_settings*."""
+    field = module_settings.model_fields.get("source")
+    if field is None:
+        return False
+    annotation = field.annotation
+    # Annotated[union, ...metadata] keeps its union as the first arg; a bare union is its own members.
+    union = get_args(annotation)[0] if hasattr(annotation, "__metadata__") else annotation
+    members = get_args(union) or (union,)  # a single member isn't wrapped in a union
+    return source_settings in members
+
+
 class CatalogEntry(BaseModel):
     """A module type or resource kind a community may configure."""
 
@@ -61,6 +137,9 @@ class CatalogEntry(BaseModel):
     description: str = Field(description="What the type is for.")
     offers: list[Offer] | None = Field(
         None, description="For a type of integration, what it offers to configure on top of it."
+    )
+    outputs: list[CatalogOutput] | None = Field(
+        None, description="For a type of integration, the ready-made modules it offers, to switch on and off."
     )
     json_schema: dict[str, Any] = Field(
         alias="schema",
@@ -106,6 +185,7 @@ class CatalogRouter:
                 type=name,
                 description=describe(settings),
                 offers=offers(name) if self.family is IntegrationSettings else None,
+                outputs=integration_outputs(name) if self.family is IntegrationSettings else None,
                 schema=inject_options(restrictions.schema(settings), select_context),
             )
             for name, settings in restrictions.catalog(self.family).items()

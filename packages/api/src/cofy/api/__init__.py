@@ -13,8 +13,11 @@ from .integration import (
     Integration,
     IntegrationRef,
     IntegrationSettings,
+    Output,
     integration_field,
     integration_of,
+    outputs_of,
+    register_outputs,
 )
 from .json_schema import schema_without
 from .module import Module, ModuleSettings
@@ -49,8 +52,11 @@ __all__ = [
     "Integration",
     "IntegrationRef",
     "IntegrationSettings",
+    "Output",
     "integration_field",
     "integration_of",
+    "outputs_of",
+    "register_outputs",
     "schema_without",
     "Module",
     "ModuleSettings",

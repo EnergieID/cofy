@@ -59,6 +59,7 @@ export { CofyIntegrationCards } from "./components/integration/cofy-integration-
 export { CofyIntegrationCreate } from "./components/integration/cofy-integration-create.js";
 export { CofyIntegrationEditor } from "./components/integration/cofy-integration-editor.js";
 export { CofyIntegrationOffers } from "./components/integration/cofy-integration-offers.js";
+export { CofyIntegrationOutputs } from "./components/integration/cofy-integration-outputs.js";
 export { CofyIntegrationStatus } from "./components/integration/cofy-integration-status.js";
 export { CofyResourceCreate } from "./components/resource/cofy-resource-create.js";
 export { CofyResourceEditor } from "./components/resource/cofy-resource-editor.js";

@@ -44,6 +44,9 @@ export type CatalogEntry = components["schemas"]["CatalogEntry"];
 /** Something an integration offers: a kind of resource, or one type of what a kind holds - a type of source, say. */
 export type Offer = components["schemas"]["Offer"];
 
+/** A ready-made module an integration type offers, to switch on and off: the module to create, and the source in it. */
+export type CatalogOutput = NonNullable<CatalogEntry["outputs"]>[number];
+
 /**
  * A module's settings as stored.
  *

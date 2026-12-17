@@ -124,7 +124,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure.
+         * @description List what this community may configure, with the select options its own configuration offers.
          */
         get: operations["all_management_communities__slug__catalog_modules_get"];
         put?: never;
@@ -144,7 +144,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure.
+         * @description List what this community may configure, with the select options its own configuration offers.
          */
         get: operations["all_management_communities__slug__catalog_resources_get"];
         put?: never;
@@ -164,7 +164,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure.
+         * @description List what this community may configure, with the select options its own configuration offers.
          */
         get: operations["all_management_communities__slug__catalog_integrations_get"];
         put?: never;
@@ -559,7 +559,7 @@ export interface components {
             type: "billing";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -657,12 +657,50 @@ export interface components {
              */
             offers?: components["schemas"]["Offer"][] | null;
             /**
+             * Outputs
+             * @description For a type of integration, the ready-made modules it offers, to switch on and off.
+             */
+            outputs?: components["schemas"]["CatalogOutput"][] | null;
+            /**
              * Schema
              * @description Self-contained JSON Schema for a full payload of this type, as the community may configure it.
              */
             schema: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * CatalogOutput
+         * @description A ready-made module an integration type offers: the module to create, and the source to serve in it.
+         */
+        CatalogOutput: {
+            /**
+             * Name
+             * @description What the output is called, and the name of the module serving it.
+             */
+            name: string;
+            /**
+             * Module
+             * @description The type of module serving the source.
+             */
+            module: string;
+            /**
+             * Source
+             * @description The source's settings, on top of the defaults its type gives them.
+             */
+            source: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description
+             * @description What the output is, shown beside its switch.
+             */
+            description: string;
+            /**
+             * Integration
+             * @description The type of integration the source reads from, when it has an `integration` field.
+             */
+            integration?: string | null;
         };
         /**
          * CommunityBody
@@ -1643,7 +1681,7 @@ export interface components {
             type: "directive";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -1680,7 +1718,7 @@ export interface components {
             type: "directive";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -2163,9 +2201,7 @@ export interface components {
         };
         /**
          * EvoForecastSourceSettings
-         * @description The forecast energy balance of a connection, from EvO (Energie van Ons): a few days ahead, and past forecasts kept.
-         *
-         *     EvO only forecasts the net volume, so a quarter-hour either consumes or injects, never both.
+         * @description A connection's forecast energy balance from EvO, a few days ahead, in kWh.
          */
         "EvoForecastSourceSettings-Input": {
             /**
@@ -2185,9 +2221,7 @@ export interface components {
         };
         /**
          * EvoForecastSourceSettings
-         * @description The forecast energy balance of a connection, from EvO (Energie van Ons): a few days ahead, and past forecasts kept.
-         *
-         *     EvO only forecasts the net volume, so a quarter-hour either consumes or injects, never both.
+         * @description A connection's forecast energy balance from EvO, a few days ahead, in kWh.
          */
         "EvoForecastSourceSettings-Output": {
             /**
@@ -2621,7 +2655,7 @@ export interface components {
             type: "members";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -2934,7 +2968,7 @@ export interface components {
         };
         /**
          * RefSettings
-         * @description A reference to a named resource.
+         * @description A reference to a named resource: by name, or, left empty, the configuration's only resource of the kind the field accepts.
          */
         RefSettings: {
             /**
@@ -2945,9 +2979,10 @@ export interface components {
             type?: "resource";
             /**
              * Name
-             * @description The name of the referenced item.
+             * @description The name of the referenced resource; when empty, the only resource of the kind the field accepts.
+             * @default
              */
-            name: string;
+            name?: string;
         };
         /**
          * Role
@@ -3083,7 +3118,7 @@ export interface components {
             type: "simultaneity";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3120,7 +3155,7 @@ export interface components {
             type: "simultaneity";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3255,7 +3290,7 @@ export interface components {
             type: "tariff";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3292,7 +3327,7 @@ export interface components {
             type: "tariff";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3565,7 +3600,7 @@ export interface components {
             type: "timeseries";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3602,7 +3637,7 @@ export interface components {
             type: "timeseries";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;

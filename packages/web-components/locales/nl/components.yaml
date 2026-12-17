@@ -204,3 +204,8 @@ integrationCards:
 integrationOffers:
   title: Wat ze aanbiedt
   description: De databronnen en gemeenschapsgegevens die deze integratie aanbiedt, en wat eruit leest.
+
+integrationOutputs:
+  title: Outputs
+  description: De modules die deze integratie kant-en-klaar aanbiedt. Zet er een aan om ze te serveren, uit om te stoppen.
+  switch: "{{name}} als module serveren"
