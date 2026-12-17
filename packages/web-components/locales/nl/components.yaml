@@ -209,3 +209,5 @@ integrationOutputs:
   title: Outputs
   description: De modules die deze integratie kant-en-klaar aanbiedt. Zet er een aan om ze te serveren, uit om te stoppen.
   switch: "{{name}} als module serveren"
+  needsResource: "Heeft eerst een {{kind}} nodig - maak er een aan onder wat ze aanbiedt hieronder."
+  ambiguous: "Er zijn meerdere {{kind}}-resources - noem degene die de bron van de module moet gebruiken."

@@ -12,14 +12,14 @@ const integrationCatalog: CatalogEntry[] = [
     description: "EvO",
     outputs: [
       {
-        name: "measured",
+        name: "measured-volumes",
         module: "timeseries",
         source: { type: "evo_volumes" },
         description: "Measured volumes",
         integration: "evo",
       },
       {
-        name: "forecast",
+        name: "forecast-volumes",
         module: "timeseries",
         source: { type: "evo_volumes", volumes: { type: "evo_forecast" } },
         description: "Forecast volumes",
@@ -30,13 +30,50 @@ const integrationCatalog: CatalogEntry[] = [
   },
 ];
 
+/** The source kind's catalog entry, with the schema of each held type under `$defs`. */
+const resourceCatalog: CatalogEntry[] = [
+  {
+    type: "source",
+    description: "A source",
+    schema: {
+      properties: {
+        value: {
+          oneOf: [{ $ref: "#/$defs/V" }],
+          discriminator: { propertyName: "type", mapping: { evo_volumes: "#/$defs/V" } },
+        },
+      },
+      $defs: {
+        V: {
+          type: "object",
+          description: "Volumes",
+          properties: {
+            type: { const: "evo_volumes" },
+            setup: {
+              "x-referable": { kind: "evo_setup" },
+              default: { type: "resource" },
+            },
+            integration: { "x-integration": { type: "evo" } },
+          },
+        },
+      },
+    },
+  },
+  { type: "evo_setup", description: "Who shares", schema: {} },
+];
+
 const integrations = [{ type: "evo", credentials: {} }];
+
+const setup = { type: "evo_setup", name: "community", value: { versions: [] } };
 
 const modules = [
   {
     type: "timeseries",
-    name: "measured",
-    source: { type: "evo_volumes", integration: { type: "integration", name: "evo" } },
+    name: "measured-volumes",
+    source: {
+      type: "evo_volumes",
+      setup: { type: "resource", name: "community" },
+      integration: { type: "integration", name: "evo" },
+    },
   },
 ];
 
@@ -65,8 +102,8 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-/** A store whose API answers the catalogs, the integration, the modules and the session, recording module writes. */
-function store(requests: Request[], moduleWrites: { failCreate?: boolean } = {}): CofyStore {
+/** A store whose API answers the catalogs, the integration, the resources, the modules and the session. */
+function store(requests: Request[], resources: unknown[], moduleWrites: { failCreate?: boolean } = {}): CofyStore {
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const { method } = request;
@@ -74,8 +111,10 @@ function store(requests: Request[], moduleWrites: { failCreate?: boolean } = {})
     const body = method === "GET" || method === "DELETE" ? undefined : (await request.json() as unknown);
     requests.push({ method, path, body });
     if (path.endsWith("/catalog/integrations")) return json(integrationCatalog);
+    if (path.endsWith("/catalog/resources")) return json(resourceCatalog);
     if (path.endsWith("/integrations")) return json(integrations);
     if (path.endsWith("/auth/me")) return json(me);
+    if (path.endsWith("/resources")) return json(resources);
     if (path.endsWith("/modules") && method === "GET") return json(modules);
     if (path.endsWith("/modules") && method === "POST") {
       if (moduleWrites.failCreate) return json({ title: "Conflict", status: 409, detail: "already exists" }, 409);
@@ -108,8 +147,10 @@ async function settled(element: HTMLElement & { updateComplete: Promise<boolean>
   }
 }
 
-function switches(element: CofyIntegrationOutputs): (HTMLElement & { checked: boolean })[] {
-  return Array.from(element.shadowRoot!.querySelectorAll<HTMLElement & { checked: boolean }>("wa-switch"));
+function switches(element: CofyIntegrationOutputs): (HTMLElement & { checked: boolean; disabled: boolean })[] {
+  return Array.from(
+    element.shadowRoot!.querySelectorAll<HTMLElement & { checked: boolean; disabled: boolean }>("wa-switch"),
+  );
 }
 
 /** Flip the switch of the output *name*. */
@@ -127,27 +168,28 @@ describe("cofy-integration-outputs", () => {
   });
 
   it("shows a switch per output, on where its module exists", async () => {
-    const element = await mount(store([]));
+    const element = await mount(store([], [setup]));
 
     const rows = Array.from(element.shadowRoot!.querySelectorAll("li[data-key]"), (row) => row.getAttribute("data-key"));
-    expect(rows).toEqual(["measured", "forecast"]);
+    expect(rows).toEqual(["measured-volumes", "forecast-volumes"]);
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, false]);
   });
 
-  it("serves an output by creating its module, with the integration referred to", async () => {
+  it("serves an output by creating its module, linked to the setup resource and the integration by name", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests));
+    const element = await mount(store(requests, [setup]));
 
-    await flip(element, "forecast", true);
+    await flip(element, "forecast-volumes", true);
 
     const created = requests.find((request) => request.method === "POST");
     expect(created?.path).toBe("/management/communities/test/modules");
     expect(created?.body).toEqual({
       type: "timeseries",
-      name: "forecast",
+      name: "forecast-volumes",
       source: {
         type: "evo_volumes",
         volumes: { type: "evo_forecast" },
+        setup: { type: "resource", name: "community" },
         integration: { type: "integration", name: "evo" },
       },
     });
@@ -156,22 +198,32 @@ describe("cofy-integration-outputs", () => {
 
   it("stops serving an output by deleting its module", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests));
+    const element = await mount(store(requests, [setup]));
 
-    await flip(element, "measured", false);
+    await flip(element, "measured-volumes", false);
 
     const deleted = requests.find((request) => request.method === "DELETE");
-    expect(deleted?.path).toBe("/management/communities/test/modules/timeseries/measured");
+    expect(deleted?.path).toBe("/management/communities/test/modules/timeseries/measured-volumes");
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, false]);
   });
 
   it("shows why the server refused, and leaves the switch as it was", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests, { failCreate: true }));
+    const element = await mount(store(requests, [setup], { failCreate: true }));
 
-    await flip(element, "forecast", true);
+    await flip(element, "forecast-volumes", true);
 
     expect(element.shadowRoot!.querySelector("cofy-problem-details")).not.toBeNull();
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, false]);
+  });
+
+  it("disables an output that needs a resource the community doesn't have, instead of leaving an empty reference", async () => {
+    const element = await mount(store([], []));
+
+    const row = element.shadowRoot!.querySelector("li[data-key=forecast-volumes]")!;
+    const label = row.querySelector<HTMLElement & { description: string }>("cofy-type-label")!;
+    expect(row.querySelector("wa-switch")!.disabled).toBe(true);
+    expect(label.description).toContain("evo_setup");
+    expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, false]);
   });
 });

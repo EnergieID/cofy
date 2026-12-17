@@ -7,6 +7,7 @@ import {
   type CatalogOutput,
   type ModuleSettings,
   type ProblemError,
+  type Referable,
 } from "@cofy/frontend-sdk";
 
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
@@ -18,7 +19,9 @@ import { utilityStyles } from "../../theme/utility-styles.js";
 import "../cofy-problem-details.js";
 import "../layout/cofy-heading.js";
 import "../allowed/cofy-type-label.js";
+import { heldTypesOf } from "../form/schema/held.js";
 import { isRecord } from "../form/schema/ref.js";
+import { referableOf } from "../form/schema/referable.js";
 import { titleCase } from "../form/schema/summary.js";
 
 /**
@@ -80,12 +83,16 @@ export class CofyIntegrationOutputs extends CofyElement {
 
   private row(output: CatalogOutput): TemplateResult {
     const active = this.active(output);
+    const blocked = this.blocked(output);
     return html`<li data-key=${output.name}>
-      <cofy-type-label type=${output.name} description=${output.description}></cofy-type-label>
+      <cofy-type-label
+        type=${output.name}
+        description=${output.description + (blocked === null ? "" : ` ${blocked}`)}
+      ></cofy-type-label>
       <wa-switch
         aria-label=${this.t("integrationOutputs.switch", { name: titleCase(output.name) })}
         .checked=${live(active)}
-        ?disabled=${this.busy.has(output.name) || !this.may()}
+        ?disabled=${blocked !== null || this.busy.has(output.name) || !this.may()}
         @change=${(event: Event): void => {
           void this.toggle(output, (event.target as HTMLElement & { checked: boolean }).checked);
         }}
@@ -110,14 +117,58 @@ export class CofyIntegrationOutputs extends CofyElement {
     );
   }
 
-  /** The source a module of this output serves, with the integration this page's one referred to. */
+  /**
+   * The source a module of this output serves: the output's own, with the integration this page's one referred to,
+   * and every field defaulting to a resource reference linked to the one fitting resource, by name - an empty
+   * reference left in would resolve to whatever resource exists by the time the community is built.
+   */
   private sourceOf(output: CatalogOutput): Record<string, unknown> {
     const source: Record<string, unknown> = { ...output.source };
     if (output.integration !== null && output.integration !== undefined) {
       const integration = this.cofy.integrations.get(this.slug, this.name);
       if (integration !== undefined) source["integration"] = { type: "integration", name: integrationName(integration) };
     }
+    for (const [field, referable] of this.referableFields(output)) {
+      const fitting = this.cofy.resources.fitting(this.slug, referable);
+      if (fitting.length === 1) source[field] = { type: "resource", name: fitting[0]!.name };
+    }
     return source;
+  }
+
+  /**
+   * Why an output can't be switched on now: a field it needs a resource for has none to pick, or several.
+   * `null` when it can.
+   */
+  private blocked(output: CatalogOutput): string | null {
+    for (const [, referable] of this.referableFields(output)) {
+      const count = this.cofy.resources.fitting(this.slug, referable).length;
+      if (count === 0) return this.t("integrationOutputs.needsResource", { kind: referable.kind });
+      if (count > 1) return this.t("integrationOutputs.ambiguous", { kind: referable.kind });
+    }
+    return null;
+  }
+
+  /** The source schema's fields that default to a reference to a resource, as `{field: what it accepts}`. */
+  private referableFields(output: CatalogOutput): [string, Referable][] {
+    const schema = this.sourceSchema(output);
+    const properties = isRecord(schema) ? schema["properties"] : undefined;
+    if (!isRecord(properties)) return [];
+    return Object.entries(properties).flatMap(([field, property]) => {
+      if (!isRecord(property)) return [];
+      const referable = referableOf(property);
+      const fallback = property["default"];
+      // Only a field whose default is the empty resource reference - the one that would otherwise resolve on its own.
+      if (referable === undefined || !isRecord(fallback) || fallback["type"] !== "resource") return [];
+      return [[field, referable] as [string, Referable]];
+    });
+  }
+
+  /** The schema of the output's source type, from the source kind's catalog entry. */
+  private sourceSchema(output: CatalogOutput): unknown {
+    const sourceType = isRecord(output.source) ? output.source["type"] : undefined;
+    const kind = this.cofy.resourceCatalog.all(this.slug)?.find((entry) => entry.type === "source");
+    if (kind === undefined || typeof sourceType !== "string") return undefined;
+    return heldTypesOf(kind).find((held) => held.type === sourceType)?.schema;
   }
 
   /** Whether a module of the output's type and name exists, serving exactly the output's source. */

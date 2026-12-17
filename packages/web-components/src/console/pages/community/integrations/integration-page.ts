@@ -8,7 +8,7 @@ import "../../../../index.js";
 
 import { CofyCommunityPage } from "../cofy-community-page.js";
 
-/** One integration: its settings, whether it works, and what it offers, with what reads from it. */
+/** One integration: its settings, whether it works, the ready-made outputs it offers, and what it offers on top of them. */
 @customElement("cofy-integration-page")
 export class CofyIntegrationPage extends CofyCommunityPage {
   public static override styles = [
@@ -34,13 +34,13 @@ export class CofyIntegrationPage extends CofyCommunityPage {
   protected override content(): TemplateResult {
     return html`<div class="stack">
       <cofy-integration-editor .slug=${this.slug} .name=${this.name}></cofy-integration-editor>
+      <cofy-integration-outputs .slug=${this.slug} .name=${this.name}></cofy-integration-outputs>
       <cofy-integration-offers
         .slug=${this.slug}
         .name=${this.name}
         @resource-create=${(event: CustomEvent<{ kind: string; type: string }>): void => this.createResource(event.detail)}
         @resource-edit=${(event: CustomEvent<{ kind: string; name: string }>): void => this.openResource(event.detail)}
       ></cofy-integration-offers>
-      <cofy-integration-outputs .slug=${this.slug} .name=${this.name}></cofy-integration-outputs>
     </div>`;
   }
 
