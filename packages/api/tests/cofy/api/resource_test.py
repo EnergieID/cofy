@@ -159,8 +159,36 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
             ],
             "cycle: a -> b -> a",
         ),
+        (
+            [module("tariff", "prices", {"type": "resource"})],
+            [],
+            "No resource of kind 'source' for a reference without a name to pick",
+        ),
+        (
+            [module("tariff", "prices", {"type": "resource"})],
+            [
+                {"type": "source", "name": "a", "value": entsoe()},
+                {"type": "source", "name": "b", "value": entsoe(integration="empty")},
+            ],
+            "ambiguous: a, b are source; name one",
+        ),
+        (
+            [module("tariff", "dynamic", {"type": "energy_cost", "tariff": {"type": "resource"}})],
+            [{"type": "source", "name": "s", "value": entsoe()}],
+            "No resource of kind 'tariff' for a reference without a name to pick",
+        ),
     ],
-    ids=["unknown", "wrong_family", "wrong_kind", "wrong_kind_for_members", "duplicate_name", "cycle"],
+    ids=[
+        "unknown",
+        "wrong_family",
+        "wrong_kind",
+        "wrong_kind_for_members",
+        "duplicate_name",
+        "cycle",
+        "empty_without_any",
+        "empty_ambiguous",
+        "empty_wrong_kind_only",
+    ],
 )
 def test_references_that_dont_fit_a_resource_are_rejected(modules, resources, message):
     finalize()
@@ -221,6 +249,28 @@ def test_a_resource_referencing_another_one_fits_where_the_one_it_ends_at_fits()
         CofyAPISettings.model_validate(
             config([module("tariff", "spot", ref("alias"))], [alias | {"value": ref("wind")}, wind])
         )
+
+
+def test_an_empty_reference_picks_the_only_resource_of_the_kind_the_field_accepts():
+    cofy = create(
+        config(
+            [module("tariff", "prices", {"type": "resource"})],
+            [{"type": "source", "name": "day_ahead", "value": entsoe() | {"cache": {"max_age": "PT1H"}}}],
+        )
+    )
+
+    assert module_named(cofy, "prices").source.cache is not None
+
+
+def test_an_empty_tariff_reference_picks_the_only_tariff_resource():
+    cofy = create(
+        config(
+            [module("tariff", "dynamic", {"type": "energy_cost", "tariff": {"type": "resource"}})],
+            [{"type": "tariff", "name": "dynamic_tariff", "value": TARIFF}],
+        )
+    )
+
+    assert type(module_named(cofy, "dynamic").source.tariff).__name__ == "Tariff"
 
 
 def test_a_referable_field_stays_one_after_a_type_registers_late():

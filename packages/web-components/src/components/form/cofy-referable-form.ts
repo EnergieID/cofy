@@ -95,12 +95,14 @@ export class CofyReferableForm extends CofyFormField {
 
   private renderRef(ref: ResourceRef, referable: Referable, valueSchema: JsonSchema): TemplateResult {
     const options = this.fitting(referable);
+    // An empty name means the community's only fitting resource, so where there is exactly one, it is what shows.
+    const name = ref.name || (options.length === 1 ? (options[0]?.name ?? "") : "");
     // Labelled only for assistive technology: it sits under the field's own label, which names what it picks.
     const picker = html`<wa-select
       class="wa-visually-hidden-label"
       label=${this.label || this.t("form.resource")}
       placeholder=${this.t("form.chooseResource")}
-      .value=${ref.name}
+      .value=${name}
       ?disabled=${options.length === 0}
       lang=${this.i18n?.resolvedLanguage ?? "en"}
       @change=${(event: Event): void => this.onChoose(event)}

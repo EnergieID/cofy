@@ -22,6 +22,11 @@ class TestModule:
         assert self.module.type == "dummy"
         assert self.module.prefix == "/dummy/test_module/v1"
 
+    def test_an_empty_name_falls_back_to_the_default(self):
+        module = DummyModule("")
+        assert module.name == "default"
+        assert module.prefix == "/dummy/default/v1"
+
     def test_module_routes(self):
         response = self.client.get(self.module.prefix + "/hello")
         assert response.status_code == 200
