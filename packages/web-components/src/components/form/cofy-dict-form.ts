@@ -24,13 +24,13 @@ import { pointerFor } from "./schema/pointer.js";
 import { isRecord } from "./schema/ref.js";
 
 /**
- * A `dict[str, X]` schema's own entries (`additionalProperties`, no fixed `properties`), each a
- * collapsible `wa-accordion-item` labelled `key: value summary` with a delete link - the same
- * shape `cofy-list-form` uses for an array, keyed by string instead of position. An entry's own
- * body renders its key first, editable in place (renaming rewrites the entry, since no
- * `cofy-any-form` of its own could otherwise address a property name), then the value - a bare
- * `cofy-any-form` for `additionalProperties`, since the accordion item is already its own visual
- * boundary.
+ * A `dict[K, X]` schema's own entries (`additionalProperties`, or `patternProperties` when the keys
+ * carry a `pattern`; no fixed `properties`), each a collapsible `wa-accordion-item` labelled
+ * `key: value summary` with a delete link - the same shape `cofy-list-form` uses for an array, keyed by
+ * string instead of position. An entry's own body renders its key first, editable in place (renaming
+ * rewrites the entry, since no `cofy-any-form` of its own could otherwise address a property name),
+ * then the value - a bare `cofy-any-form` for the values' schema, since the accordion item is already
+ * its own visual boundary.
  *
  * As in `cofy-list-form`, the schema's `minProperties`/`maxProperties` decide what can be removed and added.
  *
@@ -60,8 +60,29 @@ export class CofyDictForm extends CofyFormField {
 
   @state() private expandedKeys: ReadonlySet<string> = new Set();
 
+  /** The schema of the dict's keys (`propertyNames`), when it has one beyond a bare string. */
+  private get keySchema(): Record<string, unknown> | undefined {
+    const names = this.schema["propertyNames"];
+    return isRecord(names) ? names : undefined;
+  }
+
+  /**
+   * The schema of the dict's values: `additionalProperties`, or - for a dict whose keys carry a `pattern`,
+   * which pydantic emits as `patternProperties` instead - the one pattern's schema.
+   */
+  private get valueSchema(): Record<string, unknown> {
+    const additional = this.schema["additionalProperties"];
+    if (isRecord(additional)) return additional;
+    const patterns = this.schema["patternProperties"];
+    if (isRecord(patterns)) {
+      const schemas = Object.values(patterns);
+      if (schemas.length === 1 && isRecord(schemas[0])) return schemas[0];
+    }
+    return {};
+  }
+
   public override render(): TemplateResult {
-    const valueSchema = isRecord(this.schema["additionalProperties"]) ? this.schema["additionalProperties"] : {};
+    const valueSchema = this.valueSchema;
     const entries = isRecord(this.value) ? this.value : {};
     const count = Object.keys(entries).length;
     const limits = sizeLimits(this.schema, "properties");
@@ -94,7 +115,7 @@ export class CofyDictForm extends CofyFormField {
             : ""}
         </div>
         <div class="wa-stack">
-          <wa-input label=${this.t("form.key")} .value=${key} @input=${(event: Event): void => this.renameKey(key, event)}></wa-input>
+          ${this.renderKeyEditor(key)}
           <cofy-any-form
             .schema=${valueSchema}
             .root=${this.root}
@@ -157,8 +178,40 @@ export class CofyDictForm extends CofyFormField {
     );
   }
 
-  private renameKey(oldKey: string, event: Event): void {
-    const newKey = (event.target as HTMLElement & { value?: string }).value ?? "";
+  /**
+   * The editor for an entry's key: through the field registry when the dict's `propertyNames` schema
+   * says more about keys than a bare string - a select of the backend-provided options, say - and a plain
+   * input otherwise.
+   */
+  private renderKeyEditor(key: string): TemplateResult {
+    const keySchema = this.keySchema;
+    if (keySchema === undefined) {
+      return html`<wa-input
+        label=${this.t("form.key")}
+        .value=${key}
+        @input=${(event: Event): void => this.renameKeyTo(key, (event.target as HTMLElement & { value?: string }).value ?? "")}
+      ></wa-input>`;
+    }
+    return html`<cofy-any-form
+      .schema=${keySchema}
+      .root=${this.root}
+      .pointer=${pointerFor(this.pointer, key)}
+      .value=${key}
+      .issues=${this.issues}
+      .label=${this.t("form.key")}
+      bare
+      @field-change=${(event: CustomEvent<{ pointer: string; value: unknown }>): void => {
+        // Renaming is the dict's own change, re-dispatched below at its pointer; the key editor's
+        // own event must not also bubble to the form's parent as a change at the entry's pointer.
+        event.stopPropagation();
+        this.renameKeyTo(key, event.detail.value);
+      }}
+    ></cofy-any-form>`;
+  }
+
+  private renameKeyTo(oldKey: string, newValue: unknown): void {
+    if (typeof newValue !== "string") return;
+    const newKey = newValue;
     if (newKey === oldKey) return;
 
     const entries = isRecord(this.value) ? this.value : {};
@@ -182,8 +235,16 @@ export class CofyDictForm extends CofyFormField {
     );
   }
 
-  /** The next generated key not already in *entries* - `"key"`, then `"key1"`, `"key2"`, ... */
+  /**
+   * The next generated key not already in *entries*: the first of the key schema's `enum` that is free
+   * when it has one, else `"key"`, then `"key1"`, `"key2"`, ...
+   */
   private nextKey(entries: Record<string, unknown>): string {
+    const enumValues = this.keySchema?.["enum"];
+    if (Array.isArray(enumValues)) {
+      const free = enumValues.find((value): value is string => typeof value === "string" && !Object.hasOwn(entries, value));
+      if (free !== undefined) return free;
+    }
     if (!("key" in entries)) return "key";
     let n = 1;
     while (`key${n}` in entries) n += 1;

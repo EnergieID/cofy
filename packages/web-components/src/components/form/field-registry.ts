@@ -23,6 +23,7 @@ import { CofyOptionalForm } from "./cofy-optional-form.js";
 import { CofyReferableForm } from "./cofy-referable-form.js";
 import { CofyIntegrationRefForm, integrationTypeOf } from "./cofy-integration-ref-form.js";
 import { CofySecretForm } from "./cofy-secret-form.js";
+import { CofySelectForm } from "./cofy-select-form.js";
 import { CofyStringForm } from "./cofy-string-form.js";
 import { CofyTimeForm } from "./cofy-time-form.js";
 import { CofyUnionForm } from "./cofy-union-form.js";
@@ -31,6 +32,7 @@ import { isNever } from "./schema/never.js";
 import { isRefValue, referableOf } from "./schema/referable.js";
 import { deref, isRecord } from "./schema/ref.js";
 import { optionalInner, unionBranches } from "./schema/resolve.js";
+import { selectLabelOf, selectOptionsOf } from "./schema/select.js";
 import { arraySummary, dictSummary, primitiveText, tagSummary } from "./schema/summary.js";
 
 export type AS_YAML_OPTION = "never" | "optional" | "default";
@@ -147,6 +149,17 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     asYaml: "optional",
   },
   {
+    tag: "cofy-select-form",
+    component: CofySelectForm,
+    kind: "input",
+    // Ahead of the enum mapper: an injected select also carries an `enum`, but shows its options' labels.
+    matches: (node: JsonSchema): boolean => node["type"] === "string" && selectOptionsOf(node) !== undefined,
+    summarize: (value: unknown, node: JsonSchema): string | undefined => {
+      const options = selectOptionsOf(node);
+      return options === undefined ? undefined : selectLabelOf(options, value);
+    },
+  },
+  {
     tag: "cofy-enum-form",
     component: CofyEnumForm,
     kind: "input",
@@ -243,10 +256,13 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     tag: "cofy-dict-form",
     component: CofyDictForm,
     kind: "container",
-    // The opposite shape: no fixed `properties`, but a schema for every value via
-    // `additionalProperties` - e.g. pydantic's `dict[str, Formula]`.
+    // The opposite shape: no fixed `properties`, but a schema for every value via `additionalProperties` -
+    // e.g. pydantic's `dict[str, Formula]` - or via `patternProperties`, which is what a dict with a key
+    // `pattern` gets instead.
     matches: (node: JsonSchema): boolean =>
-      node["type"] === "object" && !isRecord(node["properties"]) && isRecord(node["additionalProperties"]),
+      node["type"] === "object" &&
+      !isRecord(node["properties"]) &&
+      (isRecord(node["additionalProperties"]) || isRecord(node["patternProperties"])),
     summarize: dictSummary,
     asYaml: "optional",
   },

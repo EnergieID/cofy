@@ -112,7 +112,15 @@ for family, subject, path, tag in (
     (IntegrationSettings, Subject.integrations, "integrations", "Integration catalog"),
 ):
     app.include_router(
-        CatalogRouter(allowed, FileIntegrationsPersistence(), family, subject=subject, path=path, tag=tag).router
+        CatalogRouter(
+            allowed,
+            FileIntegrationsPersistence(),
+            FileResourcesPersistence(),
+            family,
+            subject=subject,
+            path=path,
+            tag=tag,
+        ).router
     )
 app.include_router(AllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)
 app.include_router(CommunityAllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)

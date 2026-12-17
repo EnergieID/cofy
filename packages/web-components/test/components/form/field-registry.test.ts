@@ -29,6 +29,23 @@ describe("defaultFieldRegistry", () => {
     expect(dispatch({ type: "string" })).toEqual({ tag: "cofy-string-form", schema: { type: "string" } });
   });
 
+  it("dispatches a select with backend-provided options, ahead of the enum it also carries", () => {
+    const schema = {
+      type: "string",
+      format: "select",
+      "x-options": [
+        { value: "shared.consumption.total", label: "Shared consumption — all assets" },
+        { value: "shared.consumption.wind", label: "Shared consumption — wind" },
+      ],
+      enum: ["shared.consumption.total", "shared.consumption.wind"],
+    };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-select-form", schema });
+  });
+
+  it("dispatches a select without options as a plain string, since nothing is provided to pick from", () => {
+    expect(dispatch({ type: "string", format: "select" })?.tag).toBe("cofy-string-form");
+  });
+
   it("dispatches a number and integer alike", () => {
     expect(dispatch({ type: "number" })?.tag).toBe("cofy-number-form");
     expect(dispatch({ type: "integer" })?.tag).toBe("cofy-number-form");
@@ -56,6 +73,16 @@ describe("defaultFieldRegistry", () => {
   it("dispatches a dict-shaped object (additionalProperties, no fixed properties), carrying the resolved node", () => {
     // `dict[str, Formula]` - no `properties` key for the object renderer to draw a field for.
     const schema = { type: "object", additionalProperties: { oneOf: [{ type: "string" }] } };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-dict-form", schema });
+  });
+
+  it("dispatches a dict whose keys carry a pattern (patternProperties instead of additionalProperties)", () => {
+    // `dict[Annotated[str, Field(pattern=...)], X]` - pydantic puts the values under the pattern.
+    const schema = {
+      type: "object",
+      patternProperties: { "^(supplier|shared)\\..+$": { oneOf: [{ $ref: "#/$defs/Tariff" }, { $ref: "#/$defs/RefSettings" }] } },
+      propertyNames: { type: "string", format: "select", "x-select": "evo-datasets" },
+    };
     expect(dispatch(schema)).toEqual({ tag: "cofy-dict-form", schema });
   });
 
@@ -114,6 +141,19 @@ describe("FieldRegistry.getSummary", () => {
     expect(defaultFieldRegistry.getSummary({ type: "integer" }, {}, 3)).toBe("3");
     expect(defaultFieldRegistry.getSummary({ type: "boolean" }, {}, false)).toBe("false");
     expect(defaultFieldRegistry.getSummary({ enum: ["low", "high"] }, {}, "low")).toBe("low");
+  });
+
+  it("summarizes a select by the label of its value", () => {
+    const schema = {
+      type: "string",
+      format: "select",
+      "x-options": [
+        { value: "a", label: "A first" },
+        { value: "b", label: "B second" },
+      ],
+    };
+    expect(defaultFieldRegistry.getSummary(schema, {}, "b")).toBe("B second");
+    expect(defaultFieldRegistry.getSummary(schema, {}, "unlisted")).toBe("unlisted");
   });
 
   it("returns an empty string for a leaf with no value yet", () => {

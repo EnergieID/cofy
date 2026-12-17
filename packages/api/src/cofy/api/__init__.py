@@ -30,6 +30,7 @@ from .secret import (
     secret_id,
     storing_secrets,
 )
+from .select import Option, Select, SelectContext, inject_options, option_provider, options_for
 from .token_auth import Auth, AuthSettings, TokenAuth, TokenAuthSettings, TokenInfo, generate_key, hash_key
 from .version import __version__
 
@@ -57,6 +58,12 @@ __all__ = [
     "RefSettings",
     "Resource",
     "ResourceSettings",
+    "Option",
+    "Select",
+    "SelectContext",
+    "inject_options",
+    "option_provider",
+    "options_for",
     "Secret",
     "SecretValue",
     "DECRYPTION_KEY",
