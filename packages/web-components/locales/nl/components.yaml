@@ -211,3 +211,4 @@ integrationOutputs:
   switch: "{{name}} als module serveren"
   serveAll: Alles serveren
   needsSetup: "Stel eerst de setup in op de integratie - de outputs lezen eruit."
+  noPermission: "Je hebt geen rechten om in deze community modules te serveren."

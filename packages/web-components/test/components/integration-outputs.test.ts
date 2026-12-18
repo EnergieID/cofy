@@ -62,6 +62,13 @@ const me = {
   ],
 };
 
+const viewer = {
+  email: "a@b",
+  name: null,
+  system_admin: false,
+  permissions: [{ slug: "test", permissions: [{ action: "read", subject: "modules" }] }],
+};
+
 interface Request {
   method: string;
   path: string;
@@ -78,6 +85,7 @@ function store(
   integrations: unknown[],
   moduleList: unknown[],
   moduleWrites: { failCreate?: boolean } = {},
+  session: unknown = me,
 ): CofyStore {
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -87,7 +95,7 @@ function store(
     requests.push({ method, path, body });
     if (path.endsWith("/catalog/integrations")) return json(integrationCatalog);
     if (path.endsWith("/integrations")) return json(integrations);
-    if (path.endsWith("/auth/me")) return json(me);
+    if (path.endsWith("/auth/me")) return json(session);
     if (path.endsWith("/modules") && method === "GET") return json(moduleList);
     if (path.endsWith("/modules") && method === "POST") {
       if (moduleWrites.failCreate) return json({ title: "Conflict", status: 409, detail: "already exists" }, 409);
@@ -223,6 +231,14 @@ describe("cofy-integration-outputs", () => {
       source: { type: "resource", name: "evo-2-forecast-volumes" },
     });
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, true]);
+  });
+
+  it("says why the outputs are disabled when the person may not serve modules", async () => {
+    const element = await mount(store([], integrationsWithSetup, modules, {}, viewer));
+
+    expect(switches(element).map((toggle) => toggle.disabled)).toEqual([true, true]);
+    const label = element.shadowRoot!.querySelector("li[data-key=measured-volumes] cofy-type-label")!;
+    expect(label.getAttribute("description")).toContain("permission");
   });
 
   it("disables the outputs while the integration has no setup, instead of serving modules that would fail", async () => {

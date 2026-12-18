@@ -317,6 +317,7 @@ integrationOutputs:
   switch: "Serve {{name}} as a module"
   serveAll: Serve everything
   needsSetup: "Configure the setup on the integration first - its outputs read from it."
+  noPermission: "You don't have permission to serve modules in this community."
 
 integrationCreate:
   title: "Add a {{type}} integration"

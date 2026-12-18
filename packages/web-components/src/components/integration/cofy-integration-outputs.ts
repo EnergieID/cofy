@@ -79,7 +79,7 @@ export class CofyIntegrationOutputs extends CofyElement {
                 <wa-switch
                   aria-label=${this.t("integrationOutputs.serveAll")}
                   .checked=${live(outputs.length > 0 && outputs.every((output) => this.active(output)))}
-                  ?disabled=${this.needsSetup() || this.busy.size > 0 || !this.may()}
+                  ?disabled=${this.blockedNote() !== null || this.busy.size > 0}
                   @change=${(event: Event): void => {
                     void this.toggleAll((event.target as HTMLElement & { checked: boolean }).checked);
                   }}
@@ -98,21 +98,28 @@ export class CofyIntegrationOutputs extends CofyElement {
 
   private row(output: CatalogOutput): TemplateResult {
     const active = this.active(output);
-    const blocked = this.needsSetup();
+    const blocked = this.blockedNote();
     return html`<li data-key=${output.name}>
       <cofy-type-label
         type=${output.name}
-        description=${output.description + (blocked ? ` ${this.t("integrationOutputs.needsSetup")}` : "")}
+        description=${blocked === null ? output.description : `${output.description} ${blocked}`}
       ></cofy-type-label>
       <wa-switch
         aria-label=${this.t("integrationOutputs.switch", { name: titleCase(output.name) })}
         .checked=${live(active)}
-        ?disabled=${blocked || this.busy.has(output.name) || !this.may()}
+        ?disabled=${blocked !== null || this.busy.has(output.name)}
         @change=${(event: Event): void => {
           void this.toggle(output, (event.target as HTMLElement & { checked: boolean }).checked);
         }}
       ></wa-switch>
     </li>`;
+  }
+
+  /** Why the outputs can't be switched on now, shown beside each one; `null` when they can. */
+  private blockedNote(): string | null {
+    if (this.needsSetup()) return this.t("integrationOutputs.needsSetup");
+    if (!this.may()) return this.t("integrationOutputs.noPermission");
+    return null;
   }
 
   /** The outputs the integration's type offers, `undefined` while its catalog is loading. */
