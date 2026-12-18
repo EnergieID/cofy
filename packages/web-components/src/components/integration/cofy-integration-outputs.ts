@@ -9,8 +9,10 @@ import {
   type ProblemError,
 } from "@cofy/frontend-sdk";
 
+import "@awesome.me/webawesome/dist/components/callout/callout.js";
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome/dist/components/switch/switch.js";
+import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
 
 import { CofyElement } from "../../cofy-element.js";
 import { nativeStyles } from "../../theme/native-styles.js";
@@ -67,6 +69,7 @@ export class CofyIntegrationOutputs extends CofyElement {
 
   public override render(): TemplateResult {
     const outputs = this.outputs();
+    const blocked = this.blockedNote();
     return html`
       <div class="wa-stack">
         <cofy-heading>
@@ -77,16 +80,19 @@ export class CofyIntegrationOutputs extends CofyElement {
             : html`<span slot="actions" class="serve-all">
                 <span class="wa-body-s wa-color-text-quiet">${this.t("integrationOutputs.serveAll")}</span>
                 <wa-switch
+                  id="serve-all"
                   aria-label=${this.t("integrationOutputs.serveAll")}
                   .checked=${live(outputs.length > 0 && outputs.every((output) => this.active(output)))}
-                  ?disabled=${this.blockedNote() !== null || this.busy.size > 0}
+                  ?disabled=${blocked !== null || this.busy.size > 0}
                   @change=${(event: Event): void => {
                     void this.toggleAll((event.target as HTMLElement & { checked: boolean }).checked);
                   }}
                 ></wa-switch>
+                ${blocked === null ? nothing : html`<wa-tooltip for="serve-all">${blocked}</wa-tooltip>`}
               </span>`}
         </cofy-heading>
         ${this.error === null ? nothing : html`<cofy-problem-details .problem=${this.error}></cofy-problem-details>`}
+        ${blocked === null ? nothing : html`<wa-callout variant="warning" data-blocked>${blocked}</wa-callout>`}
         ${outputs === undefined
           ? html`<div class="wa-stack">${Array.from({ length: 3 }, () => html`<wa-skeleton></wa-skeleton>`)}</div>`
           : outputs.length === 0
@@ -99,12 +105,11 @@ export class CofyIntegrationOutputs extends CofyElement {
   private row(output: CatalogOutput): TemplateResult {
     const active = this.active(output);
     const blocked = this.blockedNote();
+    const toggleId = `toggle-${output.name}`;
     return html`<li data-key=${output.name}>
-      <cofy-type-label
-        type=${output.name}
-        description=${blocked === null ? output.description : `${output.description} ${blocked}`}
-      ></cofy-type-label>
+      <cofy-type-label type=${output.name} description=${output.description ?? ""}></cofy-type-label>
       <wa-switch
+        id=${toggleId}
         aria-label=${this.t("integrationOutputs.switch", { name: titleCase(output.name) })}
         .checked=${live(active)}
         ?disabled=${blocked !== null || this.busy.has(output.name)}
@@ -112,10 +117,11 @@ export class CofyIntegrationOutputs extends CofyElement {
           void this.toggle(output, (event.target as HTMLElement & { checked: boolean }).checked);
         }}
       ></wa-switch>
+      ${blocked === null ? nothing : html`<wa-tooltip for=${toggleId}>${blocked}</wa-tooltip>`}
     </li>`;
   }
 
-  /** Why the outputs can't be switched on now, shown beside each one; `null` when they can. */
+  /** Why the outputs can't be switched on now, in a warning above the list and on hovering the switches; `null` when they can. */
   private blockedNote(): string | null {
     if (this.needsSetup()) return this.t("integrationOutputs.needsSetup");
     if (!this.may()) return this.t("integrationOutputs.noPermission");

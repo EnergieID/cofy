@@ -140,6 +140,16 @@ function serveAll(element: CofyIntegrationOutputs): (HTMLElement & { checked: bo
   return element.shadowRoot!.querySelector("span[slot=actions] wa-switch");
 }
 
+/** The warning shown above the list when the outputs can't be switched on. */
+function callout(element: CofyIntegrationOutputs): HTMLElement | null {
+  return element.shadowRoot!.querySelector("wa-callout[data-blocked]");
+}
+
+/** The tooltips on the disabled switches, rows first, the heading's last. */
+function tooltips(element: CofyIntegrationOutputs): HTMLElement[] {
+  return Array.from(element.shadowRoot!.querySelectorAll<HTMLElement>("wa-tooltip"));
+}
+
 /** Flip the switch of the output *name*. */
 async function flip(element: CofyIntegrationOutputs, name: string, checked: boolean): Promise<void> {
   const row = element.shadowRoot!.querySelector(`li[data-key=${name}]`)!;
@@ -233,20 +243,29 @@ describe("cofy-integration-outputs", () => {
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, true]);
   });
 
-  it("says why the outputs are disabled when the person may not serve modules", async () => {
+  it("warns why the outputs are disabled when the person may not serve modules", async () => {
     const element = await mount(store([], integrationsWithSetup, modules, {}, viewer));
 
     expect(switches(element).map((toggle) => toggle.disabled)).toEqual([true, true]);
+    expect(callout(element)?.textContent).toContain("permission");
+    expect(tooltips(element).map((tooltip) => tooltip.textContent)).toEqual([
+      expect.stringContaining("permission"),
+      expect.stringContaining("permission"),
+      expect.stringContaining("permission"),
+    ]);
+    // The row descriptions stay the outputs' own, the warning is not repeated on every row.
     const label = element.shadowRoot!.querySelector("li[data-key=measured-volumes] cofy-type-label")!;
-    expect(label.getAttribute("description")).toContain("permission");
+    expect(label.getAttribute("description")).toBe("Measured volumes");
   });
 
-  it("disables the outputs while the integration has no setup, instead of serving modules that would fail", async () => {
+  it("warns while the integration has no setup, instead of serving modules that would fail", async () => {
     const element = await mount(store([], integrationsWithoutSetup, []));
 
     expect(switches(element).map((toggle) => toggle.disabled)).toEqual([true, true]);
     expect(serveAll(element)?.disabled).toBe(true);
-    const label = element.shadowRoot!.querySelector("li[data-key=measured-volumes] cofy-type-label")!;
-    expect(label.getAttribute("description")).toContain("setup");
+    expect(callout(element)?.textContent).toContain("setup");
+    const row = element.shadowRoot!.querySelector("li[data-key=measured-volumes]")!;
+    expect(row.querySelector("wa-tooltip")?.getAttribute("for")).toBe("toggle-measured-volumes");
+    expect(row.querySelector("wa-tooltip")?.textContent).toContain("setup");
   });
 });
