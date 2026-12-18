@@ -82,25 +82,28 @@ describe("cofy-union-form with a single option", () => {
     document.body.replaceChildren();
   });
 
-  it("shows the only type, disabled, once it is chosen", async () => {
+  it("shows no picker and takes the only type as chosen", async () => {
     const element = await mountSingle(single, { type: "energyid_production" });
 
-    expect(picker(element).hasAttribute("disabled")).toBe(true);
+    expect(element.shadowRoot!.querySelector("wa-select")).toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-any-form")!.hide).toEqual(["type"]);
   });
 
-  it("still lets the only type be chosen while nothing is", async () => {
+  it("takes the only type as chosen even while nothing is tagged yet", async () => {
     const element = await mountSingle(single, undefined);
 
-    expect(picker(element).hasAttribute("disabled")).toBe(false);
+    expect(element.shadowRoot!.querySelector("wa-select")).toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-any-form")).not.toBeNull();
   });
 
-  it("disables an untagged union's only branch too", async () => {
+  it("shows no picker for an untagged union's only branch either", async () => {
     const element = await mountSingle({ oneOf: [{ type: "integer" }] }, 3);
 
-    expect(picker(element).hasAttribute("disabled")).toBe(true);
+    expect(element.shadowRoot!.querySelector("wa-select")).toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-any-form")).not.toBeNull();
   });
 
-  it("keeps a picker with a real choice enabled", async () => {
+  it("still shows a picker when there is a real choice", async () => {
     const element = await mountSingle(schema, 0);
 
     expect(picker(element).hasAttribute("disabled")).toBe(false);
@@ -125,11 +128,11 @@ describe("cofy-union-form with a type the community may not use", () => {
     document.body.replaceChildren();
   });
 
-  it("doesn't offer it", async () => {
+  it("offers only the type the community may use, with no picker left to show", async () => {
     const element = await mountSingle(partlyGone, undefined);
 
-    const options = Array.from(element.shadowRoot!.querySelectorAll("wa-option"), (option) => option.getAttribute("value"));
-    expect(options).toEqual(["energyid_production"]);
+    expect(element.shadowRoot!.querySelector("wa-select")).toBeNull();
+    expect(element.shadowRoot!.querySelector("cofy-any-form")).not.toBeNull();
   });
 });
 
@@ -175,8 +178,15 @@ describe("cofy-union-form with a const-tagged union", () => {
 describe("cofy-union-form with a discriminator", () => {
   it("describes each option by its branch", async () => {
     const described: JsonSchema = {
-      ...single,
-      $defs: { EnergyID: { type: "object", description: "Production from EnergyID.", properties: { type: { const: "energyid_production" } } } },
+      oneOf: [{ $ref: "#/$defs/EnergyID" }, { $ref: "#/$defs/Entsoe" }],
+      discriminator: {
+        propertyName: "type",
+        mapping: { energyid_production: "#/$defs/EnergyID", entsoe_day_ahead: "#/$defs/Entsoe" },
+      },
+      $defs: {
+        EnergyID: { type: "object", description: "Production from EnergyID.", properties: { type: { const: "energyid_production" } } },
+        Entsoe: { type: "object", description: "Day-ahead prices from ENTSO-E.", properties: { type: { const: "entsoe_day_ahead" } } },
+      },
     };
     const element = await mountSingle(described, { type: "energyid_production" });
 

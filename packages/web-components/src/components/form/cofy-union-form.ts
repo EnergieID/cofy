@@ -47,6 +47,10 @@ import { fieldDescription, titleCase } from "./schema/summary.js";
  * plain branch picker with a best-effort guess at which branch an existing value matches;
  * `validate()` stays the source of truth for correctness, this only decides what the picker
  * shows pre-selected.
+ *
+ * A union with exactly one branch left to offer - a family with one type installed, or all but one
+ * switched off for this community - shows no picker at all: there is nothing to choose, so the sole
+ * branch is taken as chosen, even for a value that doesn't carry its tag yet.
  */
 @customElement("cofy-union-form")
 export class CofyUnionForm extends CofyFormField {
@@ -69,8 +73,10 @@ export class CofyUnionForm extends CofyFormField {
     if (branches === undefined) return html``;
 
     const discriminator = discriminatorOf(this.schema);
-    const picker = discriminator ? this.renderDiscriminated(discriminator) : this.renderBareChoice(branches);
-    const branch = this.resolveChosenBranch(discriminator, branches);
+    const sole = this.soleBranch(discriminator, branches);
+    const picker =
+      sole !== undefined ? nothing : discriminator ? this.renderDiscriminated(discriminator) : this.renderBareChoice(branches);
+    const branch = sole ?? this.resolveChosenBranch(discriminator, branches);
 
     const body = html`
       <div class="wa-stack">
@@ -108,7 +114,6 @@ export class CofyUnionForm extends CofyFormField {
     const tag = isRecord(this.value) ? this.value[discriminator.propertyName] : undefined;
     // A tag whose branch nothing is valid against is not one to offer.
     const options = Object.entries(discriminator.mapping).filter(([, ref]) => !isNever({ $ref: ref }, this.root));
-    const tags = options.map(([option]) => option);
 
     return html`
       <wa-select
@@ -117,7 +122,6 @@ export class CofyUnionForm extends CofyFormField {
         .value=${typeof tag === "string" ? tag : ""}
         lang=${this.i18n?.resolvedLanguage ?? "en"}
         ?required=${this.required}
-        ?disabled=${this.onlyChoice(tags, typeof tag === "string" ? tag : undefined)}
         @change=${(event: Event): void => this.chooseTag(event, discriminator)}
       >
         ${repeat(
@@ -137,12 +141,18 @@ export class CofyUnionForm extends CofyFormField {
   }
   
   /**
-   * Whether *selected* is the only option there is, so the picker has nothing left to choose - shown
-   * disabled, but still shown, so the type is visible. Not while nothing is chosen yet, or there
-   * would be no way to choose it.
+   * The only branch this union offers, when exactly one is left - a family with one type installed,
+   * or all but one switched off for this community. With nothing to choose, no picker is shown and
+   * this branch counts as chosen, even for a value that doesn't carry its tag yet.
    */
-  private onlyChoice(options: readonly string[], selected: string | undefined): boolean {
-    return options.length === 1 && selected === options[0];
+  private soleBranch(discriminator: Discriminator | undefined, branches: readonly JsonSchema[]): JsonSchema | undefined {
+    if (discriminator !== undefined) {
+      // A tag whose branch nothing is valid against is not one to offer.
+      const options = Object.entries(discriminator.mapping).filter(([, ref]) => !isNever({ $ref: ref }, this.root));
+      const [sole] = options;
+      return options.length === 1 && sole !== undefined ? { $ref: sole[1] } : undefined;
+    }
+    return branches.length === 1 ? branches[0] : undefined;
   }
 
   private optionValue(branch: JsonSchema, index: number): string {
@@ -162,7 +172,6 @@ export class CofyUnionForm extends CofyFormField {
         .value=${selected ?? ""}
         lang=${this.i18n?.resolvedLanguage ?? "en"}
         ?required=${this.required}
-        ?disabled=${this.onlyChoice(options, selected)}
         @change=${(event: Event): void => this.chooseBranch(event, branches)}
       >
         ${repeat(
