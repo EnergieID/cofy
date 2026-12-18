@@ -193,3 +193,18 @@ def test_a_stored_resource_of_the_same_name_wins_over_the_offered_one(client: Te
     assert r.status_code == 200
     assert r.json()["value"]["type"] == "entsoe_day_ahead"
     assert client.delete(f"{RESOURCES}/demo-balance").status_code == 204
+
+
+def test_a_second_integration_of_a_type_offers_its_resources_under_its_own_name(
+    client: TestClient, demo_outputs, tmp_data: Path
+):
+    config = stored(tmp_data)
+    config["integrations"].append({"type": "demo", "name": "second"})
+    (tmp_data / "test.yaml").write_text(yaml.safe_dump(config))
+
+    r = client.get(RESOURCES)
+
+    assert r.status_code == 200
+    assert [resource["name"] for resource in r.json()] == ["day_ahead", "unused", "demo-balance", "second-demo-balance"]
+    second = r.json()[3]
+    assert second["value"]["integration"] == {"type": "integration", "name": "second"}

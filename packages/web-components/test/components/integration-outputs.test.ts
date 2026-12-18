@@ -209,6 +209,22 @@ describe("cofy-integration-outputs", () => {
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, false]);
   });
 
+  it("scopes the module and resource names to a second integration of the same type", async () => {
+    const requests: Request[] = [];
+    const second = [{ type: "evo", name: "evo-2", credentials: {}, setup: { versions: [] } }];
+    const element = await mount(store(requests, second, []), "evo-2");
+
+    await flip(element, "forecast-volumes", true);
+
+    const created = requests.find((request) => request.method === "POST");
+    expect(created?.body).toEqual({
+      type: "timeseries",
+      name: "evo-2-forecast-volumes",
+      source: { type: "resource", name: "evo-2-forecast-volumes" },
+    });
+    expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, true]);
+  });
+
   it("disables the outputs while the integration has no setup, instead of serving modules that would fail", async () => {
     const element = await mount(store([], integrationsWithoutSetup, []));
 

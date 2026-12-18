@@ -6,12 +6,14 @@ from pydantic import ValidationError
 from cofy.api import (
     CofyAPI,
     IntegrationRef,
+    OfferedResource,
     Output,
     finalize,
     integration_of,
     offered_resources,
     outputs_of,
     register_outputs,
+    register_resources,
 )
 from cofy.api.cofy_api import CofyAPISettings
 from cofy.integrations.demo import DemoIntegration, DemoMembersSource
@@ -166,6 +168,58 @@ def test_a_stored_resource_wins_over_an_offered_one_of_the_same_name():
         )
 
         assert cofy.modules[0].source.list() == []
+    finally:
+        register_outputs("demo", [])
+
+
+def test_offered_resource_names_are_scoped_to_each_integration_instance():
+    """A second integration of a type with outputs offers its resources under its own name, and references to
+    them inside the others' values are scoped the same way, so the two don't collide."""
+    finalize()
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    register_resources(
+        "demo",
+        [
+            OfferedResource(
+                name="prices",
+                value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+            ),
+            OfferedResource(name="raw", value={"type": "demo_energy_balance"}),
+        ],
+    )
+    try:
+        settings = CofyAPISettings.model_validate(config([], [{"type": "demo"}, {"type": "demo", "name": "second"}]))
+        offered = {resource.name: resource for resource in offered_resources(settings.integrations)}
+
+        assert sorted(offered) == ["members", "prices", "raw", "second-members", "second-prices", "second-raw"]
+        assert offered["members"].value.integration.name == "demo"
+        assert offered["second-members"].value.integration.name == "second"
+        assert offered["prices"].value.sources[0].name == "raw"
+        assert offered["second-prices"].value.sources[0].name == "second-raw"
+    finally:
+        register_outputs("demo", [])
+        register_resources("demo", [])
+
+
+def test_two_integrations_of_a_type_with_outputs_can_both_be_served():
+    """Modules referencing each instance's offered resources don't trip the unique-name check - the original
+    'used more than once' failure when a second integration was created."""
+    finalize()
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        cofy = CofyAPI.create(
+            config(
+                [
+                    {"type": "members", "name": "a", "source": {"type": "resource", "name": "members"}},
+                    {"type": "members", "name": "b", "source": {"type": "resource", "name": "second-members"}},
+                ],
+                [{"type": "demo"}, {"type": "demo", "name": "second"}],
+            )
+        )
+
+        first, second = cofy.modules
+        assert isinstance(first.source, DemoMembersSource) and isinstance(second.source, DemoMembersSource)
+        assert first.source is not second.source
     finally:
         register_outputs("demo", [])
 

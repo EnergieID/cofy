@@ -8,6 +8,7 @@ schema that governs writes and keeps every `$ref` local to the schema it appears
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Annotated, Any, get_args
 
 from cofy.api import (
@@ -19,6 +20,7 @@ from cofy.api import (
     inject_options,
     integration_of,
     outputs_of,
+    resources_of,
 )
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
@@ -93,6 +95,12 @@ def integration_outputs(integration: str) -> list[CatalogOutput]:
             raise ValueError(
                 f"Module type {output.module!r} does not serve source {source_type!r}, offered as output {output.name!r} of integration {integration!r}"
             )
+        offered = {resource.name for resource in resources_of(integration)}
+        for ref in _refs_in(output.source):
+            if ref not in offered:
+                raise ValueError(
+                    f"Integration {integration!r} offers output {output.name!r} referencing resource {ref!r}, which it doesn't offer"
+                )
         found.append(
             CatalogOutput(
                 name=output.name,
@@ -103,6 +111,18 @@ def integration_outputs(integration: str) -> list[CatalogOutput]:
             )
         )
     return found
+
+
+def _refs_in(value: Any) -> Iterator[str]:
+    """Every resource reference's name in *value*, at any depth."""
+    if isinstance(value, dict):
+        if value.get("type") == "resource" and isinstance(value.get("name"), str):
+            yield value["name"]
+        for item in value.values():
+            yield from _refs_in(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _refs_in(item)
 
 
 def _held_settings(type_name: Any) -> type[BaseSettingsModel] | None:

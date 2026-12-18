@@ -3,6 +3,7 @@ import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  integrationName,
   type CatalogOutput,
   type ModuleSettings,
   type ProblemError,
@@ -145,31 +146,45 @@ export class CofyIntegrationOutputs extends CofyElement {
     return !isRecord(integration["setup"]);
   }
 
+  /**
+   * The name the integration offers the output's resource under in this community: the output's own for the
+   * integration named after its type, prefixed with the integration's name for any other - the backend scopes
+   * offered names the same way, so several instances of one type don't collide.
+   */
+  private resourceName(output: CatalogOutput): string {
+    const integration = this.cofy.integrations.get(this.slug, this.name);
+    if (integration === undefined) return output.name;
+    const name = integrationName(integration);
+    return name === integration.type ? output.name : `${name}-${output.name}`;
+  }
+
   /** Whether a module of the output's type and name exists, serving the resource the integration offers by that name. */
   private active(output: CatalogOutput): boolean {
     const modules = this.cofy.modules.all(this.slug) ?? [];
+    const name = this.resourceName(output);
     return modules.some(
       (module) =>
         module.type === output.module &&
-        module.name === output.name &&
-        canonical(module["source"]) === canonical({ type: "resource", name: output.name }),
+        module.name === name &&
+        canonical(module["source"]) === canonical({ type: "resource", name }),
     );
   }
 
   /** Serve or stop serving one output: create its module referencing the offered resource, or delete it. */
   private async toggle(output: CatalogOutput, on: boolean): Promise<void> {
     this.error = null;
+    const name = this.resourceName(output);
     this.busy = new Set([...this.busy, output.name]);
     try {
       if (on) {
         const module = {
           type: output.module,
-          name: output.name,
-          source: { type: "resource", name: output.name },
+          name,
+          source: { type: "resource", name },
         } as ModuleSettings;
         await this.cofy.modules.create(this.slug, module);
       } else {
-        await this.cofy.modules.delete(this.slug, { type: output.module, name: output.name });
+        await this.cofy.modules.delete(this.slug, { type: output.module, name });
       }
     } catch (error) {
       this.error = error as ProblemError;

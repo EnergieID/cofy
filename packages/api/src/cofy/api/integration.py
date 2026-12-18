@@ -7,7 +7,7 @@ typed `IntegrationRef[<its settings>]`.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar, get_args
 
 from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
 from pydantic_core import core_schema
@@ -36,7 +36,17 @@ class Output(BaseModel):
     )
 
 
+class OfferedResource(BaseModel):
+    """A resource an integration offers ready-made, under `name`, holding `value` - a source, referred to the
+    integration where its type reads from one. References to other offered resources of the same integration
+    type, by their unscoped names, are scoped to the integration instance the same way."""
+
+    name: str = Field(pattern=NAME_PATTERN, description="What the resource is called.")
+    value: dict[str, Any] = Field(description="The resource's value: the source's settings, on top of its defaults.")
+
+
 _outputs: dict[str, tuple[Output, ...]] = {}
+_resources: dict[str, tuple[OfferedResource, ...]] = {}
 
 
 def register_outputs(integration: str, outputs: Sequence[Output]) -> None:
@@ -52,20 +62,72 @@ def outputs_of(integration: str) -> tuple[Output, ...]:
     return _outputs.get(integration, ())
 
 
+def register_resources(integration: str, resources: Sequence[OfferedResource]) -> None:
+    """Declare the ready-made resources the type of *integration* offers, by integration type - shared inputs its
+    outputs reference, such as one source of raw data. Called where the integration's sources are defined."""
+    _resources[integration] = tuple(resources)
+
+
+def resources_of(integration: str) -> tuple[OfferedResource, ...]:
+    """The ready-made resources the type of *integration* offers."""
+    return _resources.get(integration, ())
+
+
+def offered_resource_name(integration_name: str, integration_type: str, name: str) -> str:
+    """The name a resource an integration offers has in a community: the offered name itself for the integration
+    named after its type, and prefixed with the integration's name for any other, so several instances of one type
+    don't offer resources under the same name."""
+    return name if integration_name == integration_type else f"{integration_name}-{name}"
+
+
 def offered_resources(integrations: Sequence[Any]) -> list[Any]:
-    """The resources the integrations offer ready-made, as resource settings: one per output of each integration's
-    type, holding the output's source and referred to that integration, so modules can reference it instead of
-    configuring the source themselves. A stored resource of the same name wins."""
+    """The resources the integrations offer ready-made, as resource settings: one per output and per offered
+    resource of each integration's type, holding its value referred to that integration instance, so modules can
+    reference it instead of configuring the source themselves. A stored resource of the same name wins."""
     offered = []
     for integration in integrations:
-        for output in outputs_of(integration.type):
-            kind = _kind_holding(output.source.get("type"))
+        prefix = "" if integration.name == integration.type else f"{integration.name}-"
+        items = [(output.name, output.source) for output in outputs_of(integration.type)]
+        items += [(resource.name, resource.value) for resource in resources_of(integration.type)]
+        names = {name for name, _ in items}
+        for name, value in items:
+            kind = _kind_holding(value.get("type"))
             if kind is None:
                 continue
             settings = ResourceSettings.registry()[kind]
-            value = {**output.source, "integration": {"type": "integration", "name": integration.name}}
-            offered.append(settings.model_validate({"type": kind, "name": output.name, "value": value}))
+            scoped = _scope_refs(value, names, prefix)
+            held = _held_settings(settings, scoped.get("type"))
+            if held is not None and integration_of(held) == integration.type:
+                scoped = {**scoped, "integration": {"type": "integration", "name": integration.name}}
+            offered.append(settings.model_validate({"type": kind, "name": prefix + name, "value": scoped}))
     return offered
+
+
+def _held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type[BaseSettingsModel] | None:
+    """The settings class of *type_name* among what a resource kind holds - its `held_types` maps the name to the
+    class itself, or to a union of them when the kind holds a family."""
+    held = kind_settings.held_types().get(type_name)
+    candidates = (held, *(get_args(held) if held is not None else ()))
+    for candidate in candidates:
+        if (
+            isinstance(candidate, type)
+            and issubclass(candidate, BaseSettingsModel)
+            and candidate.model_fields.get("type") is not None
+            and candidate.model_fields["type"].default == type_name
+        ):
+            return candidate
+    return None
+
+
+def _scope_refs(value: Any, offered_names: set[str], prefix: str) -> Any:
+    """*value* with every reference to an offered resource of the same names prefixed with *prefix*."""
+    if isinstance(value, dict):
+        if value.get("type") == "resource" and value.get("name") in offered_names:
+            return {**value, "name": prefix + value["name"]}
+        return {key: _scope_refs(item, offered_names, prefix) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scope_refs(item, offered_names, prefix) for item in value]
+    return value
 
 
 def _kind_holding(type_name: Any) -> str | None:
