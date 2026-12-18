@@ -3,11 +3,9 @@ import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
-  integrationName,
   type CatalogOutput,
   type ModuleSettings,
   type ProblemError,
-  type Referable,
 } from "@cofy/frontend-sdk";
 
 import "@awesome.me/webawesome/dist/components/skeleton/skeleton.js";
@@ -19,15 +17,13 @@ import { utilityStyles } from "../../theme/utility-styles.js";
 import "../cofy-problem-details.js";
 import "../layout/cofy-heading.js";
 import "../allowed/cofy-type-label.js";
-import { heldTypesOf } from "../form/schema/held.js";
 import { isRecord } from "../form/schema/ref.js";
-import { referableOf } from "../form/schema/referable.js";
 import { titleCase } from "../form/schema/summary.js";
 
 /**
- * The ready-made modules one integration offers, a switch each: on, the module is created serving the output's
- * source; off, that module is deleted. A switch is on where a module of the output's type and name exists, serving
- * exactly that source.
+ * The ready-made modules one integration offers, a switch each: on, a module of the output's type and name exists,
+ * serving the resource the integration offers under that name; off, it doesn't. The switch in the heading serves
+ * or stops serving all of them at once.
  */
 @customElement("cofy-integration-outputs")
 export class CofyIntegrationOutputs extends CofyElement {
@@ -52,6 +48,11 @@ export class CofyIntegrationOutputs extends CofyElement {
         gap: var(--wa-space-l);
         padding: var(--wa-space-s) 0;
       }
+      span.serve-all {
+        display: flex;
+        align-items: center;
+        gap: var(--wa-space-s);
+      }
     `,
   ];
 
@@ -70,6 +71,19 @@ export class CofyIntegrationOutputs extends CofyElement {
         <cofy-heading>
           <span slot="title">${this.t("integrationOutputs.title")}</span>
           <span slot="description">${this.t("integrationOutputs.description")}</span>
+          ${outputs === undefined || outputs.length === 0
+            ? nothing
+            : html`<span slot="actions" class="serve-all">
+                <span class="wa-body-s wa-color-text-quiet">${this.t("integrationOutputs.serveAll")}</span>
+                <wa-switch
+                  aria-label=${this.t("integrationOutputs.serveAll")}
+                  .checked=${live(outputs.length > 0 && outputs.every((output) => this.active(output)))}
+                  ?disabled=${this.needsSetup() || this.busy.size > 0 || !this.may()}
+                  @change=${(event: Event): void => {
+                    void this.toggleAll((event.target as HTMLElement & { checked: boolean }).checked);
+                  }}
+                ></wa-switch>
+              </span>`}
         </cofy-heading>
         ${this.error === null ? nothing : html`<cofy-problem-details .problem=${this.error}></cofy-problem-details>`}
         ${outputs === undefined
@@ -83,16 +97,16 @@ export class CofyIntegrationOutputs extends CofyElement {
 
   private row(output: CatalogOutput): TemplateResult {
     const active = this.active(output);
-    const blocked = this.blocked(output);
+    const blocked = this.needsSetup();
     return html`<li data-key=${output.name}>
       <cofy-type-label
         type=${output.name}
-        description=${output.description + (blocked === null ? "" : ` ${blocked}`)}
+        description=${output.description + (blocked ? ` ${this.t("integrationOutputs.needsSetup")}` : "")}
       ></cofy-type-label>
       <wa-switch
         aria-label=${this.t("integrationOutputs.switch", { name: titleCase(output.name) })}
         .checked=${live(active)}
-        ?disabled=${blocked !== null || this.busy.has(output.name) || !this.may()}
+        ?disabled=${blocked || this.busy.has(output.name) || !this.may()}
         @change=${(event: Event): void => {
           void this.toggle(output, (event.target as HTMLElement & { checked: boolean }).checked);
         }}
@@ -118,75 +132,41 @@ export class CofyIntegrationOutputs extends CofyElement {
   }
 
   /**
-   * The source a module of this output serves: the output's own, with the integration this page's one referred to,
-   * and every field defaulting to a resource reference linked to the one fitting resource, by name - an empty
-   * reference left in would resolve to whatever resource exists by the time the community is built.
+   * Whether the integration has no `setup` yet: its type's schema has one, but this integration doesn't. Its
+   * outputs read the setup through the offered resources, so there is nothing to serve until it is configured.
    */
-  private sourceOf(output: CatalogOutput): Record<string, unknown> {
-    const source: Record<string, unknown> = { ...output.source };
-    if (output.integration !== null && output.integration !== undefined) {
-      const integration = this.cofy.integrations.get(this.slug, this.name);
-      if (integration !== undefined) source["integration"] = { type: "integration", name: integrationName(integration) };
-    }
-    for (const [field, referable] of this.referableFields(output)) {
-      const fitting = this.cofy.resources.fitting(this.slug, referable);
-      if (fitting.length === 1) source[field] = { type: "resource", name: fitting[0]!.name };
-    }
-    return source;
+  private needsSetup(): boolean {
+    const { cofy, slug, name } = this;
+    if (cofy === undefined || slug === "" || name === "") return false;
+    const integration = cofy.integrations.get(slug, name);
+    const entry = cofy.integrationCatalog.all(slug)?.find((candidate) => candidate.type === integration?.type);
+    const properties = isRecord(entry?.schema) ? entry.schema["properties"] : undefined;
+    if (integration === undefined || !isRecord(properties) || !("setup" in properties)) return false;
+    return !isRecord(integration["setup"]);
   }
 
-  /**
-   * Why an output can't be switched on now: a field it needs a resource for has none to pick, or several.
-   * `null` when it can.
-   */
-  private blocked(output: CatalogOutput): string | null {
-    for (const [, referable] of this.referableFields(output)) {
-      const count = this.cofy.resources.fitting(this.slug, referable).length;
-      if (count === 0) return this.t("integrationOutputs.needsResource", { kind: referable.kind });
-      if (count > 1) return this.t("integrationOutputs.ambiguous", { kind: referable.kind });
-    }
-    return null;
-  }
-
-  /** The source schema's fields that default to a reference to a resource, as `{field: what it accepts}`. */
-  private referableFields(output: CatalogOutput): [string, Referable][] {
-    const schema = this.sourceSchema(output);
-    const properties = isRecord(schema) ? schema["properties"] : undefined;
-    if (!isRecord(properties)) return [];
-    return Object.entries(properties).flatMap(([field, property]) => {
-      if (!isRecord(property)) return [];
-      const referable = referableOf(property);
-      const fallback = property["default"];
-      // Only a field whose default is the empty resource reference - the one that would otherwise resolve on its own.
-      if (referable === undefined || !isRecord(fallback) || fallback["type"] !== "resource") return [];
-      return [[field, referable] as [string, Referable]];
-    });
-  }
-
-  /** The schema of the output's source type, from the source kind's catalog entry. */
-  private sourceSchema(output: CatalogOutput): unknown {
-    const sourceType = isRecord(output.source) ? output.source["type"] : undefined;
-    const kind = this.cofy.resourceCatalog.all(this.slug)?.find((entry) => entry.type === "source");
-    if (kind === undefined || typeof sourceType !== "string") return undefined;
-    return heldTypesOf(kind).find((held) => held.type === sourceType)?.schema;
-  }
-
-  /** Whether a module of the output's type and name exists, serving exactly the output's source. */
+  /** Whether a module of the output's type and name exists, serving the resource the integration offers by that name. */
   private active(output: CatalogOutput): boolean {
     const modules = this.cofy.modules.all(this.slug) ?? [];
-    const expected = canonical(this.sourceOf(output));
     return modules.some(
       (module) =>
-        module.type === output.module && module.name === output.name && canonical(module["source"]) === expected,
+        module.type === output.module &&
+        module.name === output.name &&
+        canonical(module["source"]) === canonical({ type: "resource", name: output.name }),
     );
   }
 
+  /** Serve or stop serving one output: create its module referencing the offered resource, or delete it. */
   private async toggle(output: CatalogOutput, on: boolean): Promise<void> {
     this.error = null;
     this.busy = new Set([...this.busy, output.name]);
     try {
       if (on) {
-        const module = { type: output.module, name: output.name, source: this.sourceOf(output) } as ModuleSettings;
+        const module = {
+          type: output.module,
+          name: output.name,
+          source: { type: "resource", name: output.name },
+        } as ModuleSettings;
         await this.cofy.modules.create(this.slug, module);
       } else {
         await this.cofy.modules.delete(this.slug, { type: output.module, name: output.name });
@@ -195,6 +175,19 @@ export class CofyIntegrationOutputs extends CofyElement {
       this.error = error as ProblemError;
     } finally {
       this.busy = new Set([...this.busy].filter((name) => name !== output.name));
+    }
+  }
+
+  /** Serve or stop serving every output at once. */
+  private async toggleAll(on: boolean): Promise<void> {
+    const outputs = this.outputs() ?? [];
+    this.busy = new Set(outputs.map((output) => output.name));
+    try {
+      for (const output of outputs) {
+        if (this.active(output) !== on) await this.toggle(output, on);
+      }
+    } finally {
+      this.busy = new Set();
     }
   }
 }

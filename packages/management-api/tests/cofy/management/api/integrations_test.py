@@ -152,6 +152,23 @@ def test_an_integration_read_from_cant_be_deleted(client: TestClient):
     assert client.delete(f"{INTEGRATIONS}/demo").status_code == 204
 
 
+def test_an_integration_whose_offered_resource_a_module_serves_cant_be_deleted(client: TestClient, data: Path):
+    register_outputs("demo", [Output(name="demo-balance", module="timeseries", source={"type": "demo_energy_balance"})])
+    try:
+        config = yaml.safe_load((data / "test.yaml").read_text())
+        config["modules"].append(
+            {"type": "timeseries", "name": "demo-balance", "source": {"type": "resource", "name": "demo-balance"}}
+        )
+        (data / "test.yaml").write_text(yaml.safe_dump(config))
+
+        r = client.delete(f"{INTEGRATIONS}/demo")
+
+        assert r.status_code == 409
+        assert "demo-balance" in r.json()["detail"]
+    finally:
+        register_outputs("demo", [])
+
+
 # ── what the community can configure ──────────────────────────────────────
 
 

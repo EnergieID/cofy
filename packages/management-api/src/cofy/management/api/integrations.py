@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Annotated
 
-from cofy.api import IntegrationSettings, Secret, storing_secrets
+from cofy.api import IntegrationSettings, Secret, offered_resources, storing_secrets
 from cofy.api.references import iter_models
 from cofy.modules.discovery import discover_all_types
 from fastapi import Depends, Path
 
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
-from ..domain.in_use import check_unused
+from ..domain.in_use import check_unused, check_unused_offered
 from ..errors import ResourceNotFoundError
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
@@ -102,4 +102,10 @@ class IntegrationsRouter:
     def delete(self, slug: str, name: str) -> None:
         self.persistence.get(slug, name)
         check_unused("integration", name, self.modules.all(slug), self.resources.all(slug))
+        offered = [
+            resource
+            for resource in offered_resources(self.persistence.all(slug))
+            if getattr(getattr(resource.value, "integration", None), "name", None) == name
+        ]
+        check_unused_offered(name, offered, self.modules.all(slug))
         self.persistence.delete(slug, name)

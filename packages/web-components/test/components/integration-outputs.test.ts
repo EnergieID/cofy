@@ -26,54 +26,24 @@ const integrationCatalog: CatalogEntry[] = [
         integration: "evo",
       },
     ],
-    schema: {},
-  },
-];
-
-/** The source kind's catalog entry, with the schema of each held type under `$defs`. */
-const resourceCatalog: CatalogEntry[] = [
-  {
-    type: "source",
-    description: "A source",
     schema: {
       properties: {
-        value: {
-          oneOf: [{ $ref: "#/$defs/V" }],
-          discriminator: { propertyName: "type", mapping: { evo_volumes: "#/$defs/V" } },
-        },
-      },
-      $defs: {
-        V: {
-          type: "object",
-          description: "Volumes",
-          properties: {
-            type: { const: "evo_volumes" },
-            setup: {
-              "x-referable": { kind: "evo_setup" },
-              default: { type: "resource" },
-            },
-            integration: { "x-integration": { type: "evo" } },
-          },
-        },
+        type: { const: "evo" },
+        credentials: { type: "object" },
+        setup: { type: "object", description: "The connections and their tariffs" },
       },
     },
   },
-  { type: "evo_setup", description: "Who shares", schema: {} },
 ];
 
-const integrations = [{ type: "evo", credentials: {} }];
-
-const setup = { type: "evo_setup", name: "community", value: { versions: [] } };
+const integrationsWithSetup = [{ type: "evo", credentials: {}, setup: { versions: [] } }];
+const integrationsWithoutSetup = [{ type: "evo", credentials: {} }];
 
 const modules = [
   {
     type: "timeseries",
     name: "measured-volumes",
-    source: {
-      type: "evo_volumes",
-      setup: { type: "resource", name: "community" },
-      integration: { type: "integration", name: "evo" },
-    },
+    source: { type: "resource", name: "measured-volumes" },
   },
 ];
 
@@ -102,8 +72,13 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-/** A store whose API answers the catalogs, the integration, the resources, the modules and the session. */
-function store(requests: Request[], resources: unknown[], moduleWrites: { failCreate?: boolean } = {}): CofyStore {
+/** A store whose API answers the catalogs, the integrations, the modules and the session. */
+function store(
+  requests: Request[],
+  integrations: unknown[],
+  moduleList: unknown[],
+  moduleWrites: { failCreate?: boolean } = {},
+): CofyStore {
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const { method } = request;
@@ -111,11 +86,9 @@ function store(requests: Request[], resources: unknown[], moduleWrites: { failCr
     const body = method === "GET" || method === "DELETE" ? undefined : (await request.json() as unknown);
     requests.push({ method, path, body });
     if (path.endsWith("/catalog/integrations")) return json(integrationCatalog);
-    if (path.endsWith("/catalog/resources")) return json(resourceCatalog);
     if (path.endsWith("/integrations")) return json(integrations);
     if (path.endsWith("/auth/me")) return json(me);
-    if (path.endsWith("/resources")) return json(resources);
-    if (path.endsWith("/modules") && method === "GET") return json(modules);
+    if (path.endsWith("/modules") && method === "GET") return json(moduleList);
     if (path.endsWith("/modules") && method === "POST") {
       if (moduleWrites.failCreate) return json({ title: "Conflict", status: 409, detail: "already exists" }, 409);
       return json(body, 201);
@@ -147,10 +120,16 @@ async function settled(element: HTMLElement & { updateComplete: Promise<boolean>
   }
 }
 
+/** The switches of the output rows, in order. */
 function switches(element: CofyIntegrationOutputs): (HTMLElement & { checked: boolean; disabled: boolean })[] {
   return Array.from(
-    element.shadowRoot!.querySelectorAll<HTMLElement & { checked: boolean; disabled: boolean }>("wa-switch"),
+    element.shadowRoot!.querySelectorAll<HTMLElement & { checked: boolean; disabled: boolean }>("ul.rows wa-switch"),
   );
+}
+
+/** The switch in the heading, serving everything at once. */
+function serveAll(element: CofyIntegrationOutputs): (HTMLElement & { checked: boolean; disabled: boolean }) | null {
+  return element.shadowRoot!.querySelector("span[slot=actions] wa-switch");
 }
 
 /** Flip the switch of the output *name*. */
@@ -167,17 +146,18 @@ describe("cofy-integration-outputs", () => {
     document.body.replaceChildren();
   });
 
-  it("shows a switch per output, on where its module exists", async () => {
-    const element = await mount(store([], [setup]));
+  it("shows a switch per output, on where its module serving the offered resource exists", async () => {
+    const element = await mount(store([], integrationsWithSetup, modules));
 
     const rows = Array.from(element.shadowRoot!.querySelectorAll("li[data-key]"), (row) => row.getAttribute("data-key"));
     expect(rows).toEqual(["measured-volumes", "forecast-volumes"]);
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, false]);
+    expect(serveAll(element)?.checked).toBe(false);
   });
 
-  it("serves an output by creating its module, linked to the setup resource and the integration by name", async () => {
+  it("serves an output by creating its module referencing the offered resource", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests, [setup]));
+    const element = await mount(store(requests, integrationsWithSetup, modules));
 
     await flip(element, "forecast-volumes", true);
 
@@ -186,19 +166,15 @@ describe("cofy-integration-outputs", () => {
     expect(created?.body).toEqual({
       type: "timeseries",
       name: "forecast-volumes",
-      source: {
-        type: "evo_volumes",
-        volumes: { type: "evo_forecast" },
-        setup: { type: "resource", name: "community" },
-        integration: { type: "integration", name: "evo" },
-      },
+      source: { type: "resource", name: "forecast-volumes" },
     });
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, true]);
+    expect(serveAll(element)?.checked).toBe(true);
   });
 
   it("stops serving an output by deleting its module", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests, [setup]));
+    const element = await mount(store(requests, integrationsWithSetup, modules));
 
     await flip(element, "measured-volumes", false);
 
@@ -207,9 +183,25 @@ describe("cofy-integration-outputs", () => {
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, false]);
   });
 
+  it("serves everything at once with the switch in the heading", async () => {
+    const requests: Request[] = [];
+    const element = await mount(store(requests, integrationsWithSetup, modules));
+
+    const all = serveAll(element)!;
+    all.checked = true;
+    all.dispatchEvent(new Event("change"));
+    await settled(element);
+
+    const created = requests.filter((request) => request.method === "POST");
+    expect(created.map((request) => request.body)).toEqual([
+      { type: "timeseries", name: "forecast-volumes", source: { type: "resource", name: "forecast-volumes" } },
+    ]);
+    expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, true]);
+  });
+
   it("shows why the server refused, and leaves the switch as it was", async () => {
     const requests: Request[] = [];
-    const element = await mount(store(requests, [setup], { failCreate: true }));
+    const element = await mount(store(requests, integrationsWithSetup, modules, { failCreate: true }));
 
     await flip(element, "forecast-volumes", true);
 
@@ -217,13 +209,12 @@ describe("cofy-integration-outputs", () => {
     expect(switches(element).map((toggle) => toggle.checked)).toEqual([true, false]);
   });
 
-  it("disables an output that needs a resource the community doesn't have, instead of leaving an empty reference", async () => {
-    const element = await mount(store([], []));
+  it("disables the outputs while the integration has no setup, instead of serving modules that would fail", async () => {
+    const element = await mount(store([], integrationsWithoutSetup, []));
 
-    const row = element.shadowRoot!.querySelector("li[data-key=forecast-volumes]")!;
-    const label = row.querySelector<HTMLElement & { description: string }>("cofy-type-label")!;
-    expect(row.querySelector("wa-switch")!.disabled).toBe(true);
-    expect(label.description).toContain("evo_setup");
-    expect(switches(element).map((toggle) => toggle.checked)).toEqual([false, false]);
+    expect(switches(element).map((toggle) => toggle.disabled)).toEqual([true, true]);
+    expect(serveAll(element)?.disabled).toBe(true);
+    const label = element.shadowRoot!.querySelector("li[data-key=measured-volumes] cofy-type-label")!;
+    expect(label.getAttribute("description")).toContain("setup");
   });
 });

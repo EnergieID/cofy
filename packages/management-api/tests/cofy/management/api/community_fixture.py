@@ -70,7 +70,7 @@ def client_for(path: Path) -> TestClient:
     )
     allowed = allowed_in(path)
     app.include_router(ModulesRouter(modules, allowed).router)
-    app.include_router(ResourcesRouter(resources, modules, allowed).router)
+    app.include_router(ResourcesRouter(resources, modules, allowed, integrations=integrations).router)
     app.include_router(IntegrationsRouter(integrations, modules, resources, allowed, ENCRYPTION_KEY).router)
     include_catalogs(app, allowed, path)
     return TestClient(app, raise_server_exceptions=False)

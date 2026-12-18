@@ -8,7 +8,7 @@ from starlette.middleware.cors import CORSMiddleware
 from .docs_router import DocsRouter
 from .errors import EXCEPTION_HANDLERS
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
-from .integration import IntegrationSettings
+from .integration import IntegrationSettings, offered_resources
 from .module import Module, ModuleSettings
 from .references import check_references, resolving
 from .resource import ResourceSettings
@@ -50,11 +50,18 @@ class CofyAPISettings(BaseSettingsModel):
 
     @model_validator(mode="after")
     def _check_references(self):
-        check_references(self.resources, self.integrations, self.modules, self.auth)
+        check_references(self._all_resources(), self.integrations, self.modules, self.auth)
         return self
 
+    def _all_resources(self) -> list[Any]:
+        """The stored resources, plus the ones the community's integrations offer ready-made; a stored resource of
+        the same name wins over an offered one."""
+        stored = {resource.name for resource in self.resources}
+        offered = [resource for resource in offered_resources(self.integrations) if resource.name not in stored]
+        return [*self.resources, *offered]
+
     def convert(self) -> Any:
-        with resolving(self.resources, self.integrations):
+        with resolving(self._all_resources(), self.integrations):
             return super().convert()
 
 

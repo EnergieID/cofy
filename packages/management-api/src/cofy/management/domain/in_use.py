@@ -20,3 +20,17 @@ def check_unused(collection: str, name: str, modules: list[ModuleSettings], reso
 
 def _references(settings: Any, collection: str, name: str) -> bool:
     return any(ref.name == name for ref in references_in(settings, collection))
+
+
+def check_unused_offered(integration: str, offered: list[Any], modules: list[ModuleSettings]) -> None:
+    """Refuse to delete `integration` while a module references one of the resources it offers, by name."""
+    names = {resource.name for resource in offered}
+    users = [
+        f"module {module.type}:{module.name}"
+        for module in modules
+        if any(ref.name in names for ref in references_in(module, "resource"))
+    ]
+    if users:
+        raise ResourceInUseError(
+            f"Integration {integration!r} is still used through its offered resources by {', '.join(users)}"
+        )

@@ -315,8 +315,8 @@ integrationOutputs:
   title: Outputs
   description: The modules this integration offers ready-made. Switch one on to serve it, off to stop serving it.
   switch: "Serve {{name}} as a module"
-  needsResource: "Needs a {{kind}} first - create one under what it offers below."
-  ambiguous: "Several {{kind}} resources exist - name the one to use in the module's source."
+  serveAll: Serve everything
+  needsSetup: "Configure the setup on the integration first - its outputs read from it."
 
 integrationCreate:
   title: "Add a {{type}} integration"

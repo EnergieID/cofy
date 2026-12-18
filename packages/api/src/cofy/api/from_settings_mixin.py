@@ -142,9 +142,13 @@ def finalize(*, force: bool = False) -> None:
             for name, union in aliases.items():
                 setattr(module, name, union)
 
-        for settings in settings_models:
-            _reresolve_alias_fields(settings, aliases)
-            settings.model_rebuild(force=True)
+        # Two passes: a settings model's union field captures its members' schemas as they are when it is
+        # rebuilt, and the models are in registration order - a container like CofyAPISettings before the
+        # members it unions - so the second pass rebuilds the containers over the rebuilt members.
+        for _ in range(2):
+            for settings in settings_models:
+                _reresolve_alias_fields(settings, aliases)
+                settings.model_rebuild(force=True)
 
         _resolved_count = len(settings_models)
     finally:

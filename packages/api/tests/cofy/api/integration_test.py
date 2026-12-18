@@ -3,9 +3,18 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from cofy.api import CofyAPI, IntegrationRef, Output, finalize, integration_of, outputs_of, register_outputs
+from cofy.api import (
+    CofyAPI,
+    IntegrationRef,
+    Output,
+    finalize,
+    integration_of,
+    offered_resources,
+    outputs_of,
+    register_outputs,
+)
 from cofy.api.cofy_api import CofyAPISettings
-from cofy.integrations.demo import DemoIntegration
+from cofy.integrations.demo import DemoIntegration, DemoMembersSource
 from cofy.integrations.energy_cost import TariffResourceSettings
 from cofy.integrations.entsoe import EntsoeDayAheadTariffSourceSettings, EntsoeIntegrationSettings
 from cofy.modules.discovery import discover_installed_types
@@ -110,6 +119,55 @@ def test_ready_made_outputs_are_registered_per_integration_type():
     finally:
         register_outputs("demo", [])
     assert outputs_of("demo") == ()
+
+
+def test_an_integration_offers_its_outputs_as_ready_made_resources():
+    finalize()
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        settings = CofyAPISettings.model_validate(config([], [{"type": "demo"}]))
+        (offered,) = offered_resources(settings.integrations)
+
+        assert offered.type == "member_source"
+        assert offered.name == "members"
+        assert offered.value.type == "demo_members"
+        assert offered.value.integration.name == "demo"
+    finally:
+        register_outputs("demo", [])
+
+
+def test_a_module_can_serve_an_offered_resource_instead_of_a_configured_one():
+    finalize()
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        cofy = CofyAPI.create(
+            config(
+                [{"type": "members", "name": "members", "source": {"type": "resource", "name": "members"}}],
+                [{"type": "demo"}],
+            )
+        )
+
+        assert isinstance(cofy.modules[0].source, DemoMembersSource)
+        assert len(cofy.modules[0].source.list()) == 2  # the offered source's default members
+    finally:
+        register_outputs("demo", [])
+
+
+def test_a_stored_resource_wins_over_an_offered_one_of_the_same_name():
+    finalize()
+    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    try:
+        cofy = CofyAPI.create(
+            config(
+                [{"type": "members", "name": "members", "source": {"type": "resource", "name": "members"}}],
+                [{"type": "demo"}],
+                [{"type": "member_source", "name": "members", "value": {"type": "demo_members", "members": []}}],
+            )
+        )
+
+        assert cofy.modules[0].source.list() == []
+    finally:
+        register_outputs("demo", [])
 
 
 def test_what_is_left_unnamed_is_named_after_its_type():

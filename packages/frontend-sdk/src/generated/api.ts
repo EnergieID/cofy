@@ -2263,6 +2263,13 @@ export interface components {
             /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
             credentials: components["schemas"]["Secret"];
             /**
+             * Setup
+             * @description The community's connections and how they share what they produce, over time, with the tariffs of each dataset of the matched volumes.
+             */
+            setup?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Base Url
              * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
              * @default https://connection-usage-service-prd-730943142752.europe-west1.run.app

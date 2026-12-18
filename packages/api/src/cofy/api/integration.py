@@ -14,6 +14,7 @@ from pydantic_core import core_schema
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .references import Items, NamedRef, _a
+from .resource import ResourceSettings
 from .secret import NAME_PATTERN
 
 
@@ -49,6 +50,32 @@ def register_outputs(integration: str, outputs: Sequence[Output]) -> None:
 def outputs_of(integration: str) -> tuple[Output, ...]:
     """The ready-made modules the type of *integration* offers."""
     return _outputs.get(integration, ())
+
+
+def offered_resources(integrations: Sequence[Any]) -> list[Any]:
+    """The resources the integrations offer ready-made, as resource settings: one per output of each integration's
+    type, holding the output's source and referred to that integration, so modules can reference it instead of
+    configuring the source themselves. A stored resource of the same name wins."""
+    offered = []
+    for integration in integrations:
+        for output in outputs_of(integration.type):
+            kind = _kind_holding(output.source.get("type"))
+            if kind is None:
+                continue
+            settings = ResourceSettings.registry()[kind]
+            value = {**output.source, "integration": {"type": "integration", "name": integration.name}}
+            offered.append(settings.model_validate({"type": kind, "name": output.name, "value": value}))
+    return offered
+
+
+def _kind_holding(type_name: Any) -> str | None:
+    """The kind of resource holding a value of *type_name*, across every kind of resource."""
+    if not isinstance(type_name, str):
+        return None
+    for kind, settings in ResourceSettings.registry().items():
+        if type_name in settings.held_types():
+            return kind
+    return None
 
 
 class IntegrationSettings(BaseSettingsModel):

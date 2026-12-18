@@ -16,6 +16,7 @@ from .integration import (
     Output,
     integration_field,
     integration_of,
+    offered_resources,
     outputs_of,
     register_outputs,
 )
@@ -55,6 +56,7 @@ __all__ = [
     "Output",
     "integration_field",
     "integration_of",
+    "offered_resources",
     "outputs_of",
     "register_outputs",
     "schema_without",
