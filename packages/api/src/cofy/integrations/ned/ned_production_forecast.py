@@ -7,7 +7,7 @@ import polars as pl
 from isodate import strftime
 from pydantic import BaseModel, Field, model_validator
 
-from cofy.api import IntegrationRef, ValidationFailedError, integration_field
+from cofy.api import IntegrationRef, ValidationFailedError, aretry, integration_field
 from cofy.modules.timeseries import (
     Aggregation,
     CacheSettings,
@@ -166,11 +166,18 @@ class NedProductionForecastSource(NumericSource, settings=NedProductionForecastS
             "order[validfrom]": "asc",
             "itemsPerPage": PAGE_SIZE,
         }
+
+        async def fetch_page(page: int) -> httpx.Response:
+            response = await client.get("/utilizations", params={**params, "page": page})
+            response.raise_for_status()
+            return response
+
         records: list[dict] = []
         page = 1
         while True:
-            response = await client.get("/utilizations", params={**params, "page": page})
-            response.raise_for_status()
+            response = await aretry(
+                lambda page=page: fetch_page(page), what="NED /utilizations", retry_on=(httpx.HTTPError,)
+            )
             batch = response.json()
             records.extend(batch)
             if len(batch) < PAGE_SIZE:

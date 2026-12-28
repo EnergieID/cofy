@@ -9,7 +9,7 @@ from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.service_account import IDTokenCredentials
 
-from cofy.api import SourceUnauthorizedError
+from cofy.api import SourceUnauthorizedError, retry
 
 EVO_BASE_URL = "https://connection-usage-service-prd-730943142752.europe-west1.run.app"
 EVO_TARGET_AUDIENCE = "connection-usage"
@@ -56,14 +56,17 @@ class EvoClient:
             return self.credentials.token
 
     def _get(self, url: str, params: dict | None = None) -> dict:
-        response = requests.get(
-            url,
-            params=params,
-            headers={"Authorization": f"Bearer {self.token()}"},
-            timeout=EVO_TIMEOUT,
-        )
-        response.raise_for_status()
-        return response.json()
+        def fetch() -> dict:
+            response = requests.get(
+                url,
+                params=params,
+                headers={"Authorization": f"Bearer {self.token()}"},
+                timeout=EVO_TIMEOUT,
+            )
+            response.raise_for_status()
+            return response.json()
+
+        return retry(fetch, what=f"GET {url}", retry_on=(requests.RequestException,))
 
     def connection_data(self, ean: str, kind: str, start: dt.datetime, end: dt.datetime) -> list[dict]:
         """Every record of a connection's `kind` (e.g. forecasts) in [start, end), following all pages."""
