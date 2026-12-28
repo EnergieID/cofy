@@ -89,6 +89,12 @@ export const routes = {
     allows: may("read", "integrations"),
     menu: { group: "configuration", icon: "plug" },
   },
+  assets: {
+    path: "/communities/:slug/assets",
+    render: ({ slug }) => html`<cofy-assets-page .slug=${slug}></cofy-assets-page>`,
+    allows: may("read", "assets"),
+    menu: { group: "configuration", icon: "bolt" },
+  },
   sources: {
     path: "/communities/:slug/sources",
     render: ({ slug }) => html`<cofy-sources-page .slug=${slug}></cofy-sources-page>`,
@@ -139,6 +145,16 @@ export const routes = {
     path: "/communities/:slug/integrations/:name",
     render: ({ slug, name }) => html`<cofy-integration-page .slug=${slug} .name=${name}></cofy-integration-page>`,
     allows: may("read", "integrations"),
+  },
+  newAsset: {
+    path: "/communities/:slug/assets/new/:type",
+    render: ({ slug, type }) => html`<cofy-new-asset-page .slug=${slug} .type=${type}></cofy-new-asset-page>`,
+    allows: may("create", "assets"),
+  },
+  asset: {
+    path: "/communities/:slug/assets/:name",
+    render: ({ slug, name }) => html`<cofy-asset-page .slug=${slug} .name=${name}></cofy-asset-page>`,
+    allows: may("read", "assets"),
   },
   newSource: {
     path: "/communities/:slug/sources/new/:type",

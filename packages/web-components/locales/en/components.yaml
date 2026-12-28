@@ -198,6 +198,7 @@ form:
   secretNew: Enter it once; it is never shown again
   secretKept: Kept as it is; type a new one to replace it
   integrationType: Integration type
+  assetType: Asset type
   noIntegration: "No {{type}} integration yet"
   chooseType: Choose a type…
   viewAsYaml: View as YAML
@@ -319,3 +320,17 @@ integrationCreate:
 
 integrationEditor:
   renamed: An integration's name is how sources refer to it, and cannot be changed here.
+
+assetCards:
+  title: Assets
+  description: The installations dispatch can command, each defined once for strategies and reporting to refer to. Which types exist follows from the device integrations this community has.
+
+assetCreate:
+  title: "Add a {{type}} asset"
+  submit: Create asset
+  creating: Creating…
+  cancel: Cancel
+
+assetEditor:
+  renamed: An asset's name is its identity and cannot be changed here — create a new asset instead.
+  noFallback: "Nothing enforces this asset's fallback: only COFY's own connection can return it to its default. Without a recorded waiver the dispatcher will not command it."

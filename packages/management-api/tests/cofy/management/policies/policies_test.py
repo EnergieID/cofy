@@ -14,7 +14,14 @@ from ..access_fixture import identity, user
 
 RULES = ("all", "get", "create", "put", "delete")
 EVERYTHING = set(RULES)
-INSIDE_A_COMMUNITY = [Subject.modules, Subject.resources, Subject.integrations, Subject.tokens, Subject.grants]
+INSIDE_A_COMMUNITY = [
+    Subject.modules,
+    Subject.resources,
+    Subject.integrations,
+    Subject.assets,
+    Subject.tokens,
+    Subject.grants,
+]
 ALLOWED_TYPES = [Subject.allowed_types]
 
 
@@ -25,6 +32,7 @@ def users() -> dict[str, User]:
         "admin_of_a": user("ann", grants={"a": Role.community_admin}),
         "admin_of_b": user("bob", grants={"b": Role.community_admin}),
         "editor_of_a": user("eddie", grants={"a": Role.community_editor}),
+        "installer_of_a": user("ivy", grants={"a": Role.installer}),
         "nobody": User(identity("nobody"), None),
     }
 
@@ -71,11 +79,27 @@ def test_a_community_admin_may_see_but_not_set_the_allowed_types(subject: Subjec
     assert allowed(users["admin_of_a"], subject) == {"all", "get"}
 
 
-@pytest.mark.parametrize("subject", [Subject.modules, Subject.resources, Subject.integrations])
-def test_a_community_editor_may_do_anything_to_the_modules_resources_and_integrations_of_their_community(
+@pytest.mark.parametrize("subject", [Subject.modules, Subject.resources, Subject.integrations, Subject.assets])
+def test_a_community_editor_may_do_anything_to_what_is_configured_in_their_community(
     subject: Subject, users: dict[str, User]
 ):
     assert allowed(users["editor_of_a"], subject) == EVERYTHING
+
+
+def test_an_installer_may_do_anything_to_the_assets_of_their_community(users: dict[str, User]):
+    assert allowed(users["installer_of_a"], Subject.assets) == EVERYTHING
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [Subject.community, Subject.modules, Subject.resources, Subject.integrations, Subject.tokens, Subject.grants],
+)
+def test_an_installer_may_do_nothing_but_the_assets_of_their_community(subject: Subject, users: dict[str, User]):
+    assert allowed(users["installer_of_a"], subject) == set()
+
+
+def test_an_installer_may_do_nothing_in_another_community(users: dict[str, User]):
+    assert allowed(users["installer_of_a"], Subject.assets, "b") == set()
 
 
 @pytest.mark.parametrize("subject", [Subject.tokens, Subject.grants, *ALLOWED_TYPES])

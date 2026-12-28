@@ -1,3 +1,4 @@
+from .asset import Asset, AssetSettings
 from .cofy_api import CofyAPI
 from .docs_router import DocsRouter
 from .errors import (
@@ -37,6 +38,8 @@ from .version import __version__
 __all__ = [
     "CofyAPI",
     "DocsRouter",
+    "Asset",
+    "AssetSettings",
     "CofyError",
     "NotAuthenticatedError",
     "NotFoundError",

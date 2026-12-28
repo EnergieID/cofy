@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from cofy.management.api.integration_status import IntegrationStatusRouter
 from cofy.management.api.integrations import IntegrationsRouter
 from cofy.management.errors import EXCEPTION_HANDLERS
+from cofy.management.persitance.file.assets import FileAssetsPersistence
 from cofy.management.persitance.file.integrations import FileIntegrationsPersistence
 from cofy.management.persitance.file.modules import FileModulesPersistence
 from cofy.management.persitance.file.resources import FileResourcesPersistence
@@ -47,7 +48,11 @@ def client_for(data: Path, decryption_key: str | None = DECRYPTION_KEY) -> TestC
     integrations = FileIntegrationsPersistence(data)
     modules, resources = FileModulesPersistence(data), FileResourcesPersistence(data)
     allowed = allowed_in(data)
-    app.include_router(IntegrationsRouter(integrations, modules, resources, allowed, ENCRYPTION_KEY).router)
+    app.include_router(
+        IntegrationsRouter(
+            integrations, modules, resources, allowed, ENCRYPTION_KEY, FileAssetsPersistence(data)
+        ).router
+    )
     app.include_router(IntegrationStatusRouter(integrations, decryption_key).router)
     include_catalogs(app, allowed, data)
     return TestClient(app, raise_server_exceptions=False)

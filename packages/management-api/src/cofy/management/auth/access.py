@@ -28,6 +28,7 @@ class Subject(StrEnum):
     modules = "modules"
     resources = "resources"
     integrations = "integrations"
+    assets = "assets"
     tokens = "tokens"
     grants = "grants"
     managed_grants = "managed_grants"
@@ -53,6 +54,7 @@ class Role(StrEnum):
 
     community_admin = "community_admin"
     community_editor = "community_editor"
+    installer = "installer"
     integration = "integration"
 
 
@@ -70,11 +72,14 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     - _permissions(Subject.community, Action.create, Action.update, Action.delete)
     - _permissions(Subject.allowed_types, Action.create, Action.update, Action.delete)
     - _permissions(Subject.managed_grants, *Action),
-    # Seeing their community and changing what is configured in it: its modules, resources and integrations.
+    # Seeing their community and changing what is configured in it: its modules, resources, integrations and assets.
     Role.community_editor: _permissions(Subject.community, Action.read)
     | _permissions(Subject.modules, *Action)
     | _permissions(Subject.resources, *Action)
-    | _permissions(Subject.integrations, *Action),
+    | _permissions(Subject.integrations, *Action)
+    | _permissions(Subject.assets, *Action),
+    # Installing and servicing the community's devices: its assets, and nothing else.
+    Role.installer: _permissions(Subject.assets, *Action),
     # A program looking after a community it created for someone else: its tokens, and who has access to it - through
     # the grants it manages only.
     Role.integration: _permissions(Subject.community, Action.read, Action.delete)

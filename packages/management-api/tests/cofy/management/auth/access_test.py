@@ -91,15 +91,19 @@ def test_every_global_role_carries_permissions():
     assert set(GLOBAL_ROLE_PERMISSIONS) == set(GlobalRole)
 
 
-def test_a_community_editor_can_see_their_community_and_manage_its_modules_resources_and_integrations():
+def test_a_community_editor_can_see_their_community_and_manage_what_is_configured_in_it():
     assert ROLE_PERMISSIONS[Role.community_editor] == {
         Permission(action=Action.read, subject=Subject.community),
         *(
             Permission(action=action, subject=subject)
-            for subject in (Subject.modules, Subject.resources, Subject.integrations)
+            for subject in (Subject.modules, Subject.resources, Subject.integrations, Subject.assets)
             for action in Action
         ),
     }
+
+
+def test_an_installer_may_only_touch_the_assets():
+    assert ROLE_PERMISSIONS[Role.installer] == {Permission(action=action, subject=Subject.assets) for action in Action}
 
 
 def test_the_integration_role_looks_after_tokens_and_grants_but_not_the_configuration():
