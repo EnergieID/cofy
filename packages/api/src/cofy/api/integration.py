@@ -6,15 +6,16 @@ typed `IntegrationRef[<its settings>]`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar, get_args
+from collections.abc import Callable, Sequence
+from functools import partial
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
 from pydantic_core import core_schema
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .references import Items, NamedRef, _a
-from .resource import ResourceSettings
+from .resource import ResourceSettings, held_settings, kind_holding
 from .secret import NAME_PATTERN
 
 
@@ -98,58 +99,32 @@ def offered_resources(integrations: Sequence[Any]) -> list[Any]:
     reference it instead of configuring the source themselves. A stored resource of the same name wins."""
     offered = []
     for integration in integrations:
-        prefix = "" if integration.name == integration.type else f"{integration.name}-"
+        scope = partial(offered_resource_name, integration.name, integration.type)
         items = [(output.name, output.source) for output in outputs_of(integration.type)]
         items += [(resource.name, resource.value) for resource in resources_of(integration.type)]
         names = {name for name, _ in items}
         for name, value in items:
-            kind = _kind_holding(value.get("type"))
+            kind = kind_holding(value.get("type"))
             if kind is None:
                 continue
             settings = ResourceSettings.registry()[kind]
-            scoped = _scope_refs(value, names, prefix)
-            held = _held_settings(settings, scoped.get("type"))
+            scoped = _scope_refs(value, names, scope)
+            held = held_settings(settings, scoped.get("type"))
             if held is not None and integration_of(held) == integration.type:
                 scoped = {**scoped, "integration": {"type": "integration", "name": integration.name}}
-            offered.append(settings.model_validate({"type": kind, "name": prefix + name, "value": scoped}))
+            offered.append(settings.model_validate({"type": kind, "name": scope(name), "value": scoped}))
     return offered
 
 
-def _held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type[BaseSettingsModel] | None:
-    """The settings class of *type_name* among what a resource kind holds - its `held_types` maps the name to the
-    class itself, or to a union of them when the kind holds a family."""
-    held = kind_settings.held_types().get(type_name)
-    candidates = (held, *(get_args(held) if held is not None else ()))
-    for candidate in candidates:
-        if (
-            isinstance(candidate, type)
-            and issubclass(candidate, BaseSettingsModel)
-            and candidate.model_fields.get("type") is not None
-            and candidate.model_fields["type"].default == type_name
-        ):
-            return candidate
-    return None
-
-
-def _scope_refs(value: Any, offered_names: set[str], prefix: str) -> Any:
-    """*value* with every reference to an offered resource of the same names prefixed with *prefix*."""
+def _scope_refs(value: Any, offered_names: set[str], scope: Callable[[str], str]) -> Any:
+    """*value* with every reference to an offered resource of the same names renamed by *scope*."""
     if isinstance(value, dict):
         if value.get("type") == "resource" and value.get("name") in offered_names:
-            return {**value, "name": prefix + value["name"]}
-        return {key: _scope_refs(item, offered_names, prefix) for key, item in value.items()}
+            return {**value, "name": scope(value["name"])}
+        return {key: _scope_refs(item, offered_names, scope) for key, item in value.items()}
     if isinstance(value, list):
-        return [_scope_refs(item, offered_names, prefix) for item in value]
+        return [_scope_refs(item, offered_names, scope) for item in value]
     return value
-
-
-def _kind_holding(type_name: Any) -> str | None:
-    """The kind of resource holding a value of *type_name*, across every kind of resource."""
-    if not isinstance(type_name, str):
-        return None
-    for kind, settings in ResourceSettings.registry().items():
-        if type_name in settings.held_types():
-            return kind
-    return None
 
 
 class IntegrationSettings(BaseSettingsModel):

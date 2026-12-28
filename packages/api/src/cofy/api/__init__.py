@@ -28,7 +28,7 @@ from .integration import (
 from .json_schema import schema_without
 from .module import Module, ModuleSettings
 from .references import Referable, RefSettings
-from .resource import Resource, ResourceSettings
+from .resource import Resource, ResourceSettings, held_settings, held_settings_of, kind_holding
 from .retry import aretry, is_transient, retry
 from .secret import (
     DECRYPTION_KEY,
@@ -77,6 +77,9 @@ __all__ = [
     "RefSettings",
     "Resource",
     "ResourceSettings",
+    "held_settings",
+    "held_settings_of",
+    "kind_holding",
     "Option",
     "Select",
     "SelectContext",

@@ -18,6 +18,7 @@ from cofy.api import (
     OutputGroup,
     ResourceSettings,
     SelectContext,
+    held_settings_of,
     inject_options,
     integration_of,
     outputs_of,
@@ -85,7 +86,7 @@ def integration_outputs(integration: str) -> list[CatalogOutput]:
                 f"Integration {integration!r} offers output {output.name!r} served by unknown module type {output.module!r}"
             )
         source_type = output.source.get("type")
-        settings = _held_settings(source_type)
+        settings = held_settings_of(source_type)
         if settings is None:
             raise ValueError(
                 f"Integration {integration!r} offers output {output.name!r} with unknown source type {source_type!r}"
@@ -128,17 +129,6 @@ def _refs_in(value: Any) -> Iterator[str]:
     elif isinstance(value, list):
         for item in value:
             yield from _refs_in(item)
-
-
-def _held_settings(type_name: Any) -> type[BaseSettingsModel] | None:
-    """The settings class of the resource value of *type_name*, across every kind of resource."""
-    if not isinstance(type_name, str):
-        return None
-    for settings in ResourceSettings.registry().values():
-        held = settings.held_types()
-        if type_name in held and isinstance(held[type_name], type):
-            return held[type_name]
-    return None
 
 
 def _served_by(module_settings: type[BaseSettingsModel], source_settings: type[BaseSettingsModel]) -> bool:
