@@ -153,7 +153,9 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     component: CofySelectForm,
     kind: "input",
     // Ahead of the enum mapper: an injected select also carries an `enum`, but shows its options' labels.
-    matches: (node: JsonSchema): boolean => node["type"] === "string" && selectOptionsOf(node) !== undefined,
+    // Matches on the injected options alone, not on `type`: pydantic strips `type` from a dict key's
+    // `propertyNames` (where a select key lives), and `format: "select"` with options is unambiguous.
+    matches: (node: JsonSchema): boolean => selectOptionsOf(node) !== undefined,
     summarize: (value: unknown, node: JsonSchema): string | undefined => {
       const options = selectOptionsOf(node);
       return options === undefined ? undefined : selectLabelOf(options, value);

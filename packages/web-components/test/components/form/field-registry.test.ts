@@ -42,6 +42,15 @@ describe("defaultFieldRegistry", () => {
     expect(dispatch(schema)).toEqual({ tag: "cofy-select-form", schema });
   });
 
+  it("dispatches a select without a type, as a dict key's propertyNames comes out of pydantic", () => {
+    const schema = {
+      format: "select",
+      "x-options": [{ value: "shared.consumption.total", label: "Shared consumption total" }],
+      enum: ["shared.consumption.total"],
+    };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-select-form", schema });
+  });
+
   it("dispatches a select without options as a plain string, since nothing is provided to pick from", () => {
     expect(dispatch({ type: "string", format: "select" })?.tag).toBe("cofy-string-form");
   });

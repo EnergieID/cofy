@@ -6,8 +6,9 @@ import "../../../src/components/form/cofy-dict-form.js";
 import { i18nContext } from "../../../src/context.js";
 import { testI18n } from "../../support/i18n.js";
 
+// A dict key's propertyNames as pydantic emits it: no `type` (it pops it, the pattern moving to
+// patternProperties), just the select marker and the injected options.
 const KEY_SCHEMA: JsonSchema = {
-  type: "string",
   format: "select",
   "x-options": [
     { value: "supplier.consumption.total", label: "Supplier consumption — all assets" },
