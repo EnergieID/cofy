@@ -184,6 +184,7 @@ form:
   create: Create
   remove: Remove
   key: Key
+  keyInUse: "Key {{key}} is already in use — pick another one."
   choose: Choose
   type: Type
   moduleType: Module type

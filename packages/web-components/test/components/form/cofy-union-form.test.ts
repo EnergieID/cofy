@@ -134,6 +134,21 @@ describe("cofy-union-form with a type the community may not use", () => {
     expect(element.shadowRoot!.querySelector("wa-select")).toBeNull();
     expect(element.shadowRoot!.querySelector("cofy-any-form")).not.toBeNull();
   });
+
+  it("keeps a value tagged with the switched-off type on its own branch, shown as unavailable", async () => {
+    const element = await mountSingle(partlyGone, { type: "entsoe_day_ahead" });
+
+    // The sole branch may not be forced onto a value that contradicts it: the picker stays to
+    // choose a type the community may use,
+    expect(element.shadowRoot!.querySelector("wa-select")).not.toBeNull();
+    // and the value resolves to its own branch - one nothing is valid against.
+    const child = element.shadowRoot!.querySelector("cofy-any-form") as unknown as {
+      updateComplete: Promise<boolean>;
+      shadowRoot: ShadowRoot;
+    };
+    await child.updateComplete;
+    expect(child.shadowRoot.querySelector("cofy-never-form")).not.toBeNull();
+  });
 });
 
 /** A union told apart by a callable discriminator, like `energy_cost.Formula`: no `discriminator`, a `kind` const per branch. */

@@ -42,13 +42,17 @@ const PATTERN_DICT: JsonSchema = {
 };
 
 async function mount(schema: JsonSchema, value: unknown): Promise<HTMLElement> {
+  // The providers sit on a host above the element: an element doesn't consume its own provided context.
+  const host = document.createElement("div");
+  new ContextProvider(host, { context: i18nContext, initialValue: testI18n() });
+  document.body.append(host);
+
   const element = document.createElement("cofy-dict-form");
-  new ContextProvider(element, { context: i18nContext, initialValue: testI18n() });
   element.schema = schema;
   element.root = schema;
   element.pointer = "/tariffs";
   element.value = value;
-  document.body.append(element);
+  host.append(element);
   await element.updateComplete;
   await settle(element);
   return element;
@@ -128,7 +132,7 @@ describe("cofy-dict-form's key editor", () => {
     expect(changes).toEqual([{ pointer: "/tariffs", value: { "supplier.consumption.wind": { price: 1 } } }]);
   });
 
-  it("refuses to rename an entry onto a key another entry already has", async () => {
+  it("shows an error when a rename would collide with another entry's key, leaving the value unchanged", async () => {
     const element = await mount(SELECT_DICT, {
       "supplier.consumption.total": {},
       "supplier.consumption.wind": {},
@@ -144,8 +148,11 @@ describe("cofy-dict-form's key editor", () => {
         detail: { pointer: "/tariffs/supplier.consumption.total", value: "supplier.consumption.wind" },
       }),
     );
+    await (element as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
+    // No merge into one entry, but the invalid pick is shown as such, not silently snapped back.
     expect(changes).toEqual([]);
+    expect(element.shadowRoot!.querySelector(".key-error")?.textContent).toContain("supplier.consumption.wind");
   });
 
   it("adds a new entry under the first option not already a key", async () => {

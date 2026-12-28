@@ -50,7 +50,9 @@ import { fieldDescription, titleCase } from "./schema/summary.js";
  *
  * A union with exactly one branch left to offer - a family with one type installed, or all but one
  * switched off for this community - shows no picker at all: there is nothing to choose, so the sole
- * branch is taken as chosen, even for a value that doesn't carry its tag yet.
+ * branch is taken as chosen, even for a value that doesn't carry its tag yet. A value that does carry
+ * a tag mapping to another branch keeps its own resolution, so a type switched off shows as
+ * unavailable rather than as the sole branch's fields.
  */
 @customElement("cofy-union-form")
 export class CofyUnionForm extends CofyFormField {
@@ -74,9 +76,13 @@ export class CofyUnionForm extends CofyFormField {
 
     const discriminator = discriminatorOf(this.schema);
     const sole = this.soleBranch(discriminator, branches);
+    // The sole branch counts as chosen only while the value doesn't contradict it: a value carrying a
+    // tag that maps to another branch resolves to that branch instead (a switched-off type shows as
+    // unavailable), and the picker stays to choose another.
+    const taken = sole !== undefined && this.soleApplies(discriminator, sole) ? sole : undefined;
     const picker =
-      sole !== undefined ? nothing : discriminator ? this.renderDiscriminated(discriminator) : this.renderBareChoice(branches);
-    const branch = sole ?? this.resolveChosenBranch(discriminator, branches);
+      taken !== undefined ? nothing : discriminator ? this.renderDiscriminated(discriminator) : this.renderBareChoice(branches);
+    const branch = taken ?? this.resolveChosenBranch(discriminator, branches);
 
     const body = html`
       <div class="wa-stack">
@@ -153,6 +159,17 @@ export class CofyUnionForm extends CofyFormField {
       return options.length === 1 && sole !== undefined ? { $ref: sole[1] } : undefined;
     }
     return branches.length === 1 ? branches[0] : undefined;
+  }
+
+  /**
+   * Whether the sole branch may count as chosen for the current value: always without a discriminator,
+   * and with one only while the value carries no tag, or one mapping to this branch's own ref.
+   */
+  private soleApplies(discriminator: Discriminator | undefined, sole: JsonSchema): boolean {
+    if (discriminator === undefined) return true;
+    const tag = isRecord(this.value) ? this.value[discriminator.propertyName] : undefined;
+    if (typeof tag !== "string") return true;
+    return discriminator.mapping[tag] === (sole as { $ref?: string }).$ref;
   }
 
   private optionValue(branch: JsonSchema, index: number): string {

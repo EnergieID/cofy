@@ -78,6 +78,7 @@ availabilityDialog:
 form:
   notAvailable: "Geen geldige opties beschikbaar voor deze gemeenschap. Neem contact op met een systeembeheerder."
   savingBlocked: Opslaan geblokkeerd door fouten
+  keyInUse: "Sleutel {{key}} is al in gebruik — kies een andere."
 
 settings:
   theme:

@@ -1,5 +1,5 @@
 import { consume } from "@lit/context";
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 
@@ -52,6 +52,12 @@ export class CofyDictForm extends CofyFormField {
       :host {
         display: block;
       }
+
+      .key-error {
+        color: var(--wa-color-danger-on-quiet);
+        font-size: var(--wa-font-size-s);
+        margin: 0;
+      }
     `,
   ];
 
@@ -59,6 +65,11 @@ export class CofyDictForm extends CofyFormField {
   public fieldRegistry: FieldRegistry = defaultFieldRegistry;
 
   @state() private expandedKeys: ReadonlySet<string> = new Set();
+
+  /** A key pick that collided with another entry's key: the entry it was picked for, and the pick.
+   * The value is left unchanged - two entries can't share a key - but the pick stays on screen with
+   * an error, so it is clear the current selection is invalid rather than silently snapped back. */
+  @state() private keyError: { key: string; picked: string } | null = null;
 
   /** The schema of the dict's keys (`propertyNames`), when it has one beyond a bare string. */
   private get keySchema(): Record<string, unknown> | undefined {
@@ -116,6 +127,7 @@ export class CofyDictForm extends CofyFormField {
         </div>
         <div class="wa-stack">
           ${this.renderKeyEditor(key)}
+          ${this.renderKeyError(key)}
           <cofy-any-form
             .schema=${valueSchema}
             .root=${this.root}
@@ -172,6 +184,7 @@ export class CofyDictForm extends CofyFormField {
     const next = new Set(this.expandedKeys);
     next.delete(key);
     this.expandedKeys = next;
+    if (this.keyError?.key === key) this.keyError = null;
 
     this.dispatchEvent(
       new CustomEvent("field-change", { bubbles: true, composed: true, detail: { pointer: this.pointer, value } }),
@@ -209,17 +222,31 @@ export class CofyDictForm extends CofyFormField {
     ></cofy-any-form>`;
   }
 
+  /** The error for a key pick that collided with another entry's key, under that entry's key editor. */
+  private renderKeyError(key: string): TemplateResult | typeof nothing {
+    if (this.keyError?.key !== key) return nothing;
+    return html`<p class="key-error">${this.t("form.keyInUse", { key: this.keyError.picked })}</p>`;
+  }
+
   private renameKeyTo(oldKey: string, newValue: unknown): void {
     if (typeof newValue !== "string") return;
     const newKey = newValue;
-    if (newKey === oldKey) return;
+    if (newKey === oldKey) {
+      this.keyError = null;
+      return;
+    }
 
     const entries = isRecord(this.value) ? this.value : {};
-    // Never silently merge two entries into one - leave the rename unapplied until the reader
-    // picks a key that is not already someone else's. `in` would also match an inherited
-    // property name (`toString`, `constructor`, ...) that no entry here actually has, wrongly
-    // refusing a rename to any of them - `hasOwnProperty` only sees this object's own keys.
-    if (Object.hasOwn(entries, newKey)) return;
+    // Never silently merge two entries into one - leave the rename unapplied, but keep the pick on
+    // screen with an error, so it is clear the current selection is invalid rather than silently
+    // snapped back. `in` would also match an inherited property name (`toString`, `constructor`, ...)
+    // that no entry here actually has, wrongly refusing a rename to any of them - `hasOwnProperty`
+    // only sees this object's own keys.
+    if (Object.hasOwn(entries, newKey)) {
+      this.keyError = { key: oldKey, picked: newKey };
+      return;
+    }
+    this.keyError = null;
 
     const value = Object.fromEntries(Object.entries(entries).map(([k, v]) => [k === oldKey ? newKey : k, v]));
 
