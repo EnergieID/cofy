@@ -162,7 +162,22 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
         (
             [module("tariff", "prices", {"type": "resource"})],
             [],
-            "No resource of kind 'source' for a reference without a name to pick",
+            "No resource of kind 'source' holding one of demo_tariff, energy_cost, entsoe_day_ahead",
+        ),
+        (
+            [module("tariff", "prices", {"type": "resource"})],
+            [
+                {
+                    "type": "source",
+                    "name": "wind",
+                    "value": {
+                        "type": "energyid_dataset",
+                        "record_id": "r",
+                        "dataset": "energyProduction",
+                    },
+                }
+            ],
+            "No resource of kind 'source' holding one of demo_tariff, energy_cost, entsoe_day_ahead",
         ),
         (
             [module("tariff", "prices", {"type": "resource"})],
@@ -186,6 +201,7 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
         "duplicate_name",
         "cycle",
         "empty_without_any",
+        "empty_without_one_of_the_family",
         "empty_ambiguous",
         "empty_wrong_kind_only",
     ],
@@ -260,6 +276,29 @@ def test_an_empty_reference_picks_the_only_resource_of_the_kind_the_field_accept
     )
 
     assert module_named(cofy, "prices").source.cache is not None
+
+
+def test_an_empty_reference_picks_the_only_resource_holding_a_type_the_field_accepts():
+    """Of several resources of the kind, only the one holding a member of the field's family is picked."""
+    cofy = create(
+        config(
+            [module("tariff", "prices", {"type": "resource"})],
+            [
+                {
+                    "type": "source",
+                    "name": "wind",
+                    "value": {
+                        "type": "energyid_dataset",
+                        "record_id": "r",
+                        "dataset": "energyProduction",
+                    },
+                },
+                {"type": "source", "name": "day_ahead", "value": entsoe()},
+            ],
+        )
+    )
+
+    assert type(module_named(cofy, "prices").source).__name__ == "EntsoeDayAheadTariffSource"
 
 
 def test_an_empty_tariff_reference_picks_the_only_tariff_resource():
