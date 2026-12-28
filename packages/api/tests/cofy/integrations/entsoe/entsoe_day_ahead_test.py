@@ -1,5 +1,5 @@
 import datetime as dt
-from importlib import resources
+from importlib import import_module, resources
 from unittest.mock import MagicMock
 
 import narwhals as nw
@@ -9,8 +9,8 @@ import requests
 from entsoe.exceptions import NoMatchingDataError
 
 from cofy.api import SourceError, SourceUnauthorizedError
+from cofy.api.retry import DEFAULT_ATTEMPTS
 from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
-from cofy.integrations.entsoe.entsoe_day_ahead import ENTSOE_ATTEMPTS
 from cofy.modules.timeseries import Timeseries
 
 EXAMPLE_CSV_NAME = "entsoe_day_ahead_example.csv"
@@ -130,7 +130,7 @@ def http_error(status: int) -> requests.HTTPError:
 
 @pytest.mark.asyncio
 async def test_a_5xx_answer_is_retried(monkeypatch):
-    monkeypatch.setattr(f"{ENTSOE_MODULE}.ENTSOE_RETRY_DELAY", 0)  # no waiting in tests
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)  # no waiting in tests
     src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
     src.client = MagicMock()
     src.client.query_day_ahead_prices.side_effect = [http_error(599), example_series()]
@@ -168,11 +168,11 @@ async def test_no_matching_data_is_not_retried():
 
 @pytest.mark.asyncio
 async def test_giving_up_after_the_attempts_raises(monkeypatch):
-    monkeypatch.setattr(f"{ENTSOE_MODULE}.ENTSOE_RETRY_DELAY", 0)
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
     src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
     src.client = MagicMock()
     src.client.query_day_ahead_prices.side_effect = http_error(503)
 
     with pytest.raises(SourceError):
         await src.fetch_timeseries(dt.datetime(2026, 1, 21), dt.datetime(2026, 1, 22), dt.timedelta(minutes=15))
-    assert src.client.query_day_ahead_prices.call_count == ENTSOE_ATTEMPTS
+    assert src.client.query_day_ahead_prices.call_count == DEFAULT_ATTEMPTS

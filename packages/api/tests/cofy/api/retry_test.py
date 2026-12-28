@@ -1,6 +1,7 @@
 import pytest
 
 from cofy.api import aretry, is_transient, retry
+from cofy.api.retry import DEFAULT_ATTEMPTS
 
 
 class Transient(Exception):
@@ -118,17 +119,19 @@ async def test_aretry_raises_the_last_error_when_the_attempts_run_out():
         await aretry(func, what="test", attempts=2, retry_on=(Transient,), sleep=fake_sleep)
 
 
+class FakeResponse:
+    def __init__(self, status_code: int):
+        self.status_code = status_code
+
+
+class FakeHTTPError(Exception):
+    def __init__(self, status_code: int | None = None):
+        super().__init__("http error")
+        if status_code is not None:
+            self.response = FakeResponse(status_code)
+
+
 def test_is_transient():
-    class FakeResponse:
-        def __init__(self, status_code: int):
-            self.status_code = status_code
-
-    class FakeHTTPError(Exception):
-        def __init__(self, status_code: int | None = None):
-            super().__init__("http error")
-            if status_code is not None:
-                self.response = FakeResponse(status_code)
-
     assert is_transient(FakeHTTPError(503))
     assert is_transient(FakeHTTPError(599))
     assert is_transient(FakeHTTPError(429))
@@ -172,3 +175,30 @@ async def test_aretry_requires_at_least_one_attempt():
 
     with pytest.raises(ValueError, match="attempts"):
         await aretry(func, what="test", attempts=0)
+
+
+def test_the_defaults_retry_a_transient_error_three_times():
+    calls = []
+
+    def func():
+        calls.append(1)
+        if len(calls) < 3:
+            raise Transient("boom")
+        return "ok"
+
+    sleeps = []
+    assert retry(func, what="test", sleep=sleeps.append) == "ok"
+    assert len(calls) == DEFAULT_ATTEMPTS
+    assert len(sleeps) == DEFAULT_ATTEMPTS - 1
+
+
+def test_the_default_retry_if_vetoes_a_4xx_answer():
+    calls = []
+
+    def func():
+        calls.append(1)
+        raise FakeHTTPError(403)
+
+    with pytest.raises(FakeHTTPError):
+        retry(func, what="test", sleep=lambda _: None)
+    assert len(calls) == 1

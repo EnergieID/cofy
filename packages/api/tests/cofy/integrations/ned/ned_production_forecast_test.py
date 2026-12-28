@@ -1,5 +1,6 @@
 import datetime as dt
 from functools import partial
+from importlib import import_module
 from unittest.mock import patch
 
 import httpx
@@ -8,8 +9,8 @@ import pytest
 from pydantic import ValidationError
 
 from cofy.api import SourceError, SourceUnauthorizedError
+from cofy.api.retry import DEFAULT_ATTEMPTS
 from cofy.integrations.ned import NedInstallation, NedIntegration, NedProductionForecastSource
-from cofy.integrations.ned.ned_production_forecast import NED_ATTEMPTS
 from cofy.modules.directive import DirectiveModule, DirectiveSource
 from cofy.modules.timeseries import TimeseriesSource
 from tests.cofy.integrations_context import with_integrations
@@ -193,7 +194,7 @@ NED_MODULE = "cofy.integrations.ned.ned_production_forecast"
 
 @pytest.mark.asyncio
 async def test_a_5xx_answer_is_retried(monkeypatch):
-    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)  # no waiting in tests
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)  # no waiting in tests
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -213,7 +214,7 @@ async def test_a_5xx_answer_is_retried(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_transport_error_is_retried(monkeypatch):
-    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -249,7 +250,7 @@ async def test_a_4xx_answer_is_not_retried():
 
 @pytest.mark.asyncio
 async def test_giving_up_after_the_attempts_raises(monkeypatch):
-    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -261,4 +262,4 @@ async def test_giving_up_after_the_attempts_raises(monkeypatch):
             START, START + HOUR, HOUR
         )
 
-    assert len(requests) == NED_ATTEMPTS
+    assert len(requests) == DEFAULT_ATTEMPTS

@@ -9,7 +9,7 @@ from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.service_account import IDTokenCredentials
 
-from cofy.api import SourceUnauthorizedError, is_transient, retry
+from cofy.api import SourceUnauthorizedError, retry
 
 EVO_BASE_URL = "https://connection-usage-service-prd-730943142752.europe-west1.run.app"
 EVO_TARGET_AUDIENCE = "connection-usage"
@@ -17,9 +17,6 @@ EVO_TARGET_AUDIENCE = "connection-usage"
 EVO_TIMEOUT = 30
 # EvO's service times out on long ranges, so a range is requested in parts of at most this length
 EVO_MAX_RANGE = dt.timedelta(days=31)
-# a failed request is retried this many times, with a delay doubling from this many seconds
-EVO_ATTEMPTS = 3
-EVO_RETRY_DELAY = 2.0
 
 
 class EvoClient:
@@ -69,14 +66,7 @@ class EvoClient:
             response.raise_for_status()
             return response.json()
 
-        return retry(
-            fetch,
-            what=f"GET {url}",
-            attempts=EVO_ATTEMPTS,
-            base_delay=EVO_RETRY_DELAY,
-            retry_on=(requests.RequestException,),
-            retry_if=is_transient,
-        )
+        return retry(fetch, what=f"GET {url}", retry_on=(requests.RequestException,))
 
     def connection_data(self, ean: str, kind: str, start: dt.datetime, end: dt.datetime) -> list[dict]:
         """Every record of a connection's `kind` (e.g. forecasts) in [start, end), following all pages."""
