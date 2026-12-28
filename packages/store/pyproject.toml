@@ -1,0 +1,74 @@
+[project]
+name = "cofy-store"
+authors = [
+    { name="EnergyID", email = "info@energieid.be" },
+    { name="Jorg" }
+]
+version = "0.0.0"
+description = "Persistence for COFY: series with issue time, stored per community schema."
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.16.0",
+    "asyncpg>=0.30.0",
+    "narwhals>=2.22.0",
+    "sqlalchemy[asyncio]>=2.1.0",
+]
+
+[project.scripts]
+cofy-store-migrate = "cofy.store.cli:main"
+
+[project.urls]
+Source = "https://github.com/EnergieID/cofy"
+Changelog = "https://github.com/EnergieID/cofy/releases"
+
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[dependency-groups]
+dev = [
+    "poethepoet>=0.37.0",
+    "polars>=1.30.0",
+    "pytest-asyncio>=1.3.0",
+    "pytest-cov>=7.0.0",
+    "pytest>=9.0.2",
+    "ruff>=0.14.13",
+    "ty>=0.0.12",
+]
+
+[tool.poe.env]
+PYTHONPYCACHEPREFIX = ".pycache"
+
+[tool.poe.tasks]
+lint = "ruff check --fix"
+format = "ruff format"
+check = "ty check"
+test = "pytest --cov=cofy --cov-report=term-missing --import-mode=importlib tests"
+
+[tool.coverage.report]
+skip_covered = true
+
+[tool.coverage.run]
+source = ["cofy"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "UP",
+    "B",
+    "SIM",
+    "I",
+]
+ignore = [
+    "E501",
+]

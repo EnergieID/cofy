@@ -35,6 +35,44 @@ jobs:
           name: coverage-api
           path: cov-api.xml
 
+  store-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      COFY_STORE_TEST_DSN: postgresql+asyncpg://postgres:postgres@localhost:54329/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.21'
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --project packages/store --group dev
+      - name: Run store tests
+        run: uv run --project packages/store --directory packages/store poe test --cov-report=lcov:../../cov-store.info --cov-report=xml:../../cov-store.xml
+      - name: Code Coverage Annotation
+        uses: ggilder/codecoverage@v1
+        with:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          COVERAGE_FILE_PATH: "cov-store.info"
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-store
+          path: cov-store.xml
+
   management-tests:
     runs-on: ubuntu-latest
     steps:
@@ -89,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [api, management-api, runner]
+        package: [api, store, management-api, runner]
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
@@ -108,6 +146,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - api-tests
+      - store-tests
       - management-tests
       - runner-tests
     steps:
@@ -115,6 +154,10 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: coverage-api
+      - name: Download store coverage data
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-store
       - name: Download management coverage data
         uses: actions/download-artifact@v8
         with:
@@ -126,7 +169,7 @@ jobs:
       - name: Code Coverage Report
         uses: irongut/CodeCoverageSummary@v1.3.0
         with:
-          filename: cov-api.xml,cov-management.xml,cov-runner.xml
+          filename: cov-api.xml,cov-store.xml,cov-management.xml,cov-runner.xml
           badge: true
           hide_complexity: true
           hide_branch_rate: true

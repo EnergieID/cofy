@@ -8,10 +8,11 @@ WORKDIR /app
 # install git, to get git dependencies
 RUN apk add --no-cache git
 
-# `cofy-runner` depends on `cofy-api` through an editable local path, so both package sources
-# are needed before `uv sync` can resolve it - there is no dependency-only layer to cache
-# separately here.
+# `cofy-runner` depends on `cofy-api` through an editable local path, and `cofy-api` on
+# `cofy-store` the same way, so all three package sources are needed before `uv sync` can
+# resolve them - there is no dependency-only layer to cache separately here.
 COPY packages/api ./packages/api
+COPY packages/store ./packages/store
 COPY packages/runner ./packages/runner
 
 RUN uv sync --project packages/runner --frozen --no-dev \
