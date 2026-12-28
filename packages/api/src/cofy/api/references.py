@@ -44,6 +44,12 @@ class RefSettings(NamedRef):
             self._field.check(self, items)
 
 
+class AssetRef(NamedRef):
+    """A reference to a top-level asset, which e.g. a dispatch group commands."""
+
+    type: Literal["asset"] = "asset"
+
+
 def _is_ref(value: Any) -> bool:
     return isinstance(value, RefSettings) or (isinstance(value, dict) and value.get("type") == "resource")
 

@@ -4,12 +4,12 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from cofy.api import (
-    Asset,
     AssetSettings,
     CofyAPI,
     Integration,
     IntegrationRef,
     IntegrationSettings,
+    PowerLimitAsset,
     finalize,
     integration_field,
     integration_of,
@@ -40,7 +40,7 @@ class PowerLimitAssetSettings(AssetSettings):
     rated_kw: float | None = None
 
 
-class StubRelay(Asset, settings=PowerLimitAssetSettings):
+class StubRelay(PowerLimitAsset, settings=PowerLimitAssetSettings):
     """A test asset of the power-limit family."""
 
     def __init__(self, name, integration=None, fallback="device", fallback_waiver=None, rated_kw=None):
@@ -56,7 +56,7 @@ class StubCloudAssetSettings(AssetSettings):
     fallback: Fallback = "nowhere"
 
 
-class StubCloudAsset(Asset, settings=StubCloudAssetSettings):
+class StubCloudAsset(PowerLimitAsset, settings=StubCloudAssetSettings):
     """A test asset whose fallback is enforced nowhere."""
 
 
