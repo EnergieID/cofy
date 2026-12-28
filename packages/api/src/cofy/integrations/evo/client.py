@@ -9,7 +9,7 @@ from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.service_account import IDTokenCredentials
 
-from cofy.api import SourceUnauthorizedError
+from cofy.api import SourceUnauthorizedError, retry
 
 EVO_BASE_URL = "https://connection-usage-service-prd-730943142752.europe-west1.run.app"
 EVO_TARGET_AUDIENCE = "connection-usage"
@@ -17,6 +17,16 @@ EVO_TARGET_AUDIENCE = "connection-usage"
 EVO_TIMEOUT = 30
 # EvO's service times out on long ranges, so a range is requested in parts of at most this length
 EVO_MAX_RANGE = dt.timedelta(days=31)
+# a failed request is retried this many times, with a delay doubling from this many seconds
+EVO_ATTEMPTS = 3
+EVO_RETRY_DELAY = 2.0
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """A connection that failed or timed out, or a 5xx/429 answer; a 4xx won't get better by retrying."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        return exc.response.status_code >= 500 or exc.response.status_code == 429
+    return True
 
 
 class EvoClient:
@@ -56,14 +66,24 @@ class EvoClient:
             return self.credentials.token
 
     def _get(self, url: str, params: dict | None = None) -> dict:
-        response = requests.get(
-            url,
-            params=params,
-            headers={"Authorization": f"Bearer {self.token()}"},
-            timeout=EVO_TIMEOUT,
+        def fetch() -> dict:
+            response = requests.get(
+                url,
+                params=params,
+                headers={"Authorization": f"Bearer {self.token()}"},
+                timeout=EVO_TIMEOUT,
+            )
+            response.raise_for_status()
+            return response.json()
+
+        return retry(
+            fetch,
+            what=f"GET {url}",
+            attempts=EVO_ATTEMPTS,
+            base_delay=EVO_RETRY_DELAY,
+            retry_on=(requests.RequestException,),
+            retry_if=_is_transient,
         )
-        response.raise_for_status()
-        return response.json()
 
     def connection_data(self, ean: str, kind: str, start: dt.datetime, end: dt.datetime) -> list[dict]:
         """Every record of a connection's `kind` (e.g. forecasts) in [start, end), following all pages."""
