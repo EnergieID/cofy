@@ -116,6 +116,8 @@ class Resolver:
         }
         self._resolved: dict[tuple[str, str], Any] = {}
         self._resolving: list[tuple[str, str]] = []
+        self.resolved_integrations: list[Any] = []
+        """The integrations this build resolved, each once, however many references share it."""
 
     def resolve(self, ref: NamedRef) -> Any:
         key = (ref.type, ref.name)
@@ -124,9 +126,11 @@ class Resolver:
                 raise ValueError(f"{ref.type.capitalize()} {ref.name!r} references itself")
             self._resolving.append(key)
             try:
-                self._resolved[key] = self._items[ref.type][ref.name].resolve()
+                self._resolved[key] = value = self._items[ref.type][ref.name].resolve()
             finally:
                 self._resolving.pop()
+            if ref.type == "integration":
+                self.resolved_integrations.append(value)
         return self._resolved[key]
 
 
@@ -142,11 +146,12 @@ def current_resolver(what: str) -> Resolver:
 
 
 @contextmanager
-def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Generator[None]:
+def resolving(resources: Sequence[Any], integrations: Sequence[Any] = ()) -> Generator[Resolver]:
     """Resolve references to `resources` and `integrations` while the block builds a configuration."""
-    token = _resolver.set(Resolver(resources, integrations))
+    resolver = Resolver(resources, integrations)
+    token = _resolver.set(resolver)
     try:
-        yield
+        yield resolver
     finally:
         _resolver.reset(token)
 
