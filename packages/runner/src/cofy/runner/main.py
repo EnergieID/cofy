@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import isodate
+from cofy.api import community_token_key_from_env as _checked_community_token_key
 from cofy.modules.discovery import discover_all_types
 
 from .runner import CommunityRunner, log_communities
@@ -13,6 +14,7 @@ DIRECTORY_ENV_VAR = "COFY_RUNNER_DIRECTORY"
 COMMUNITIES_ENV_VAR = "COFY_RUNNER_COMMUNITIES"
 POLL_INTERVAL_ENV_VAR = "COFY_RUNNER_POLL_INTERVAL"
 DECRYPTION_KEY_ENV_VAR = "COFY_RUNNER_SECRETS_DECRYPTION_KEY"
+COMMUNITY_TOKEN_KEY_ENV_VAR = "COFY_RUNNER_COMMUNITY_TOKEN_KEY"
 
 
 def directory_from_env() -> Path:
@@ -48,6 +50,18 @@ def decryption_key_from_env() -> str | None:
     return os.environ.get(DECRYPTION_KEY_ENV_VAR) or None
 
 
+def community_token_key_from_env() -> str | None:
+    """The key the management API signs its short-lived community tokens with, if any; checked, so a typo fails at
+    startup instead of as unexplained 401s at the communities' APIs."""
+    configured = os.environ.get(COMMUNITY_TOKEN_KEY_ENV_VAR) or None
+    if configured is None:
+        return None
+    try:
+        return _checked_community_token_key(configured)
+    except ValueError as exc:
+        raise RuntimeError(f"{COMMUNITY_TOKEN_KEY_ENV_VAR} is not usable: {exc}") from exc
+
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s%(context)s: %(message)s%(trace)s")
 log_communities()
 setup_tracing()
@@ -55,4 +69,10 @@ setup_tracing()
 # Register every installed module, source and format type, so the settings can use any of them.
 discover_all_types()
 
-app = CommunityRunner(directory_from_env(), communities_from_env(), poll_interval_from_env(), decryption_key_from_env())
+app = CommunityRunner(
+    directory_from_env(),
+    communities_from_env(),
+    poll_interval_from_env(),
+    decryption_key_from_env(),
+    community_token_key_from_env(),
+)

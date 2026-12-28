@@ -157,6 +157,8 @@ grantDialog:
 roles:
   community_admin: Gemeenschapsbeheerder
   community_editor: Gemeenschapsredacteur
+  operator: Operator
+  installer: Installateur
 
 
 errors:

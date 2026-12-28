@@ -10,11 +10,12 @@ from urllib.parse import parse_qsl, urlencode
 from fastapi import Depends, Request
 from fastapi.security import APIKeyHeader, APIKeyQuery
 from opentelemetry import trace
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .community_tokens import COMMUNITY_TOKEN_KEY, COMMUNITY_TOKEN_SLUG, PREFIX, CommunityTokens
 from .errors import NotAuthenticatedError
-from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
+from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin, _resolve
 from .secret import NAME_PATTERN, SecretValue
 
 KEY_PREFIX = "cofy_"
@@ -88,6 +89,10 @@ class TokenAuthSettings(AuthSettings):
     type: Literal["token"] = "token"
     tokens: list[TokenInfo] = []
 
+    # From the validation context, so the deployment's community-tokens key and this community's slug never become
+    # part of the settings; with a key, the API takes the management API's short-lived community tokens too.
+    _community_tokens: CommunityTokens | None = PrivateAttr(default=None)
+
     @model_validator(mode="after")
     def _check_unique(self) -> Self:
         names = [token.name for token in self.tokens]
@@ -98,10 +103,26 @@ class TokenAuthSettings(AuthSettings):
             raise ValueError("Token keys must be unique")
         return self
 
+    @model_validator(mode="after")
+    def _capture_community_tokens(self, info: ValidationInfo) -> Self:
+        key = (info.context or {}).get(COMMUNITY_TOKEN_KEY)
+        slug = (info.context or {}).get(COMMUNITY_TOKEN_SLUG)
+        if key is not None:
+            if slug is None:
+                raise ValueError("Community tokens are accepted for a community only, but no slug was given")
+            self._community_tokens = CommunityTokens(key, slug)
+        return self
+
+    def convert(self) -> "TokenAuth":
+        fields = self.__class__.model_fields
+        kwargs = {name: _resolve(getattr(self, name)) for name in fields if name not in self._not_converted}
+        return self._model(**kwargs, community_tokens=self._community_tokens)
+
 
 class TokenAuth(Auth, settings=TokenAuthSettings):
-    def __init__(self, tokens: list[TokenInfo]):
+    def __init__(self, tokens: list[TokenInfo], community_tokens: CommunityTokens | None = None):
         self.tokens = {token.digest(): token for token in tokens}
+        self.community_tokens = community_tokens
 
     def verify(
         self,
@@ -128,6 +149,17 @@ class TokenAuth(Auth, settings=TokenAuthSettings):
                 raise NotAuthenticatedError("Invalid token format")
 
             raise NotAuthenticatedError("Missing token")
+
+        # A community token says so; its verification is from the deployment's key, not a lookup here.
+        if token.startswith(PREFIX):
+            if self.community_tokens is None:
+                raise NotAuthenticatedError("Invalid token")
+            claims = self.community_tokens.verify(token)
+            # The token itself is a live credential: the request keeps what it says, never what it is.
+            request.state.token = claims.sub
+            request.state.auth_info = {"scheme": "community-token", "subject": claims.sub, "role": claims.role}
+            request.state.community_token = claims
+            return
 
         # Looked up by hash, which an attacker can't steer, so the lookup's timing reveals nothing of the stored keys.
         token_info = self.tokens.get(hash_key(token))
