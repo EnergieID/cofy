@@ -169,6 +169,40 @@ def test_an_integration_whose_offered_resource_a_module_serves_cant_be_deleted(c
         register_outputs("demo", [])
 
 
+# ── integrations a saved settings graph references ─────────────────────────
+
+
+@pytest.fixture()
+def evo() -> None:
+    """The EvO integration, whose setup references tariffs - only installed with the private integrations."""
+    pytest.importorskip("cofy.cloud.integrations.evo")
+
+
+def test_an_integration_provides_the_ones_it_references_that_need_no_setup(client: TestClient, evo: None):
+    r = client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    assert r.status_code == 201
+    assert {integration["type"] for integration in client.get(INTEGRATIONS).json()} >= {"evo", "energy_cost"}
+
+
+def test_providing_an_integration_twice_gives_one(client: TestClient, evo: None):
+    client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+    client.put(f"{INTEGRATIONS}/evo", json={"type": "evo", "name": "evo", "credentials": {"value": "{}"}})
+
+    assert [i["type"] for i in client.get(INTEGRATIONS).json()].count("energy_cost") == 1
+
+
+def test_a_provided_integration_cant_be_deleted_while_it_is_referenced(client: TestClient, evo: None):
+    client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    r = client.delete(f"{INTEGRATIONS}/energy_cost")
+
+    assert r.status_code == 422
+    assert "evo" in r.json()["detail"]
+    assert client.delete(f"{INTEGRATIONS}/evo").status_code == 204
+    assert client.delete(f"{INTEGRATIONS}/energy_cost").status_code == 204
+
+
 # ── what the community can configure ──────────────────────────────────────
 
 

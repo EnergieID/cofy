@@ -13,6 +13,7 @@ from fastapi import Depends, Path
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
 from ..domain.in_use import check_unused, check_unused_offered
+from ..domain.requirements import provided_by_default, required_integrations
 from ..errors import ResourceNotFoundError
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
@@ -79,7 +80,9 @@ class IntegrationsRouter:
 
     def create(self, slug: str, payload: AnyIntegrationSettings) -> AnyIntegrationSettings:
         self.allowed.restrictions(slug).check(payload)
-        return self.persistence.create(slug, payload)
+        created = self.persistence.create(slug, payload)
+        self._provide_required(slug, type(payload))
+        return created
 
     def put(self, slug: str, name: str, payload: AnyIntegrationSettings) -> AnyIntegrationSettings:
         if payload.name != name:
@@ -88,7 +91,22 @@ class IntegrationsRouter:
         stored = self.persistence.get(slug, name)
         if stored.type != payload.type:
             raise ValueError(f"Integration {name!r} is {stored.type!r}; its type can't change")
-        return self.persistence.replace(slug, name, payload)
+        replaced = self.persistence.replace(slug, name, payload)
+        self._provide_required(slug, type(payload))
+        return replaced
+
+    def _provide_required(self, slug: str, settings: type[IntegrationSettings]) -> None:
+        """Create the integrations *settings* references that need no configuration and are missing.
+
+        One the community may not use is left out, and one that needs configuration of its own is left to the
+        person configuring the community - the catalog still leaves its types out for them to add it by hand.
+        """
+        restrictions = self.allowed.restrictions(slug)
+        disallowed = {type_.name for type_ in restrictions.disallowed if type_.group == "integration"}
+        present = {integration.type for integration in self.persistence.all(slug)}
+        for type_name in required_integrations(settings) - present - disallowed:
+            if provided_by_default(type_name):
+                self.persistence.create(slug, IntegrationSettings.registry()[type_name]())
 
     async def storing(self, slug: str, name: str | None = None) -> AsyncIterator[None]:
         """While the body is validated, store its secrets: values encrypted, and ids taken for the integration's own."""
@@ -100,7 +118,7 @@ class IntegrationsRouter:
             yield
 
     def delete(self, slug: str, name: str) -> None:
-        self.persistence.get(slug, name)
+        stored = self.persistence.get(slug, name)
         check_unused("integration", name, self.modules.all(slug), self.resources.all(slug))
         offered = [
             resource
@@ -108,4 +126,14 @@ class IntegrationsRouter:
             if getattr(getattr(resource.value, "integration", None), "name", None) == name
         ]
         check_unused_offered(name, offered, self.modules.all(slug))
+        for integration in self.persistence.all(slug):
+            if (
+                integration.name != name
+                and stored.type in required_integrations(type(integration))
+                and provided_by_default(stored.type)
+            ):
+                raise ValueError(
+                    f"Integration {name!r} provides what {integration.name!r} references and is created "
+                    f"automatically while it exists; delete {integration.name!r} first"
+                )
         self.persistence.delete(slug, name)
