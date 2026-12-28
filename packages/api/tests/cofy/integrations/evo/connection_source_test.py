@@ -2,6 +2,7 @@ import asyncio
 import datetime as dt
 import json
 import time
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,6 +11,7 @@ from google.auth.exceptions import RefreshError
 from pydantic import ValidationError
 
 from cofy.api import SourceError, SourceUnauthorizedError, ValidationFailedError
+from cofy.api.retry import DEFAULT_ATTEMPTS
 from cofy.integrations.evo import EvoAllocationSource, EvoForecastSource, EvoIntegration
 from cofy.integrations.evo.client import EVO_MAX_RANGE, EVO_TIMEOUT
 from cofy.modules.timeseries import TimeseriesSource
@@ -284,3 +286,50 @@ async def test_checking_the_integration_fetches_a_token(id_token):
 async def test_checking_an_integration_with_an_unreadable_key_raises():
     with pytest.raises(SourceUnauthorizedError):
         await EvoIntegration("not json").check()
+
+
+@pytest.mark.asyncio
+async def test_a_transient_error_is_retried(id_token, monkeypatch):
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)  # no waiting in tests
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
+
+    with patch(f"{CLIENT}.requests.get", side_effect=[response(503), response(200, LAST_PAGE)]) as get:
+        result = await source.fetch_timeseries(START, END, QUARTER)
+
+    assert get.call_count == 2
+    assert [row["timestamp"] for row in result.to_arr()] == [START + 2 * QUARTER]
+
+
+@pytest.mark.asyncio
+async def test_a_read_timeout_is_retried(id_token, monkeypatch):
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
+
+    with patch(
+        f"{CLIENT}.requests.get", side_effect=[requests.exceptions.ReadTimeout("timed out"), response(200, LAST_PAGE)]
+    ) as get:
+        result = await source.fetch_timeseries(START, END, QUARTER)
+
+    assert get.call_count == 2
+    assert len(result.to_arr()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_4xx_answer_is_not_retried(id_token):
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS))
+
+    with patch(f"{CLIENT}.requests.get", return_value=response(403)) as get, pytest.raises(SourceUnauthorizedError):
+        await source.fetch_timeseries(START, END, QUARTER)
+
+    assert get.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_giving_up_after_the_attempts_raises(id_token, monkeypatch):
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
+    source = EvoForecastSource(ean=EAN, integration=EvoIntegration(CREDENTIALS, BASE_URL))
+
+    with patch(f"{CLIENT}.requests.get", return_value=response(503)) as get, pytest.raises(SourceError):
+        await source.fetch_timeseries(START, END, QUARTER)
+
+    assert get.call_count == DEFAULT_ATTEMPTS

@@ -45,7 +45,9 @@ simultaneity = [
 entsoe = [
     "cofy-api[tariff]",
     "entsoe-py>=0.7.10",
-    "pandas>=2.2.0"
+    "pandas>=2.2.0",
+    # imported directly to retry the requests errors entsoe-py raises
+    "requests>=2.32.0"
 ]
 energy-cost = [
     "cofy-api[tariff]",

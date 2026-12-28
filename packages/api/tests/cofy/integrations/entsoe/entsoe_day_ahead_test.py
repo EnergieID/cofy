@@ -1,12 +1,15 @@
 import datetime as dt
-from importlib import resources
+from importlib import import_module, resources
 from unittest.mock import MagicMock
 
 import narwhals as nw
 import pandas as pd
 import pytest
+import requests
 from entsoe.exceptions import NoMatchingDataError
 
+from cofy.api import SourceError, SourceUnauthorizedError
+from cofy.api.retry import DEFAULT_ATTEMPTS
 from cofy.integrations.entsoe import EntsoeDayAheadTariffSource, EntsoeIntegration
 from cofy.modules.timeseries import Timeseries
 
@@ -110,3 +113,66 @@ async def test_returns_empty_when_no_data():
 
 def test_max_age():
     assert EntsoeDayAheadTariffSource(EntsoeIntegration("key")).max_age == dt.timedelta(hours=1)
+
+
+ENTSOE_MODULE = "cofy.integrations.entsoe.entsoe_day_ahead"
+
+
+def example_series() -> pd.Series:
+    return (
+        pd.read_csv(str(EXAMPLE_CSV_PATH), index_col=0, parse_dates=True).squeeze().rename(0)  # ty: ignore[missing-union-attribute, no-matching-overload]
+    )
+
+
+def http_error(status: int) -> requests.HTTPError:
+    return requests.HTTPError(response=MagicMock(status_code=status))
+
+
+@pytest.mark.asyncio
+async def test_a_5xx_answer_is_retried(monkeypatch):
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)  # no waiting in tests
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
+    src.client = MagicMock()
+    src.client.query_day_ahead_prices.side_effect = [http_error(599), example_series()]
+
+    start = dt.datetime(2026, 1, 21)
+    end = dt.datetime(2026, 1, 22)
+    result = await src.fetch_timeseries(start, end, dt.timedelta(minutes=15))
+
+    assert src.client.query_day_ahead_prices.call_count == 2
+    assert not result.frame.is_empty()
+
+
+@pytest.mark.asyncio
+async def test_a_4xx_answer_is_not_retried():
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
+    src.client = MagicMock()
+    src.client.query_day_ahead_prices.side_effect = http_error(401)
+
+    with pytest.raises(SourceUnauthorizedError):
+        await src.fetch_timeseries(dt.datetime(2026, 1, 21), dt.datetime(2026, 1, 22), dt.timedelta(minutes=15))
+    assert src.client.query_day_ahead_prices.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_no_matching_data_is_not_retried():
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
+    src.client = MagicMock()
+    src.client.query_day_ahead_prices.side_effect = NoMatchingDataError("No data")
+
+    result = await src.fetch_timeseries(dt.datetime(2026, 1, 21), dt.datetime(2026, 1, 22), dt.timedelta(minutes=15))
+
+    assert result.frame.is_empty()
+    assert src.client.query_day_ahead_prices.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_giving_up_after_the_attempts_raises(monkeypatch):
+    monkeypatch.setattr(import_module("cofy.api.retry"), "_backoff", lambda *args: 0.0)
+    src = EntsoeDayAheadTariffSource(EntsoeIntegration("key"), "BE")
+    src.client = MagicMock()
+    src.client.query_day_ahead_prices.side_effect = http_error(503)
+
+    with pytest.raises(SourceError):
+        await src.fetch_timeseries(dt.datetime(2026, 1, 21), dt.datetime(2026, 1, 22), dt.timedelta(minutes=15))
+    assert src.client.query_day_ahead_prices.call_count == DEFAULT_ATTEMPTS
