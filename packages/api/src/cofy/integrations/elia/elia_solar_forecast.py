@@ -138,7 +138,7 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
             if dataset == NEAR_REAL_TIME_DATASET
             else "datetime,mostrecentforecast,monitoredcapacity"
         )
-        return await self._export(
+        return await self.integration.export(
             client,
             dataset,
             where=f'{where} and datetime>="{start.isoformat()}" and datetime<"{end.isoformat()}"',
@@ -148,7 +148,7 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
 
     async def _fetch_capacity(self, client: httpx.AsyncClient) -> float:
         """The region's most recent monitored PV capacity, in MW."""
-        records = await self._export(
+        records = await self.integration.export(
             client,
             HISTORICAL_DATASET,
             where=f"{self._where()} and monitoredcapacity is not null",
@@ -159,12 +159,6 @@ class EliaSolarForecastSource(NumericSource, settings=EliaSolarForecastSourceSet
         if not records:
             raise SourceError(f"Elia Open Data has no monitored capacity for {self.region}")
         return records[0]["monitoredcapacity"]
-
-    @staticmethod
-    async def _export(client: httpx.AsyncClient, dataset: str, **params) -> list[dict]:
-        response = await client.get(f"/{dataset}/exports/json", params=params)
-        response.raise_for_status()
-        return response.json()
 
     def _build_frame(
         self, records: list[dict], start: dt.datetime, end: dt.datetime, resolution: ISODuration

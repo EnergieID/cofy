@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
 
 from pydantic import Field, GetJsonSchemaHandler, model_validator
 from pydantic_core import core_schema
+from starlette.types import ASGIApp
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .references import Items, NamedRef, _a
@@ -44,8 +45,10 @@ class IntegrationSettings(BaseSettingsModel):
         return data
 
     def resolve(self) -> Any:
-        """What a reference to this integration stands for: the integration, built."""
-        return self.convert()
+        """What a reference to this integration stands for: the integration, built, under this settings' name."""
+        integration = self.convert()
+        integration.name = self.name
+        return integration
 
 
 if TYPE_CHECKING:
@@ -55,6 +58,9 @@ if TYPE_CHECKING:
 
 class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True):
     """A connection to an outside system, with what everything reading from it shares, such as its credentials."""
+
+    name: str = ""
+    """The name this integration is configured under; set when it is resolved from settings."""
 
     async def check(self) -> bool:
         """Whether the outside system was checked: raise a `SourceError` when it can't be used with these settings, and
@@ -67,6 +73,15 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
 
     async def stop(self) -> None:
         """Release what start() opened; safe to run when it never started."""
+        return None
+
+    def routes(self) -> ASGIApp | None:
+        """The app to mount on the community API at `/ingest/<name>`, for what this integration receives, such as
+        pushed data; None when it adds no routes.
+
+        A mounted app does not run the API's auth: whatever it receives is this integration's to admit, so it must
+        check credentials itself.
+        """
         return None
 
 

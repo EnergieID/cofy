@@ -23,6 +23,9 @@ class DefaultMetadataType(BaseModel):
     end: dt.datetime | None = None
     format: str = "json"
     resolution: ISODuration | None = None
+    issued_at: dt.datetime | None = Field(
+        None, description="When this data was issued, as far as its source says: what it was known at."
+    )
     unit: str | None = Field(
         None, description="The unit of the values, when one unit fits them all; `columns` gives the unit of each."
     )

@@ -1,3 +1,4 @@
+import datetime as dt
 from datetime import timedelta
 from typing import Annotated
 
@@ -42,6 +43,12 @@ class Timeseries:
     def __init__(self, frame: nw.DataFrame, metadata: dict | None = None):
         self.frame = frame
         self.metadata = metadata or {}
+
+    @property
+    def issued_at(self) -> dt.datetime | None:
+        """When this data was issued, as its `metadata["issued_at"]`: the moment the values became known, such as a
+        forecast's publication. Sources that know it set it; without it, the data carries no issue time."""
+        return self.metadata.get("issued_at")
 
     def to_csv(self) -> str:
         return self.frame.write_csv()
