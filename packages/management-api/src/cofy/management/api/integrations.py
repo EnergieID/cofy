@@ -103,10 +103,20 @@ class IntegrationsRouter:
         """
         restrictions = self.allowed.restrictions(slug)
         disallowed = {type_.name for type_ in restrictions.disallowed if type_.group == "integration"}
-        present = {integration.type for integration in self.persistence.all(slug)}
+        stored = self.persistence.all(slug)
+        present = {integration.type for integration in stored}
         for type_name in required_integrations(settings) - present - disallowed:
-            if provided_by_default(type_name):
-                self.persistence.create(slug, IntegrationSettings.registry()[type_name]())
+            if not provided_by_default(type_name):
+                continue
+            # Created under its type's name, which a stored integration of another type may already hold.
+            conflict = next((integration for integration in stored if integration.name == type_name), None)
+            if conflict is not None:
+                raise ValueError(
+                    f"An integration of type {type_name!r} is created automatically for "
+                    f"{settings.model_fields['type'].default!r}, but that name is taken by an integration of type "
+                    f"{conflict.type!r}; rename that one first"
+                )
+            self.persistence.create(slug, IntegrationSettings.registry()[type_name]())
 
     async def storing(self, slug: str, name: str | None = None) -> AsyncIterator[None]:
         """While the body is validated, store its secrets: values encrypted, and ids taken for the integration's own."""

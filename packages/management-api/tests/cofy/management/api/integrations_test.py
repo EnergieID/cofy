@@ -192,6 +192,18 @@ def test_providing_an_integration_twice_gives_one(client: TestClient, evo: None)
     assert [i["type"] for i in client.get(INTEGRATIONS).json()].count("energy_cost") == 1
 
 
+def test_a_provided_integration_whose_name_is_taken_by_another_type_is_explained(client: TestClient, evo: None):
+    """The provided integration is created under its type's name; another type holding that name is
+    reported clearly, not as a bare duplicate-name conflict."""
+    client.post(INTEGRATIONS, json={"type": "demo", "name": "energy_cost"})
+
+    r = client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    assert r.status_code == 422
+    assert "'energy_cost'" in r.json()["detail"]
+    assert "rename that one first" in r.json()["detail"]
+
+
 def test_a_provided_integration_cant_be_deleted_while_it_is_referenced(client: TestClient, evo: None):
     client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
 
