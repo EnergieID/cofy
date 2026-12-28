@@ -24,20 +24,22 @@ def retry(
     """Call `func`, retrying with exponential backoff and jitter while it raises a retryable error.
 
     Only exceptions in `retry_on` are caught, and `retry_if` can veto a retry (a 4xx answer, say, won't get
-    better by trying again). The last error is raised once the attempts run out. `sleep` is injectable for tests.
+    better by trying again). When the attempts run out, the last error is raised as it was, without waiting
+    first. `sleep` is injectable for tests.
     """
-    for attempt in range(attempts):
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
+    attempt = 1
+    while True:
         try:
             return func()
         except retry_on as exc:
-            if retry_if is not None and not retry_if(exc):
+            if not _retryable(exc, retry_if, attempt, attempts):
                 raise
-            if attempt == attempts - 1:
-                raise
-            delay = _backoff(attempt, base_delay, max_delay)
-            LOGGER.warning("%s failed (attempt %d/%d), retrying in %.1fs: %s", what, attempt + 1, attempts, delay, exc)
+            delay = _backoff(attempt - 1, base_delay, max_delay)
+            LOGGER.warning("%s failed (attempt %d/%d), retrying in %.1fs: %s", what, attempt, attempts, delay, exc)
             sleep(delay)
-    raise AssertionError("unreachable")
+            attempt += 1
 
 
 async def aretry(
@@ -52,18 +54,28 @@ async def aretry(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> T:
     """`retry` for a coroutine function; `sleep` awaits the backoff."""
-    for attempt in range(attempts):
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
+    attempt = 1
+    while True:
         try:
             return await func()
         except retry_on as exc:
-            if retry_if is not None and not retry_if(exc):
+            if not _retryable(exc, retry_if, attempt, attempts):
                 raise
-            if attempt == attempts - 1:
-                raise
-            delay = _backoff(attempt, base_delay, max_delay)
-            LOGGER.warning("%s failed (attempt %d/%d), retrying in %.1fs: %s", what, attempt + 1, attempts, delay, exc)
+            delay = _backoff(attempt - 1, base_delay, max_delay)
+            LOGGER.warning("%s failed (attempt %d/%d), retrying in %.1fs: %s", what, attempt, attempts, delay, exc)
             await sleep(delay)
-    raise AssertionError("unreachable")
+            attempt += 1
+
+
+def _retryable(
+    exc: BaseException, retry_if: Callable[[BaseException], bool] | None, attempt: int, attempts: int
+) -> bool:
+    """Whether to try again after *attempt* failed: the error must pass `retry_if` and an attempt must remain."""
+    if retry_if is not None and not retry_if(exc):
+        return False
+    return attempt < attempts
 
 
 def _backoff(attempt: int, base_delay: float, max_delay: float) -> float:

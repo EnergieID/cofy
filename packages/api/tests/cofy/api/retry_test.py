@@ -138,3 +138,37 @@ def test_is_transient():
     # no answer at all: connect failure, timeout, DNS
     assert is_transient(FakeHTTPError())
     assert is_transient(Exception("plain"))
+
+
+def test_attempts_must_be_at_least_one():
+    calls = []
+
+    def func():
+        calls.append(1)
+        return "ok"
+
+    with pytest.raises(ValueError, match="attempts"):
+        retry(func, what="test", attempts=0)
+    assert calls == []
+
+
+def test_the_last_error_is_raised_as_it_was_without_waiting_first():
+    error = Transient("boom")
+    sleeps = []
+
+    def func():
+        raise error
+
+    with pytest.raises(Transient) as caught:
+        retry(func, what="test", attempts=3, retry_on=(Transient,), sleep=sleeps.append)
+    assert caught.value is error
+    assert len(sleeps) == 2  # one wait between attempts, none after the last failure
+
+
+@pytest.mark.asyncio
+async def test_aretry_requires_at_least_one_attempt():
+    async def func():
+        return "ok"
+
+    with pytest.raises(ValueError, match="attempts"):
+        await aretry(func, what="test", attempts=0)
