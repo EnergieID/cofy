@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from cofy.api import SourceError, SourceUnauthorizedError
 from cofy.integrations.ned import NedInstallation, NedIntegration, NedProductionForecastSource
+from cofy.integrations.ned.ned_production_forecast import NED_ATTEMPTS
 from cofy.modules.directive import DirectiveModule, DirectiveSource
 from cofy.modules.timeseries import TimeseriesSource
 from tests.cofy.integrations_context import with_integrations
@@ -185,3 +186,79 @@ def test_directive_source_takes_it_from_settings():
     assert isinstance(source, DirectiveSource)
     assert isinstance(source.source, NedProductionForecastSource)
     assert DirectiveModule(source=source).merged_default_args["resolution"] == "PT1H"
+
+
+NED_MODULE = "cofy.integrations.ned.ned_production_forecast"
+
+
+@pytest.mark.asyncio
+async def test_a_5xx_answer_is_retried(monkeypatch):
+    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)  # no waiting in tests
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(503, text="boom")
+        return httpx.Response(200, json=hours(0.5))
+
+    with ned(handler):
+        timeseries = await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
+            START, START + HOUR, HOUR
+        )
+
+    assert len(requests) == 2
+    assert timeseries.frame["value"].to_list() == [50.0]
+
+
+@pytest.mark.asyncio
+async def test_a_transport_error_is_retried(monkeypatch):
+    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            raise httpx.ConnectError("try again", request=request)
+        return httpx.Response(200, json=hours(0.5))
+
+    with ned(handler):
+        timeseries = await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
+            START, START + HOUR, HOUR
+        )
+
+    assert len(requests) == 2
+    assert timeseries.frame["value"].to_list() == [50.0]
+
+
+@pytest.mark.asyncio
+async def test_a_4xx_answer_is_not_retried():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(403, text="forbidden")
+
+    with ned(handler), pytest.raises(SourceUnauthorizedError):
+        await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
+            START, START + HOUR, HOUR
+        )
+
+    assert len(requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_giving_up_after_the_attempts_raises(monkeypatch):
+    monkeypatch.setattr(f"{NED_MODULE}.NED_RETRY_DELAY", 0)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(503, text="boom")
+
+    with ned(handler), pytest.raises(SourceError):
+        await NedProductionForecastSource(NedIntegration("key"), installations=[SOLAR]).fetch_timeseries(
+            START, START + HOUR, HOUR
+        )
+
+    assert len(requests) == NED_ATTEMPTS

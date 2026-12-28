@@ -20,7 +20,7 @@ from .json_schema import schema_without
 from .module import Module, ModuleSettings
 from .references import Referable, RefSettings
 from .resource import Resource, ResourceSettings
-from .retry import aretry, retry
+from .retry import aretry, is_transient, retry
 from .secret import (
     DECRYPTION_KEY,
     Secret,
@@ -72,6 +72,7 @@ __all__ = [
     "Auth",
     "AuthSettings",
     "aretry",
+    "is_transient",
     "retry",
     "generate_key",
     "hash_key",

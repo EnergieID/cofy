@@ -7,7 +7,7 @@ import polars as pl
 from isodate import strftime
 from pydantic import BaseModel, Field, model_validator
 
-from cofy.api import IntegrationRef, ValidationFailedError, integration_field
+from cofy.api import IntegrationRef, ValidationFailedError, aretry, integration_field, is_transient
 from cofy.modules.timeseries import (
     Aggregation,
     CacheSettings,
@@ -23,6 +23,9 @@ from .integration import NedIntegration, NedIntegrationSettings
 
 # NED's maximum page size
 PAGE_SIZE = 200
+# a failed request is retried this many times, with a delay doubling from this many seconds
+NED_ATTEMPTS = 3
+NED_RETRY_DELAY = 2.0
 
 SCHEMA = pl.Schema({"timestamp": pl.Datetime(time_zone="UTC"), "value": pl.Float64})
 
@@ -166,11 +169,23 @@ class NedProductionForecastSource(NumericSource, settings=NedProductionForecastS
             "order[validfrom]": "asc",
             "itemsPerPage": PAGE_SIZE,
         }
+
+        async def fetch_page(page: int) -> httpx.Response:
+            response = await client.get("/utilizations", params={**params, "page": page})
+            response.raise_for_status()
+            return response
+
         records: list[dict] = []
         page = 1
         while True:
-            response = await client.get("/utilizations", params={**params, "page": page})
-            response.raise_for_status()
+            response = await aretry(
+                lambda page=page: fetch_page(page),
+                what="NED /utilizations",
+                attempts=NED_ATTEMPTS,
+                base_delay=NED_RETRY_DELAY,
+                retry_on=(httpx.HTTPError,),
+                retry_if=is_transient,
+            )
             batch = response.json()
             records.extend(batch)
             if len(batch) < PAGE_SIZE:

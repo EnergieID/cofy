@@ -9,7 +9,7 @@ from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.service_account import IDTokenCredentials
 
-from cofy.api import SourceUnauthorizedError, retry
+from cofy.api import SourceUnauthorizedError, is_transient, retry
 
 EVO_BASE_URL = "https://connection-usage-service-prd-730943142752.europe-west1.run.app"
 EVO_TARGET_AUDIENCE = "connection-usage"
@@ -20,13 +20,6 @@ EVO_MAX_RANGE = dt.timedelta(days=31)
 # a failed request is retried this many times, with a delay doubling from this many seconds
 EVO_ATTEMPTS = 3
 EVO_RETRY_DELAY = 2.0
-
-
-def _is_transient(exc: BaseException) -> bool:
-    """A connection that failed or timed out, or a 5xx/429 answer; a 4xx won't get better by retrying."""
-    if isinstance(exc, requests.HTTPError) and exc.response is not None:
-        return exc.response.status_code >= 500 or exc.response.status_code == 429
-    return True
 
 
 class EvoClient:
@@ -82,7 +75,7 @@ class EvoClient:
             attempts=EVO_ATTEMPTS,
             base_delay=EVO_RETRY_DELAY,
             retry_on=(requests.RequestException,),
-            retry_if=_is_transient,
+            retry_if=is_transient,
         )
 
     def connection_data(self, ean: str, kind: str, start: dt.datetime, end: dt.datetime) -> list[dict]:

@@ -1,6 +1,6 @@
 import pytest
 
-from cofy.api import aretry, retry
+from cofy.api import aretry, is_transient, retry
 
 
 class Transient(Exception):
@@ -116,3 +116,25 @@ async def test_aretry_raises_the_last_error_when_the_attempts_run_out():
 
     with pytest.raises(Transient):
         await aretry(func, what="test", attempts=2, retry_on=(Transient,), sleep=fake_sleep)
+
+
+def test_is_transient():
+    class FakeResponse:
+        def __init__(self, status_code: int):
+            self.status_code = status_code
+
+    class FakeHTTPError(Exception):
+        def __init__(self, status_code: int | None = None):
+            super().__init__("http error")
+            if status_code is not None:
+                self.response = FakeResponse(status_code)
+
+    assert is_transient(FakeHTTPError(503))
+    assert is_transient(FakeHTTPError(599))
+    assert is_transient(FakeHTTPError(429))
+    assert not is_transient(FakeHTTPError(400))
+    assert not is_transient(FakeHTTPError(403))
+    assert not is_transient(FakeHTTPError(404))
+    # no answer at all: connect failure, timeout, DNS
+    assert is_transient(FakeHTTPError())
+    assert is_transient(Exception("plain"))

@@ -3,15 +3,21 @@ import datetime as dt
 from typing import Annotated, Literal, cast
 
 import pandas as pd
+import requests
 from fastapi.params import Query
 from pydantic import Field
 
-from cofy.api import IntegrationRef, ValidationFailedError, integration_field
+from cofy.api import IntegrationRef, ValidationFailedError, integration_field, is_transient, retry
 from cofy.modules.tariff import TariffSource, TariffSourceSettings
 from cofy.modules.timeseries import CacheSettings, ISODuration, Timeseries, Unit
 from entsoe.exceptions import NoMatchingDataError
 
 from .integration import EntsoeIntegration, EntsoeIntegrationSettings
+
+# ENTSO-E answers 5xx or hangs now and then; a failed request is retried this many times, with a delay doubling
+# from this many seconds
+ENTSOE_ATTEMPTS = 3
+ENTSOE_RETRY_DELAY = 2.0
 
 
 class EntsoeDayAheadTariffSourceSettings(TariffSourceSettings):
@@ -51,12 +57,23 @@ class EntsoeDayAheadTariffSource(TariffSource, settings=EntsoeDayAheadTariffSour
         if country_code is None:
             raise ValidationFailedError("country_code must be provided", loc=("query", "country_code"))
 
-        try:
-            series = await asyncio.to_thread(
-                self.client.query_day_ahead_prices,
+        def query() -> pd.Series | pd.DataFrame:
+            # entsoe-py raises the HTTP errors of the requests library it uses
+            return self.client.query_day_ahead_prices(
                 country_code=country_code,
                 start=cast(pd.Timestamp, pd.Timestamp(start)),
                 end=cast(pd.Timestamp, pd.Timestamp(end)),
+            )
+
+        try:
+            series = await asyncio.to_thread(
+                retry,
+                query,
+                what=f"ENTSO-E day-ahead prices for {country_code}",
+                attempts=ENTSOE_ATTEMPTS,
+                base_delay=ENTSOE_RETRY_DELAY,
+                retry_on=(requests.RequestException,),
+                retry_if=is_transient,
             )
             # older dates may return hourly data, so we need to resample to 15-minute intervals
             series = series.resample("15min").ffill()

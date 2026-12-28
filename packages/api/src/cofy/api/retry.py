@@ -69,3 +69,14 @@ async def aretry(
 def _backoff(attempt: int, base_delay: float, max_delay: float) -> float:
     """Full jitter over the exponential delay: uniform in [0, min(max_delay, base_delay * 2**attempt)]."""
     return random.uniform(0, min(max_delay, base_delay * 2**attempt))
+
+
+def is_transient(exc: BaseException) -> bool:
+    """Whether retrying could help: a failure without an answer (connect, timeout, DNS), or a 5xx/429 one.
+
+    Works for any HTTP library's error with a `response.status_code` (requests, httpx); a 4xx won't get better.
+    """
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if status is not None:
+        return status >= 500 or status == 429
+    return True
