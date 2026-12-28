@@ -86,6 +86,7 @@ function store(
   moduleList: unknown[],
   moduleWrites: { failCreate?: boolean } = {},
   session: unknown = me,
+  catalog: CatalogEntry[] = integrationCatalog,
 ): CofyStore {
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -93,7 +94,7 @@ function store(
     const path = new URL(request.url).pathname;
     const body = method === "GET" || method === "DELETE" ? undefined : (await request.json() as unknown);
     requests.push({ method, path, body });
-    if (path.endsWith("/catalog/integrations")) return json(integrationCatalog);
+    if (path.endsWith("/catalog/integrations")) return json(catalog);
     if (path.endsWith("/integrations")) return json(integrations);
     if (path.endsWith("/auth/me")) return json(session);
     if (path.endsWith("/modules") && method === "GET") return json(moduleList);
@@ -162,6 +163,35 @@ async function flip(element: CofyIntegrationOutputs, name: string, checked: bool
 describe("cofy-integration-outputs", () => {
   beforeEach(() => {
     document.body.replaceChildren();
+  });
+
+  it("lists variants of one output together under their declared group", async () => {
+    const catalog: CatalogEntry[] = [
+      {
+        ...integrationCatalog[0]!,
+        outputs: integrationCatalog[0]!.outputs!.map((output) => ({
+          ...output,
+          group: { name: "volumes", description: "What the community exchanges." },
+        })),
+      },
+    ];
+    const element = await mount(store([], integrationsWithSetup, modules, {}, me, catalog));
+
+    expect(element.shadowRoot!.querySelector("div.group-title")?.textContent).toBe("Volumes");
+    expect(element.shadowRoot!.querySelector("div.group-description")?.textContent).toBe("What the community exchanges.");
+    const labels = Array.from(element.shadowRoot!.querySelectorAll("cofy-type-label"), (label) => ({
+      type: label.getAttribute("type"),
+      description: label.getAttribute("description"),
+    }));
+    expect(labels).toEqual([
+      { type: "measured", description: "" },
+      { type: "forecast", description: "" },
+    ]);
+    // The switches still address the outputs by their own names.
+    expect(switches(element).map((toggle) => toggle.closest("li")?.getAttribute("data-key"))).toEqual([
+      "measured-volumes",
+      "forecast-volumes",
+    ]);
   });
 
   it("shows a switch per output, on where its module serving the offered resource exists", async () => {

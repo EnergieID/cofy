@@ -18,6 +18,15 @@ from .resource import ResourceSettings
 from .secret import NAME_PATTERN
 
 
+class OutputGroup(BaseModel):
+    """Outputs sharing a group are variants of one another, shown together under the group's name."""
+
+    name: str = Field(
+        description="The group's key, and the heading its outputs are listed under.", pattern=NAME_PATTERN
+    )
+    description: str | None = Field(None, description="What the outputs of the group are, shown with the heading.")
+
+
 class Output(BaseModel):
     """A module an integration offers ready-made: switched on, it is created with this source, nothing else to set.
 
@@ -33,6 +42,9 @@ class Output(BaseModel):
     source: dict[str, Any] = Field(description="The source's settings, on top of the defaults its type gives them.")
     description: str | None = Field(
         None, description="What the output is, shown beside its switch. Defaults to the source type's own."
+    )
+    group: OutputGroup | None = Field(
+        None, description="The group this output is a variant of, shown under the group's name and description."
     )
 
 

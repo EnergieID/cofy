@@ -701,6 +701,8 @@ export interface components {
              * @description The type of integration the source reads from, when it has an `integration` field.
              */
             integration?: string | null;
+            /** @description The group this output is a variant of, shown under the group's name and description. */
+            group?: components["schemas"]["OutputGroup"] | null;
         };
         /**
          * CommunityBody
@@ -2932,6 +2934,22 @@ export interface components {
              * @description The public client the console logs in as.
              */
             oidc_client_id: string;
+        };
+        /**
+         * OutputGroup
+         * @description Outputs sharing a group are variants of one another, shown together under the group's name.
+         */
+        OutputGroup: {
+            /**
+             * Name
+             * @description The group's key, and the heading its outputs are listed under.
+             */
+            name: string;
+            /**
+             * Description
+             * @description What the outputs of the group are, shown with the heading.
+             */
+            description?: string | null;
         };
         /**
          * PeriodicFormula

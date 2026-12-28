@@ -15,6 +15,7 @@ from cofy.api import (
     BaseSettingsModel,
     IntegrationSettings,
     ModuleSettings,
+    OutputGroup,
     ResourceSettings,
     SelectContext,
     inject_options,
@@ -66,6 +67,9 @@ class CatalogOutput(BaseModel):
     integration: str | None = Field(
         None, description="The type of integration the source reads from, when it has an `integration` field."
     )
+    group: OutputGroup | None = Field(
+        None, description="The group this output is a variant of, shown under the group's name and description."
+    )
 
 
 def integration_outputs(integration: str) -> list[CatalogOutput]:
@@ -108,6 +112,7 @@ def integration_outputs(integration: str) -> list[CatalogOutput]:
                 source=output.source,
                 description=output.description or describe(settings),
                 integration=integration,
+                group=output.group,
             )
         )
     return found

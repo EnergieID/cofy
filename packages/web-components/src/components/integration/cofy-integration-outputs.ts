@@ -25,8 +25,9 @@ import { titleCase } from "../form/schema/summary.js";
 
 /**
  * The ready-made modules one integration offers, a switch each: on, a module of the output's type and name exists,
- * serving the resource the integration offers under that name; off, it doesn't. The switch in the heading serves
- * or stops serving all of them at once.
+ * serving the resource the integration offers under that name; off, it doesn't. Outputs declaring the same `group`
+ * are variants of one another, listed under the group's name and description, with the group's token dropped from
+ * their own names and no description of their own. The switch in the heading serves or stops serving all at once.
  */
 @customElement("cofy-integration-outputs")
 export class CofyIntegrationOutputs extends CofyElement {
@@ -49,7 +50,19 @@ export class CofyIntegrationOutputs extends CofyElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wa-space-l);
-        padding: var(--wa-space-s) 0;
+        padding: var(--wa-space-2xs) 0;
+      }
+      div.group-block {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wa-space-3xs);
+      }
+      div.group-title {
+        font-weight: var(--wa-font-weight-semibold);
+      }
+      div.group-description {
+        color: var(--wa-color-text-quiet);
+        font-size: var(--wa-font-size-s);
       }
       span.serve-all {
         display: flex;
@@ -97,17 +110,52 @@ export class CofyIntegrationOutputs extends CofyElement {
           ? html`<div class="wa-stack">${Array.from({ length: 3 }, () => html`<wa-skeleton></wa-skeleton>`)}</div>`
           : outputs.length === 0
             ? nothing
-            : html`<ul class="rows">${outputs.map((output) => this.row(output))}</ul>`}
+            : this.groups(outputs).map(
+                (group) => html`
+                  <div class="group-block">
+                    ${group.label === null
+                      ? nothing
+                      : html`<div class="group-title">${titleCase(group.label)}</div>
+                          ${group.description === null || group.description === ""
+                            ? nothing
+                            : html`<div class="group-description">${group.description}</div>`}`}
+                    <ul class="rows">${group.outputs.map((output) => this.row(output, group.label))}</ul>
+                  </div>
+                `,
+              )}
       </div>
     `;
   }
 
-  private row(output: CatalogOutput): TemplateResult {
+  /**
+   * The outputs grouped by their declared `group`, in declaration order: variants of one another under one
+   * heading, which carries the group's description. An output without a group is a group of its own, shown as
+   * before, without a heading and with its own description beside it.
+   */
+  private groups(outputs: CatalogOutput[]): { label: string | null; description: string | null; outputs: CatalogOutput[] }[] {
+    const groups = new Map<string, { label: string | null; description: string | null; outputs: CatalogOutput[] }>();
+    for (const output of outputs) {
+      const key = output.group?.name ?? output.name;
+      const entry = groups.get(key) ?? {
+        label: output.group?.name ?? null,
+        description: output.group?.description ?? null,
+        outputs: [],
+      };
+      entry.outputs.push(output);
+      groups.set(key, entry);
+    }
+    return [...groups.values()];
+  }
+
+  private row(output: CatalogOutput, group: string | null): TemplateResult {
     const active = this.active(output);
     const blocked = this.blockedNote();
     const toggleId = `toggle-${output.name}`;
     return html`<li data-key=${output.name}>
-      <cofy-type-label type=${output.name} description=${output.description ?? ""}></cofy-type-label>
+      <cofy-type-label
+        type=${group === null ? output.name : variantName(output.name, group)}
+        description=${group === null ? (output.description ?? "") : ""}
+      ></cofy-type-label>
       <wa-switch
         id=${toggleId}
         aria-label=${this.t("integrationOutputs.switch", { name: titleCase(output.name) })}
@@ -218,6 +266,15 @@ export class CofyIntegrationOutputs extends CofyElement {
       this.busy = new Set();
     }
   }
+}
+
+/**
+ * The name an output shows within its group: its own name with the group's token removed, so
+ * `measured-volumes` under `volumes` shows as `measured`. The full name when nothing remains.
+ */
+function variantName(name: string, group: string): string {
+    const rest = name.split("-").filter((segment) => segment !== group);
+    return rest.length > 0 ? rest.join("-") : name;
 }
 
 /** A value as JSON with its object keys sorted, so two equal values always stringify the same. */
