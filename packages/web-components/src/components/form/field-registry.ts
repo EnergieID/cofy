@@ -131,6 +131,17 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     matches: (node: JsonSchema): boolean => node["x-directive-boundaries"] === true,
     summarize: (value: unknown): string | undefined => (Array.isArray(value) ? value.join(" | ") : undefined),
   },
+  {
+    // A tariff defaults to its YAML editor - its form is long - with the toggle to the form kept
+    // reachable even where the field is bare (a dict's value editor, say): cofy-any-form offers the
+    // toggle on any field defaulting to YAML, bare or not.
+    tag: "cofy-list-form",
+    component: CofyListForm,
+    kind: "container",
+    matches: (node: JsonSchema): boolean => node["type"] === "array" && node["title"] === "Tariff",
+    summarize: arraySummary,
+    asYaml: "default",
+  },
   /* Defaults */
   {
     tag: "cofy-union-form",

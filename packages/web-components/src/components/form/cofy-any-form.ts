@@ -69,8 +69,11 @@ export class CofyAnyForm extends CofyFormField {
     const match = this.fieldRegistry.getFirstMatch(node, this.root);
     const asYaml = match?.asYaml ?? "never";
     const yaml = this.shouldShowYaml(asYaml);
-    // While bare, the ancestor that drew this field's boundary offers viewing it as YAML, as part of its own.
-    const togglable = asYaml !== "never" && !this.bare;
+    // While bare, the ancestor that drew this field's boundary offers viewing it as YAML, as part of
+    // its own - except a field defaulting to YAML itself: bare or not, it must keep the toggle, or it
+    // is stranded in the YAML editor with no way out (a dict's value editor, through the referable
+    // wrapper, say), and no way back once toggled.
+    const togglable = asYaml !== "never" && (!this.bare || asYaml === "default");
     const tagName = unsafeStatic(yaml ? YAML_TAG : (match?.tag ?? YAML_TAG));
 
     const toggleLabel = yaml ? this.t("form.viewAsForm") : this.t("form.viewAsYaml");

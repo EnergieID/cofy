@@ -231,8 +231,13 @@ describe("FieldMapper.asYaml", () => {
     expect(defaultFieldRegistry.getFirstMatch(deref(schema, {}), {})?.asYaml).toBe("optional");
   });
 
-  it("marks an array titled Tariff as optionally yaml, form by default like any array", () => {
+  it("marks an array specifically titled Tariff as yaml by default", () => {
     const schema = { type: "array", items: { type: "string" }, title: "Tariff" };
+    expect(defaultFieldRegistry.getFirstMatch(deref(schema, {}), {})?.asYaml).toBe("default");
+  });
+
+  it("does not mark an array with an unrelated title as yaml by default", () => {
+    const schema = { type: "array", items: { type: "string" }, title: "Tags" };
     expect(defaultFieldRegistry.getFirstMatch(deref(schema, {}), {})?.asYaml).toBe("optional");
   });
 

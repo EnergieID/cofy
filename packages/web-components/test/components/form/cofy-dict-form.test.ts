@@ -275,7 +275,18 @@ describe("cofy-dict-form's tariff values", () => {
     return null;
   }
 
-  it("renders a tariff as its form, not stranded in the YAML editor", async () => {
+  /** Every descendant with *tag*, through shadow roots. */
+  function deepQueryAll(root: Element | ShadowRoot, tag: string): Element[] {
+    const found: Element[] = [];
+    for (const child of root.children) {
+      if (child.tagName.toLowerCase() === tag) found.push(child);
+      found.push(...deepQueryAll(child, tag));
+    }
+    if (root instanceof Element && root.shadowRoot !== null) found.push(...deepQueryAll(root.shadowRoot, tag));
+    return found;
+  }
+
+  it("defaults a tariff to its YAML editor, with the toggle to its form in the options menu", async () => {
     const element = await mount(TARIFFS_DICT, {
       "supplier.consumption.total": [
         { start: "2026-01-01T00:00:00+01:00", consumption: { commodity: { kind: "index", constant_cost: 0.1 } } },
@@ -286,11 +297,22 @@ describe("cofy-dict-form's tariff values", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     const item = element.shadowRoot!.querySelector("wa-accordion-item:not(.cofy-dict-add)")!;
-    // The referable value branch is the Tariff, which renders as the list of its versions -
-    // never as the YAML editor a bare field cannot toggle out of.
+    // YAML by default, as a tariff everywhere - but bare, so the toggle must still be offered,
+    // in the same options menu as the referable form's actions.
+    expect(deepQuery(item, "cofy-yaml-form")).not.toBeNull();
+    expect(deepQuery(item, "cofy-list-form")).toBeNull();
+
+    const menus = deepQueryAll(item, "cofy-action-menu") as unknown as {
+      actions: { id: string; run: () => void }[];
+    }[];
+    const toggle = menus.flatMap((menu) => menu.actions).find((action) => action.id === "toggle-yaml");
+    expect(toggle).toBeDefined();
+
+    toggle!.run();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
     expect(deepQuery(item, "cofy-yaml-form")).toBeNull();
-    const list = deepQuery(item, "cofy-list-form");
-    expect(list).not.toBeNull();
-    expect(deepQuery(list!, "cofy-object-form")).not.toBeNull();
+    expect(deepQuery(item, "cofy-list-form")).not.toBeNull();
+    expect(deepQuery(item, "cofy-object-form")).not.toBeNull();
   });
 });
