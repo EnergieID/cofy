@@ -29,8 +29,9 @@ import { isRecord } from "./schema/ref.js";
  * `key: value summary` with a delete link - the same shape `cofy-list-form` uses for an array, keyed by
  * string instead of position. An entry's own body renders its key first, editable in place (renaming
  * rewrites the entry, since no `cofy-any-form` of its own could otherwise address a property name),
- * then the value - a bare `cofy-any-form` for the values' schema, since the accordion item is already
- * its own visual boundary.
+ * then the value - a bare `cofy-any-form` for the value schema its key matches (a dict whose keys
+ * carry several patterns has one per pattern), since the accordion item is already its own visual
+ * boundary.
  *
  * As in `cofy-list-form`, the schema's `minProperties`/`maxProperties` decide what can be removed and added.
  *
@@ -78,22 +79,24 @@ export class CofyDictForm extends CofyFormField {
   }
 
   /**
-   * The schema of the dict's values: `additionalProperties`, or - for a dict whose keys carry a `pattern`,
-   * which pydantic emits as `patternProperties` instead - the one pattern's schema.
+   * The schema of one entry's value, chosen by its key: the schema of the first `patternProperties`
+   * pattern the key matches - pydantic emits those when the keys carry a `pattern`, and a dict can
+   * have several, each with its own value schema - else `additionalProperties`, else `{}`. JSON
+   * Schema would have a value satisfy every matching pattern; a form renders one, so the first
+   * match wins. `additionalProperties` covers the keys no pattern matches.
    */
-  private get valueSchema(): Record<string, unknown> {
-    const additional = this.schema["additionalProperties"];
-    if (isRecord(additional)) return additional;
+  private valueSchemaFor(key: string): Record<string, unknown> {
     const patterns = this.schema["patternProperties"];
     if (isRecord(patterns)) {
-      const schemas = Object.values(patterns);
-      if (schemas.length === 1 && isRecord(schemas[0])) return schemas[0];
+      for (const [pattern, schema] of Object.entries(patterns)) {
+        if (isRecord(schema) && new RegExp(pattern).test(key)) return schema;
+      }
     }
-    return {};
+    const additional = this.schema["additionalProperties"];
+    return isRecord(additional) ? additional : {};
   }
 
   public override render(): TemplateResult {
-    const valueSchema = this.valueSchema;
     const entries = isRecord(this.value) ? this.value : {};
     const count = Object.keys(entries).length;
     const limits = sizeLimits(this.schema, "properties");
@@ -101,10 +104,10 @@ export class CofyDictForm extends CofyFormField {
     return html`
       <wa-accordion
         appearance="outlined"
-        @wa-expand=${(event: CustomEvent<{ item: Element }>): void => this.onExpand(event, valueSchema)}
+        @wa-expand=${(event: CustomEvent<{ item: Element }>): void => this.onExpand(event)}
         @wa-collapse=${(event: CustomEvent<{ item: Element }>): void => this.onCollapse(event)}
       >
-        ${Object.entries(entries).map(([key, value]) => this.renderEntry(key, value, valueSchema, count > limits.min))}
+        ${Object.entries(entries).map(([key, value]) => this.renderEntry(key, value, count > limits.min))}
         ${count < limits.max
           ? html`<wa-accordion-item class="cofy-dict-add" label=${this.t("form.add")}>
               <wa-icon slot="icon" name="plus" library="cofy"></wa-icon>
@@ -114,7 +117,8 @@ export class CofyDictForm extends CofyFormField {
     `;
   }
 
-  private renderEntry(key: string, value: unknown, valueSchema: Record<string, unknown>, removable: boolean): TemplateResult {
+  private renderEntry(key: string, value: unknown, removable: boolean): TemplateResult {
+    const valueSchema = this.valueSchemaFor(key);
     const summary = this.fieldRegistry.getSummary(valueSchema, this.root, value);
 
     return html`
@@ -142,11 +146,11 @@ export class CofyDictForm extends CofyFormField {
   }
 
   /** The "Add" item is a fake: cancel its own expand and append a fresh entry instead. */
-  private onExpand(event: CustomEvent<{ item: Element }>, valueSchema: Record<string, unknown>): void {
+  private onExpand(event: CustomEvent<{ item: Element }>): void {
     event.stopPropagation();
     if (event.detail.item.classList.contains("cofy-dict-add")) {
       event.preventDefault();
-      this.add(valueSchema);
+      this.add();
       return;
     }
     this.setExpanded(event.detail.item, true);
@@ -167,11 +171,11 @@ export class CofyDictForm extends CofyFormField {
     this.expandedKeys = next;
   }
 
-  private add(valueSchema: Record<string, unknown>): void {
+  private add(): void {
     const entries = isRecord(this.value) ? this.value : {};
     const key = this.nextKey(entries);
     this.expandedKeys = new Set([...this.expandedKeys, key]);
-    const value = { ...entries, [key]: seedFromSchema(valueSchema, this.root) };
+    const value = { ...entries, [key]: seedFromSchema(this.valueSchemaFor(key), this.root) };
     this.dispatchEvent(
       new CustomEvent("field-change", { bubbles: true, composed: true, detail: { pointer: this.pointer, value } }),
     );

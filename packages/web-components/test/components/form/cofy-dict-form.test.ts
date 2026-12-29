@@ -41,6 +41,22 @@ const PATTERN_DICT: JsonSchema = {
   },
 };
 
+/** A dict whose keys carry two patterns, each with its own value schema. */
+const SUPPLIER_VALUE: JsonSchema = { type: "object", properties: { price: { type: "number" } } };
+const SHARED_VALUE: JsonSchema = { type: "object", properties: { fee: { type: "number" } } };
+const MULTI_PATTERN_DICT: JsonSchema = {
+  type: "object",
+  patternProperties: { "^supplier\\..+$": SUPPLIER_VALUE, "^shared\\..+$": SHARED_VALUE },
+};
+
+/** Patterns beside additionalProperties: the latter covers the keys no pattern matches. */
+const OTHER_VALUE: JsonSchema = { type: "object", properties: { note: { type: "string" } } };
+const MIXED_DICT: JsonSchema = {
+  type: "object",
+  patternProperties: { "^supplier\\..+$": SUPPLIER_VALUE },
+  additionalProperties: OTHER_VALUE,
+};
+
 async function mount(schema: JsonSchema, value: unknown): Promise<HTMLElement> {
   // The providers sit on a host above the element: an element doesn't consume its own provided context.
   const host = document.createElement("div");
@@ -168,5 +184,37 @@ describe("cofy-dict-form's key editor", () => {
     expect(changes).toHaveLength(1);
     const value = (changes[0] as { value: Record<string, unknown> }).value;
     expect(Object.keys(value)).toEqual(["supplier.consumption.total", "supplier.consumption.wind"]);
+  });
+});
+
+describe("cofy-dict-form's value schemas", () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** Each entry's value editor - the one `cofy-any-form` of its accordion item, the key editor
+   * being a plain input in these schemas. */
+  function valueSchemas(element: HTMLElement): JsonSchema[] {
+    return [...element.shadowRoot!.querySelectorAll("wa-accordion-item:not(.cofy-dict-add)")].map(
+      (item) => (item.querySelector("cofy-any-form") as unknown as { schema: JsonSchema }).schema,
+    );
+  }
+
+  it("renders each entry's value from the schema of the pattern its key matches", async () => {
+    const element = await mount(MULTI_PATTERN_DICT, {
+      "supplier.consumption.total": { price: 1 },
+      "shared.consumption.wind": { fee: 2 },
+    });
+
+    expect(valueSchemas(element)).toEqual([SUPPLIER_VALUE, SHARED_VALUE]);
+  });
+
+  it("falls back to additionalProperties for a key no pattern matches", async () => {
+    const element = await mount(MIXED_DICT, {
+      "supplier.consumption.total": { price: 1 },
+      other: { note: "x" },
+    });
+
+    expect(valueSchemas(element)).toEqual([SUPPLIER_VALUE, OTHER_VALUE]);
   });
 });
