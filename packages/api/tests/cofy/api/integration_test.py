@@ -6,17 +6,14 @@ from pydantic import ValidationError
 from cofy.api import (
     CofyAPI,
     IntegrationRef,
-    OfferedResource,
-    Output,
+    ResourceTemplate,
     finalize,
     integration_of,
-    offered_resources,
-    outputs_of,
-    register_outputs,
-    register_resources,
+    materialize_templates,
+    templates_of,
 )
 from cofy.api.cofy_api import CofyAPISettings
-from cofy.integrations.demo import DemoIntegration, DemoMembersSource
+from cofy.integrations.demo import DemoIntegration, DemoIntegrationSettings
 from cofy.integrations.energy_cost import TariffResourceSettings
 from cofy.integrations.entsoe import EntsoeDayAheadTariffSourceSettings, EntsoeIntegrationSettings
 from cofy.modules.discovery import discover_installed_types
@@ -113,115 +110,156 @@ def test_what_an_integration_offers_follows_from_its_field():
     assert integration_of(SimultaneitySourceSettings) is None
 
 
-def test_ready_made_outputs_are_registered_per_integration_type():
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+def test_templates_are_declared_on_the_integration_class_and_found_by_type():
+    original = DemoIntegration.resource_templates
     try:
-        assert [output.name for output in outputs_of("demo")] == ["members"]
-        assert outputs_of("entsoe") == ()
-    finally:
-        register_outputs("demo", [])
-    assert outputs_of("demo") == ()
-
-
-def test_an_integration_offers_its_outputs_as_ready_made_resources():
-    finalize()
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
-    try:
-        settings = CofyAPISettings.model_validate(config([], [{"type": "demo"}]))
-        (offered,) = offered_resources(settings.integrations)
-
-        assert offered.type == "member_source"
-        assert offered.name == "members"
-        assert offered.value.type == "demo_members"
-        assert offered.value.integration.name == "demo"
-    finally:
-        register_outputs("demo", [])
-
-
-def test_a_module_can_serve_an_offered_resource_instead_of_a_configured_one():
-    finalize()
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
-    try:
-        cofy = CofyAPI.create(
-            config(
-                [{"type": "members", "name": "members", "source": {"type": "resource", "name": "members"}}],
-                [{"type": "demo"}],
-            )
+        assert templates_of("demo") == ()
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(type="member_source", name="members", value={"type": "demo_members"})
         )
-
-        assert isinstance(cofy.modules[0].source, DemoMembersSource)
-        assert len(cofy.modules[0].source.list()) == 2  # the offered source's default members
+        assert [template.name for template in templates_of("demo")] == ["members"]
+        assert templates_of("entsoe") == ()
     finally:
-        register_outputs("demo", [])
+        DemoIntegration.resource_templates = original
+    assert templates_of("demo") == ()
 
 
-def test_a_stored_resource_wins_over_an_offered_one_of_the_same_name():
+def test_materializing_a_template_gives_a_resource_scoped_to_the_instance():
     finalize()
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
+    original = DemoIntegration.resource_templates
     try:
-        cofy = CofyAPI.create(
-            config(
-                [{"type": "members", "name": "members", "source": {"type": "resource", "name": "members"}}],
-                [{"type": "demo"}],
-                [{"type": "member_source", "name": "members", "value": {"type": "demo_members", "members": []}}],
-            )
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(type="member_source", name="members", value={"type": "demo_members"})
         )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        (resource,) = materialize_templates(integration, ["members"], [])
 
-        assert cofy.modules[0].source.list() == []
+        assert resource.type == "member_source"
+        assert resource.name == "members"
+        assert resource.value.type == "demo_members"
+        # The value's type reads from the demo integration, so the ref to it is filled in.
+        assert resource.value.integration.name == "demo"
     finally:
-        register_outputs("demo", [])
+        DemoIntegration.resource_templates = original
 
 
-def test_offered_resource_names_are_scoped_to_each_integration_instance():
-    """A second integration of a type with outputs offers its resources under its own name, and references to
-    them inside the others' values are scoped the same way, so the two don't collide."""
+def test_materializing_a_template_materializes_the_sibling_templates_it_references_first():
     finalize()
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
-    register_resources(
-        "demo",
-        [
-            OfferedResource(
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(
+                type="source",
                 name="prices",
                 value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
             ),
-            OfferedResource(name="raw", value={"type": "demo_energy_balance"}),
-        ],
-    )
-    try:
-        settings = CofyAPISettings.model_validate(config([], [{"type": "demo"}, {"type": "demo", "name": "second"}]))
-        offered = {resource.name: resource for resource in offered_resources(settings.integrations)}
-
-        assert sorted(offered) == ["members", "prices", "raw", "second-members", "second-prices", "second-raw"]
-        assert offered["members"].value.integration.name == "demo"
-        assert offered["second-members"].value.integration.name == "second"
-        assert offered["prices"].value.sources[0].name == "raw"
-        assert offered["second-prices"].value.sources[0].name == "second-raw"
-    finally:
-        register_outputs("demo", [])
-        register_resources("demo", [])
-
-
-def test_two_integrations_of_a_type_with_outputs_can_both_be_served():
-    """Modules referencing each instance's offered resources don't trip the unique-name check - the original
-    'used more than once' failure when a second integration was created."""
-    finalize()
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
-    try:
-        cofy = CofyAPI.create(
-            config(
-                [
-                    {"type": "members", "name": "a", "source": {"type": "resource", "name": "members"}},
-                    {"type": "members", "name": "b", "source": {"type": "resource", "name": "second-members"}},
-                ],
-                [{"type": "demo"}, {"type": "demo", "name": "second"}],
-            )
+            ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
         )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        created = materialize_templates(integration, ["prices"], [])
 
-        first, second = cofy.modules
-        assert isinstance(first.source, DemoMembersSource) and isinstance(second.source, DemoMembersSource)
-        assert first.source is not second.source
+        assert [resource.name for resource in created] == ["raw", "prices"]
+        assert created[1].value.sources[0].name == "raw"
     finally:
-        register_outputs("demo", [])
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_references_a_sibling_template_that_already_exists_instead_of_duplicating_it():
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(
+                type="source",
+                name="prices",
+                value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+            ),
+            ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
+        )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        existing = materialize_templates(integration, ["raw"], [])
+        (created,) = materialize_templates(integration, ["prices"], existing)
+
+        assert created.name == "prices"
+        assert created.value.sources[0].name == "raw"
+    finally:
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_a_template_whose_name_is_taken_suffixes_it():
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(type="member_source", name="members", value={"type": "demo_members"})
+        )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        (first,) = materialize_templates(integration, ["members"], [])
+        (second,) = materialize_templates(integration, ["members"], [first])
+
+        assert (first.name, second.name) == ("members", "members-2")
+    finally:
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_all_templates_skips_the_ones_already_there():
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(type="member_source", name="members", value={"type": "demo_members"}),
+            ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
+        )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        (existing,) = materialize_templates(integration, ["members"], [])
+        created = materialize_templates(integration, None, [existing])
+
+        assert [resource.name for resource in created] == ["raw"]
+    finally:
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_scopes_names_and_references_to_each_integration_instance():
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(
+                type="source",
+                name="prices",
+                value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+            ),
+            ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
+        )
+        second = DemoIntegrationSettings.model_validate({"type": "demo", "name": "second"})
+        created = materialize_templates(second, None, [])
+
+        assert [resource.name for resource in created] == ["second-raw", "second-prices"]
+        assert created[0].value.integration.name == "second"
+        assert created[1].value.sources[0].name == "second-raw"
+    finally:
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_refuses_an_unknown_template_or_a_reference_to_nothing():
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(type="member_source", name="members", value={"type": "demo_members"}),
+            ResourceTemplate(
+                type="source",
+                name="prices",
+                value={"type": "simultaneity", "sources": [{"type": "resource", "name": "missing"}]},
+            ),
+        )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        with pytest.raises(ValueError, match="provides no template"):
+            materialize_templates(integration, ["nope"], [])
+        with pytest.raises(ValueError, match="doesn't exist"):
+            materialize_templates(integration, ["prices"], [])
+    finally:
+        DemoIntegration.resource_templates = original
 
 
 def test_what_is_left_unnamed_is_named_after_its_type():

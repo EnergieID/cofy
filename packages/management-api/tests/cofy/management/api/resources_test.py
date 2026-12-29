@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 
 from .community_fixture import COMMUNITY, client_for, ref, stored, write_community
@@ -153,60 +152,3 @@ def test_allowed_resources_lists_every_kind_with_its_schema(client: TestClient):
     value = kinds["source"]["schema"]["properties"]["value"]
     assert "entsoe_day_ahead" in value["discriminator"]["mapping"]
     assert "x-referable" not in value
-
-
-# ── resources the integrations offer ──────────────────────────────────────
-
-
-def test_all_lists_the_offered_resources_after_the_stored_ones(client: TestClient, demo_outputs):
-    r = client.get(RESOURCES)
-
-    assert r.status_code == 200
-    assert [resource["name"] for resource in r.json()] == ["day_ahead", "unused", "demo-balance"]
-    offered = r.json()[2]
-    assert offered["type"] == "source"
-    assert offered["value"]["type"] == "demo_energy_balance"
-    assert offered["value"]["integration"] == {"type": "integration", "name": "demo"}
-
-
-def test_get_an_offered_resource(client: TestClient, demo_outputs):
-    r = client.get(f"{RESOURCES}/demo-balance")
-
-    assert r.status_code == 200
-    assert r.json()["name"] == "demo-balance"
-
-
-def test_an_offered_resource_cant_be_stored_over_changed_or_deleted(client: TestClient, demo_outputs, tmp_data: Path):
-    payload = {"type": "source", "name": "demo-balance", "value": entsoe()}
-
-    assert client.post(RESOURCES, json=payload).status_code == 422
-    assert client.put(f"{RESOURCES}/demo-balance", json=payload).status_code == 422
-    assert client.delete(f"{RESOURCES}/demo-balance").status_code == 422
-    assert "demo-balance" not in stored(tmp_data)["resources"]
-
-
-def test_a_stored_resource_of_the_same_name_wins_over_the_offered_one(client: TestClient, demo_outputs, tmp_data: Path):
-    config = stored(tmp_data)
-    config["resources"].append({"type": "source", "name": "demo-balance", "value": entsoe()})
-    (tmp_data / "test.yaml").write_text(yaml.safe_dump(config))
-
-    r = client.get(f"{RESOURCES}/demo-balance")
-
-    assert r.status_code == 200
-    assert r.json()["value"]["type"] == "entsoe_day_ahead"
-    assert client.delete(f"{RESOURCES}/demo-balance").status_code == 204
-
-
-def test_a_second_integration_of_a_type_offers_its_resources_under_its_own_name(
-    client: TestClient, demo_outputs, tmp_data: Path
-):
-    config = stored(tmp_data)
-    config["integrations"].append({"type": "demo", "name": "second"})
-    (tmp_data / "test.yaml").write_text(yaml.safe_dump(config))
-
-    r = client.get(RESOURCES)
-
-    assert r.status_code == 200
-    assert [resource["name"] for resource in r.json()] == ["day_ahead", "unused", "demo-balance", "second-demo-balance"]
-    second = r.json()[3]
-    assert second["value"]["integration"] == {"type": "integration", "name": "second"}

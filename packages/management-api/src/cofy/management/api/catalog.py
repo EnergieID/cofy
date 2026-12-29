@@ -8,19 +8,15 @@ schema that governs writes and keeps every `$ref` local to the schema it appears
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Annotated, Any, get_args
+from typing import Annotated, Any
 
 from cofy.api import (
     BaseSettingsModel,
     IntegrationSettings,
-    ModuleSettings,
-    OutputGroup,
     ResourceSettings,
-    held_settings_of,
+    ResourceTemplate,
     integration_of,
-    outputs_of,
-    resources_of,
+    templates_of,
 )
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,91 +51,6 @@ def offers(integration: str) -> list[Offer]:
     return found
 
 
-class CatalogOutput(BaseModel):
-    """A ready-made module an integration type offers: the module to create, and the source to serve in it."""
-
-    name: str = Field(description="What the output is called, and the name of the module serving it.")
-    module: str = Field(description="The type of module serving the source.")
-    source: dict[str, Any] = Field(description="The source's settings, on top of the defaults its type gives them.")
-    description: str = Field(description="What the output is, shown beside its switch.")
-    integration: str | None = Field(
-        None, description="The type of integration the source reads from, when it has an `integration` field."
-    )
-    group: OutputGroup | None = Field(
-        None, description="The group this output is a variant of, shown under the group's name and description."
-    )
-
-
-def integration_outputs(integration: str) -> list[CatalogOutput]:
-    """The ready-made modules the type of *integration* offers, checked against the types registered.
-
-    A misdeclared output is a configuration error, so it is reported rather than served.
-    """
-    modules = ModuleSettings.registry()
-    found = []
-    for output in outputs_of(integration):
-        if output.module not in modules:
-            raise ValueError(
-                f"Integration {integration!r} offers output {output.name!r} served by unknown module type {output.module!r}"
-            )
-        source_type = output.source.get("type")
-        settings = held_settings_of(source_type)
-        if settings is None:
-            raise ValueError(
-                f"Integration {integration!r} offers output {output.name!r} with unknown source type {source_type!r}"
-            )
-        if integration_of(settings) != integration:
-            raise ValueError(
-                f"Integration {integration!r} offers output {output.name!r} whose source {source_type!r} reads from another integration"
-            )
-        served = _served_by(modules[output.module], settings)
-        if not served:
-            raise ValueError(
-                f"Module type {output.module!r} does not serve source {source_type!r}, offered as output {output.name!r} of integration {integration!r}"
-            )
-        offered = {resource.name for resource in resources_of(integration)}
-        for ref in _refs_in(output.source):
-            if ref not in offered:
-                raise ValueError(
-                    f"Integration {integration!r} offers output {output.name!r} referencing resource {ref!r}, which it doesn't offer"
-                )
-        found.append(
-            CatalogOutput(
-                name=output.name,
-                module=output.module,
-                source=output.source,
-                description=output.description or describe(settings),
-                integration=integration,
-                group=output.group,
-            )
-        )
-    return found
-
-
-def _refs_in(value: Any) -> Iterator[str]:
-    """Every resource reference's name in *value*, at any depth."""
-    if isinstance(value, dict):
-        if value.get("type") == "resource" and isinstance(value.get("name"), str):
-            yield value["name"]
-        for item in value.values():
-            yield from _refs_in(item)
-    elif isinstance(value, list):
-        for item in value:
-            yield from _refs_in(item)
-
-
-def _served_by(module_settings: type[BaseSettingsModel], source_settings: type[BaseSettingsModel]) -> bool:
-    """Whether the module's `source` field accepts *source_settings*."""
-    field = module_settings.model_fields.get("source")
-    if field is None:
-        return False
-    annotation = field.annotation
-    # Annotated[union, ...metadata] keeps its union as the first arg; a bare union is its own members.
-    union = get_args(annotation)[0] if hasattr(annotation, "__metadata__") else annotation
-    members = get_args(union) or (union,)  # a single member isn't wrapped in a union
-    return source_settings in members
-
-
 class CatalogEntry(BaseModel):
     """A module type or resource kind a community may configure."""
 
@@ -150,8 +61,8 @@ class CatalogEntry(BaseModel):
     offers: list[Offer] | None = Field(
         None, description="For a type of integration, what it offers to configure on top of it."
     )
-    outputs: list[CatalogOutput] | None = Field(
-        None, description="For a type of integration, the ready-made modules it offers, to switch on and off."
+    templates: list[ResourceTemplate] | None = Field(
+        None, description="For a type of integration, the resources it provides, to add on its page."
     )
     json_schema: dict[str, Any] = Field(
         alias="schema",
@@ -192,7 +103,7 @@ class CatalogRouter:
                 type=name,
                 description=describe(settings),
                 offers=offers(name) if self.family is IntegrationSettings else None,
-                outputs=integration_outputs(name) if self.family is IntegrationSettings else None,
+                templates=list(templates_of(name)) if self.family is IntegrationSettings else None,
                 schema=restrictions.schema(settings),
             )
             for name, settings in restrictions.catalog(self.family).items()

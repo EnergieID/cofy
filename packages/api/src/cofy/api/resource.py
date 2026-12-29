@@ -14,6 +14,8 @@ class ResourceSettings(BaseSettingsModel):
         pattern=r"^[a-z0-9_-]+$",
     )
     description: str | None = Field(None, description="What this resource is, shown when picking it elsewhere.")
+    # Every kind holds a value; the base declares it generically, and each kind narrows it to what it holds.
+    value: Any = Field(description="What the resource holds, as settings of the kind's held types.")
 
     @classmethod
     def held_types(cls) -> "dict[str, type[BaseModel]]":
@@ -35,8 +37,8 @@ class Resource(FromSettingsMixin, settings=ResourceSettings, abstract=True):
 
 
 def held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type[BaseSettingsModel] | None:
-    """The settings class of *type_name* among what a resource kind holds - its `held_types` maps the name to the
-    class itself, or to a union of them when the kind holds a family."""
+    """The settings class of *type_name* among what the resource kind *kind_settings* holds - its `held_types` maps
+    the name to the class itself, or to a union of them when the kind holds a family."""
     held = kind_settings.held_types().get(type_name)
     candidates = (held, *(get_args(held) if held is not None else ()))
     for candidate in candidates:
@@ -48,19 +50,3 @@ def held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type
         ):
             return candidate
     return None
-
-
-def kind_holding(type_name: Any) -> str | None:
-    """The kind of resource holding a value of *type_name*, across every kind of resource."""
-    if not isinstance(type_name, str):
-        return None
-    for kind, settings in ResourceSettings.registry().items():
-        if type_name in settings.held_types():
-            return kind
-    return None
-
-
-def held_settings_of(type_name: Any) -> type[BaseSettingsModel] | None:
-    """The settings class of the resource value of *type_name*, across every kind of resource."""
-    kind = kind_holding(type_name)
-    return held_settings(ResourceSettings.registry()[kind], type_name) if kind is not None else None

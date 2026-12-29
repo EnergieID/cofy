@@ -1,13 +1,13 @@
 """Integrations: connections to outside systems, configured once, and what they offer to configure on top of them.
 
 What an integration offers - types of source, kinds of community data - is whatever has an `integration` field
-typed `IntegrationRef[<its settings>]`.
+typed `IntegrationRef[<its settings>]`. What it provides ready-made - resources its type declares as templates -
+is added on its page and stored as real resources of the community.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
@@ -15,116 +15,157 @@ from pydantic_core import core_schema
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
 from .references import Items, NamedRef, _a
-from .resource import ResourceSettings, held_settings, kind_holding
+from .resource import ResourceSettings, held_settings
 from .secret import NAME_PATTERN
 
 
-class OutputGroup(BaseModel):
-    """Outputs sharing a group are variants of one another, shown together under the group's name."""
+class ResourceTemplate(BaseModel):
+    """A resource an integration type provides, as prefilled settings.
 
-    name: str = Field(
-        description="The group's key, and the heading its outputs are listed under.", pattern=NAME_PATTERN
-    )
-    description: str | None = Field(None, description="What the outputs of the group are, shown with the heading.")
-
-
-class Output(BaseModel):
-    """A module an integration offers ready-made: switched on, it is created with this source, nothing else to set.
-
-    The source's `type` names a source reading from the integration; the rest of it holds what differs from the
-    defaults its type gives it.
+    Added on the integration's page, it is stored as a real resource of the community, which can then be changed
+    like any other. References in its value are scoped to the integration instance on addition.
     """
 
+    type: str = Field(description="The kind of resource, such as `source`.")
     name: str = Field(
-        description="What the output is called, and the name of the module serving it.",
-        pattern=NAME_PATTERN,
+        pattern=NAME_PATTERN, description="What the resource is called, before scoping to the integration instance."
     )
-    module: str = Field(description="The type of module serving the source.")
-    source: dict[str, Any] = Field(description="The source's settings, on top of the defaults its type gives them.")
-    description: str | None = Field(
-        None, description="What the output is, shown beside its switch. Defaults to the source type's own."
-    )
-    group: OutputGroup | None = Field(
-        None, description="The group this output is a variant of, shown under the group's name and description."
-    )
+    value: dict[str, Any] = Field(description="The resource's value, as prefilled settings.")
+    description: str | None = Field(None, description="What the resource is, shown where it is offered.")
 
 
-class OfferedResource(BaseModel):
-    """A resource an integration offers ready-made, under `name`, holding `value` - a source, referred to the
-    integration where its type reads from one. References to other offered resources of the same integration
-    type, by their unscoped names, are scoped to the integration instance the same way."""
-
-    name: str = Field(pattern=NAME_PATTERN, description="What the resource is called.")
-    value: dict[str, Any] = Field(description="The resource's value: the source's settings, on top of its defaults.")
+def templates_of(integration: str) -> tuple[ResourceTemplate, ...]:
+    """The resources the type of *integration* provides, in declaration order."""
+    settings = IntegrationSettings.registry().get(integration)
+    model = getattr(settings, "_model", None) if settings is not None else None
+    return getattr(model, "resource_templates", ())
 
 
-_outputs: dict[str, tuple[Output, ...]] = {}
-_resources: dict[str, tuple[OfferedResource, ...]] = {}
+def materialize_templates(
+    integration: IntegrationSettings,
+    names: Sequence[str] | None,
+    resources: Sequence[ResourceSettings],
+    integrations: Sequence[IntegrationSettings] = (),
+) -> list[ResourceSettings]:
+    """The resources to store when templates of *integration* are added: *names*, or all of them when None.
 
-
-def register_outputs(integration: str, outputs: Sequence[Output]) -> None:
-    """Declare the ready-made modules the type of *integration* offers, by integration type.
-
-    Called where the integration's sources are defined, so installing them is what offers the outputs.
+    References in a template's value are scoped to the instance - its `integration` ref, and refs to sibling
+    templates, which are materialized first when missing and referenced when they exist. A requested template
+    whose scoped name is taken gets a `-2`, `-3`, ... suffix; *None* for *names* skips the ones already there.
+    References to anything else must resolve against *resources* and *integrations*, or a ValueError is raised.
     """
-    _outputs[integration] = tuple(outputs)
+    available = {template.name: template for template in templates_of(integration.type)}
+    taken = {resource.name for resource in resources}
+    integration_names = {item.name for item in integrations} | {integration.name}
+    created: list[ResourceSettings] = []
+
+    def scoped(name: str) -> str:
+        return name if integration.name == integration.type else f"{integration.name}-{name}"
+
+    def free(name: str) -> str:
+        if name not in taken:
+            return name
+        suffix = 2
+        while f"{name}-{suffix}" in taken:
+            suffix += 1
+        return f"{name}-{suffix}"
+
+    def ensure(name: str) -> str:
+        """The name a sibling template's resource has or gets, materializing it when missing."""
+        if scoped(name) in taken:
+            return scoped(name)
+        return add(available[name], suffix=False)
+
+    def add(template: ResourceTemplate, suffix: bool) -> str:
+        name = scoped(template.name)
+        if suffix:
+            name = free(name)
+        value = _scope_value(template.value, integration, available, ensure)
+        settings = ResourceSettings.registry().get(template.type)
+        if settings is None:
+            raise ValueError(
+                f"Integration {integration.type!r} provides template {template.name!r} of unknown resource kind "
+                f"{template.type!r}"
+            )
+        held = held_settings(settings, value.get("type"))
+        if held is not None:
+            reads_from = integration_of(held)
+            if reads_from is not None and reads_from != integration.type:
+                raise ValueError(
+                    f"Template {template.name!r} of integration {integration.type!r} holds {value.get('type')!r}, "
+                    f"which reads from integration {reads_from!r}"
+                )
+            if reads_from == integration.type and "integration" not in value:
+                # A value whose type reads from this integration refers to it by default; scoped to the instance.
+                value = {**value, "integration": {"type": "integration", "name": integration.name}}
+        _check_refs(value, template, taken, integration_names)
+        data: dict[str, Any] = {"type": template.type, "name": name, "value": value}
+        if template.description is not None:
+            data["description"] = template.description
+        created.append(settings.model_validate(data))
+        taken.add(name)
+        return name
+
+    requested = list(available) if names is None else list(names)
+    for name in requested:
+        if name not in available:
+            raise ValueError(f"Integration {integration.type!r} provides no template {name!r}")
+        if names is None and scoped(name) in taken:
+            continue  # adding all skips what is already there
+        add(available[name], suffix=names is not None)
+    return created
 
 
-def outputs_of(integration: str) -> tuple[Output, ...]:
-    """The ready-made modules the type of *integration* offers."""
-    return _outputs.get(integration, ())
-
-
-def register_resources(integration: str, resources: Sequence[OfferedResource]) -> None:
-    """Declare the ready-made resources the type of *integration* offers, by integration type - shared inputs its
-    outputs reference, such as one source of raw data. Called where the integration's sources are defined."""
-    _resources[integration] = tuple(resources)
-
-
-def resources_of(integration: str) -> tuple[OfferedResource, ...]:
-    """The ready-made resources the type of *integration* offers."""
-    return _resources.get(integration, ())
-
-
-def offered_resource_name(integration_name: str, integration_type: str, name: str) -> str:
-    """The name a resource an integration offers has in a community: the offered name itself for the integration
-    named after its type, and prefixed with the integration's name for any other, so several instances of one type
-    don't offer resources under the same name."""
-    return name if integration_name == integration_type else f"{integration_name}-{name}"
-
-
-def offered_resources(integrations: Sequence[Any]) -> list[Any]:
-    """The resources the integrations offer ready-made, as resource settings: one per output and per offered
-    resource of each integration's type, holding its value referred to that integration instance, so modules can
-    reference it instead of configuring the source themselves. A stored resource of the same name wins."""
-    offered = []
-    for integration in integrations:
-        scope = partial(offered_resource_name, integration.name, integration.type)
-        items = [(output.name, output.source) for output in outputs_of(integration.type)]
-        items += [(resource.name, resource.value) for resource in resources_of(integration.type)]
-        names = {name for name, _ in items}
-        for name, value in items:
-            kind = kind_holding(value.get("type"))
-            if kind is None:
-                continue
-            settings = ResourceSettings.registry()[kind]
-            scoped = _scope_refs(value, names, scope)
-            held = held_settings(settings, scoped.get("type"))
-            if held is not None and integration_of(held) == integration.type:
-                scoped = {**scoped, "integration": {"type": "integration", "name": integration.name}}
-            offered.append(settings.model_validate({"type": kind, "name": scope(name), "value": scoped}))
-    return offered
-
-
-def _scope_refs(value: Any, offered_names: set[str], scope: Callable[[str], str]) -> Any:
-    """*value* with every reference to an offered resource of the same names renamed by *scope*."""
+def _scope_value(
+    value: Any,
+    integration: IntegrationSettings,
+    available: dict[str, ResourceTemplate],
+    ensure: Callable[[str], str],
+) -> Any:
+    """*value* with its references scoped to the instance: integration refs to it, sibling template refs to the
+    names their resources have or get."""
     if isinstance(value, dict):
-        if value.get("type") == "resource" and value.get("name") in offered_names:
-            return {**value, "name": scope(value["name"])}
-        return {key: _scope_refs(item, offered_names, scope) for key, item in value.items()}
+        if value.get("type") == "integration":
+            return {**value, "name": integration.name}
+        if value.get("type") == "resource" and isinstance(value.get("name"), str):
+            name = value["name"]
+            if name in available:
+                return {**value, "name": ensure(name)}
+            return value
+        return {key: _scope_value(item, integration, available, ensure) for key, item in value.items()}
     if isinstance(value, list):
-        return [_scope_refs(item, offered_names, scope) for item in value]
+        return [_scope_value(item, integration, available, ensure) for item in value]
     return value
+
+
+def _check_refs(
+    value: Any,
+    template: ResourceTemplate,
+    taken: set[str],
+    integration_names: set[str],
+) -> None:
+    """Refuse a materialized value whose references resolve to nothing that exists or is being created."""
+    missing = _missing_refs(value, taken, integration_names)
+    if missing:
+        raise ValueError(
+            f"Template {template.name!r} references {', '.join(missing)}, which doesn't exist; add it first"
+        )
+
+
+def _missing_refs(value: Any, taken: set[str], integration_names: set[str]) -> list[str]:
+    missing: list[str] = []
+    if isinstance(value, dict):
+        kind, name = value.get("type"), value.get("name")
+        if kind == "resource" and isinstance(name, str) and name not in taken:
+            missing.append(f"resource {name!r}")
+        elif kind == "integration" and isinstance(name, str) and name not in integration_names:
+            missing.append(f"integration {name!r}")
+        for item in value.values():
+            missing.extend(_missing_refs(item, taken, integration_names))
+    elif isinstance(value, list):
+        for item in value:
+            missing.extend(_missing_refs(item, taken, integration_names))
+    return missing
 
 
 class IntegrationSettings(BaseSettingsModel):
@@ -166,6 +207,14 @@ if TYPE_CHECKING:
 
 class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True):
     """A connection to an outside system, with what everything reading from it shares, such as its credentials."""
+
+    resource_templates: ClassVar[tuple[ResourceTemplate, ...]] = ()
+    """The resources this integration type provides, as prefilled settings, in declaration order."""
+
+    @classmethod
+    def add_resource_templates(cls, *templates: ResourceTemplate) -> None:
+        """Extend what this type provides - called from packages owning source types its own package doesn't know."""
+        cls.resource_templates = (*cls.resource_templates, *templates)
 
     async def check(self) -> bool:
         """Whether the outside system was checked: raise a `SourceError` when it can't be used with these settings, and

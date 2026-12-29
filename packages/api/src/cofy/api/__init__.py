@@ -13,22 +13,16 @@ from .integration import (
     Integration,
     IntegrationRef,
     IntegrationSettings,
-    OfferedResource,
-    Output,
-    OutputGroup,
+    ResourceTemplate,
     integration_field,
     integration_of,
-    offered_resource_name,
-    offered_resources,
-    outputs_of,
-    register_outputs,
-    register_resources,
-    resources_of,
+    materialize_templates,
+    templates_of,
 )
 from .json_schema import schema_without
 from .module import Module, ModuleSettings
 from .references import Referable, RefSettings
-from .resource import Resource, ResourceSettings, held_settings, held_settings_of, kind_holding
+from .resource import Resource, ResourceSettings, held_settings
 from .retry import aretry, is_transient, retry
 from .secret import (
     DECRYPTION_KEY,
@@ -58,17 +52,10 @@ __all__ = [
     "Integration",
     "IntegrationRef",
     "IntegrationSettings",
-    "Output",
-    "OutputGroup",
     "integration_field",
     "integration_of",
-    "OfferedResource",
-    "offered_resource_name",
-    "offered_resources",
-    "outputs_of",
-    "register_outputs",
-    "register_resources",
-    "resources_of",
+    "materialize_templates",
+    "templates_of",
     "schema_without",
     "Module",
     "ModuleSettings",
@@ -77,8 +64,7 @@ __all__ = [
     "Resource",
     "ResourceSettings",
     "held_settings",
-    "held_settings_of",
-    "kind_holding",
+    "ResourceTemplate",
     "Secret",
     "SecretValue",
     "DECRYPTION_KEY",

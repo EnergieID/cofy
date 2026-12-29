@@ -5,16 +5,17 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Annotated
 
-from cofy.api import IntegrationSettings, Secret, offered_resources, storing_secrets
+from cofy.api import IntegrationSettings, ResourceSettings, Secret, materialize_templates, storing_secrets
 from cofy.api.references import iter_models
 from cofy.modules.discovery import discover_all_types
 from fastapi import Depends, Path
+from pydantic import BaseModel, Field
 
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
-from ..domain.in_use import check_unused, check_unused_offered
+from ..domain.in_use import impact_of
 from ..domain.requirements import provided_by_default, required_integrations
-from ..errors import ResourceNotFoundError
+from ..errors import ResourceInUseError, ResourceNotFoundError
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
 from ..persitance.resources import ResourcesPersistence
@@ -23,10 +24,20 @@ from ..policies.policy import Policy, PolicyRouter
 # Import every installed type, so the union below is complete.
 discover_all_types()
 if TYPE_CHECKING:
-    # The runtime union below isn't a static type; the base class is the stand-in.
+    # The runtime unions below aren't static types; the base classes are the stand-ins.
     AnyIntegrationSettings = IntegrationSettings
+    AnyResourceSettings = ResourceSettings
 else:
     AnyIntegrationSettings = IntegrationSettings.union_type()
+    AnyResourceSettings = ResourceSettings.union_type()
+
+
+class TemplateSelection(BaseModel):
+    """The templates of an integration's type to add as resources."""
+
+    templates: list[str] | None = Field(
+        None, description="The templates to add, by name; every one of them when omitted."
+    )
 
 
 class IntegrationsRouter:
@@ -71,6 +82,14 @@ class IntegrationsRouter:
             dependencies=storing,
         )
         self.router.add_api_route("/{name}", self.delete, methods=["DELETE"], rule=Policy.delete, status_code=204)
+        self.router.add_api_route(
+            "/{name}/resources",
+            self.add_resources,
+            methods=["POST"],
+            rule=Policy.create,
+            status_code=201,
+            response_model_exclude_unset=True,
+        )
 
     def all(self, slug: Annotated[str, Path(description="Community slug")]) -> list[AnyIntegrationSettings]:
         return self.persistence.all(slug)
@@ -127,15 +146,34 @@ class IntegrationsRouter:
         with storing_secrets(self.encryption_key, [m for m in iter_models(stored) if isinstance(m, Secret)]):
             yield
 
-    def delete(self, slug: str, name: str) -> None:
+    def add_resources(self, slug: str, name: str, payload: TemplateSelection) -> list[AnyResourceSettings]:
+        """Add the resources the integration's type provides as templates, stored as real resources."""
+        integration = self.persistence.get(slug, name)
+        created = materialize_templates(
+            integration, payload.templates, self.resources.all(slug), self.persistence.all(slug)
+        )
+        restrictions = self.allowed.restrictions(slug)
+        for resource in created:
+            restrictions.check(resource)
+            self.resources.create(slug, resource)
+        return created
+
+    def delete(self, slug: str, name: str, cascade: bool = False) -> None:
         stored = self.persistence.get(slug, name)
-        check_unused("integration", name, self.modules.all(slug), self.resources.all(slug))
-        offered = [
-            resource
-            for resource in offered_resources(self.persistence.all(slug))
-            if getattr(getattr(resource.value, "integration", None), "name", None) == name
-        ]
-        check_unused_offered(name, offered, self.modules.all(slug))
+        modules = self.modules.all(slug)
+        resources = self.resources.all(slug)
+        impacted_modules, impacted_resources = impact_of(name, modules, resources)
+        if impacted_modules or impacted_resources:
+            if not cascade:
+                users = [f"module {module.type}:{module.name}" for module in impacted_modules]
+                users += [f"resource {resource.name}" for resource in impacted_resources]
+                raise ResourceInUseError(
+                    f"Integration {name!r} is still used by {', '.join(users)}; pass cascade=true to delete it with them"
+                )
+            for module in impacted_modules:
+                self.modules.delete(slug, module.type, module.name)
+            for resource in impacted_resources:
+                self.resources.delete(slug, resource.name)
         for integration in self.persistence.all(slug):
             if (
                 integration.name != name

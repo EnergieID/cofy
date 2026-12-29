@@ -7,19 +7,18 @@ from pathlib import Path
 import pytest
 import yaml
 from cofy.api import (
-    Output,
+    ResourceTemplate,
     SourceUnauthorizedError,
     decrypt_secret,
     encrypt_secret,
     generate_keypair,
-    register_outputs,
     secret_id,
 )
+from cofy.integrations.demo import DemoIntegration
 from cofy.integrations.entsoe import EntsoeIntegration
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from cofy.management.api.catalog import integration_outputs
 from cofy.management.api.integration_status import IntegrationStatusRouter
 from cofy.management.api.integrations import IntegrationsRouter
 from cofy.management.errors import EXCEPTION_HANDLERS
@@ -152,21 +151,40 @@ def test_an_integration_read_from_cant_be_deleted(client: TestClient):
     assert client.delete(f"{INTEGRATIONS}/demo").status_code == 204
 
 
-def test_an_integration_whose_offered_resource_a_module_serves_cant_be_deleted(client: TestClient, data: Path):
-    register_outputs("demo", [Output(name="demo-balance", module="timeseries", source={"type": "demo_energy_balance"})])
-    try:
-        config = yaml.safe_load((data / "test.yaml").read_text())
-        config["modules"].append(
-            {"type": "timeseries", "name": "demo-balance", "source": {"type": "resource", "name": "demo-balance"}}
-        )
-        (data / "test.yaml").write_text(yaml.safe_dump(config))
+def test_an_integration_whose_resource_a_module_serves_cant_be_deleted(
+    client: TestClient, data: Path, demo_templates: None
+):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    config = yaml.safe_load((data / "test.yaml").read_text())
+    config["modules"].append(
+        {"type": "timeseries", "name": "balance", "source": {"type": "resource", "name": "demo-balance"}}
+    )
+    (data / "test.yaml").write_text(yaml.safe_dump(config))
 
-        r = client.delete(f"{INTEGRATIONS}/demo")
+    r = client.delete(f"{INTEGRATIONS}/demo")
 
-        assert r.status_code == 409
-        assert "demo-balance" in r.json()["detail"]
-    finally:
-        register_outputs("demo", [])
+    assert r.status_code == 409
+    assert "resource demo-balance" in r.json()["detail"]
+    assert "module timeseries:balance" in r.json()["detail"]
+
+
+def test_deleting_an_integration_with_cascade_removes_what_would_be_left_dangling(
+    client: TestClient, data: Path, demo_templates: None
+):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    config = yaml.safe_load((data / "test.yaml").read_text())
+    config["modules"].append(
+        {"type": "timeseries", "name": "balance", "source": {"type": "resource", "name": "demo-balance"}}
+    )
+    (data / "test.yaml").write_text(yaml.safe_dump(config))
+
+    r = client.delete(f"{INTEGRATIONS}/demo?cascade=true")
+
+    assert r.status_code == 204
+    stored_config = yaml.safe_load((data / "test.yaml").read_text())
+    assert [i["type"] for i in stored_config["integrations"]] == ["entsoe"]
+    assert "demo-balance" not in [resource["name"] for resource in stored_config["resources"]]
+    assert "balance" not in [module["name"] for module in stored_config["modules"]]
 
 
 # ── integrations a saved settings graph references ─────────────────────────
@@ -226,30 +244,66 @@ def test_each_type_of_integration_says_what_it_offers(client: TestClient):
     assert {"kind": "member_source", "type": "demo_members"} in catalog["demo"]["offers"]
 
 
-def test_an_integration_type_lists_the_ready_made_modules_it_offers(client: TestClient):
-    register_outputs("demo", [Output(name="members", module="members", source={"type": "demo_members"})])
-    try:
-        catalog = {entry["type"]: entry for entry in client.get(f"{COMMUNITY}/catalog/integrations").json()}
-        outputs = catalog["demo"]["outputs"]
-        assert len(outputs) == 1
-        assert outputs[0]["name"] == "members"
-        assert outputs[0]["module"] == "members"
-        assert outputs[0]["source"] == {"type": "demo_members"}
-        assert outputs[0]["integration"] == "demo"
-        assert outputs[0]["description"]
-        # an integration type without outputs says so with an empty list, not a missing one
-        assert catalog["entsoe"]["outputs"] == []
-    finally:
-        register_outputs("demo", [])
+def test_an_integration_type_lists_the_resource_templates_it_provides(client: TestClient, demo_templates: None):
+    catalog = {entry["type"]: entry for entry in client.get(f"{COMMUNITY}/catalog/integrations").json()}
+
+    templates = catalog["demo"]["templates"]
+    assert len(templates) == 1
+    assert templates[0]["name"] == "demo-balance"
+    assert templates[0]["type"] == "source"
+    assert templates[0]["value"] == {"type": "demo_energy_balance"}
+    # an integration type without templates says so with an empty list, not a missing one
+    assert catalog["entsoe"]["templates"] == []
 
 
-def test_a_misdeclared_output_is_reported():
-    register_outputs("demo", [Output(name="wrong", module="billing", source={"type": "demo_members"})])
+def test_adding_a_template_stores_its_resource(client: TestClient, data: Path, demo_templates: None):
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+
+    assert r.status_code == 201
+    (created,) = r.json()
+    assert created["name"] == "demo-balance"
+    assert created["value"]["integration"] == {"type": "integration", "name": "demo"}
+    stored_resources = yaml.safe_load((data / "test.yaml").read_text())["resources"]
+    assert "demo-balance" in [resource["name"] for resource in stored_resources]
+
+
+def test_adding_all_templates_skips_those_already_there(client: TestClient, demo_templates: None):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={})
+
+    assert r.status_code == 201
+    assert r.json() == []
+
+
+def test_adding_a_template_whose_name_is_taken_suffixes_it(client: TestClient, demo_templates: None):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+
+    assert r.status_code == 201
+    assert [resource["name"] for resource in r.json()] == ["demo-balance-2"]
+
+
+def test_adding_an_unknown_template_is_refused(client: TestClient, demo_templates: None):
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["nope"]})
+
+    assert r.status_code == 422
+    assert "provides no template" in r.json()["detail"]
+
+
+def test_a_template_holding_a_source_of_another_integration_is_refused(client: TestClient):
+    original = DemoIntegration.resource_templates
+    DemoIntegration.add_resource_templates(
+        ResourceTemplate(type="source", name="wrong", value={"type": "entsoe_day_ahead"})
+    )
     try:
-        with pytest.raises(ValueError, match="does not serve source 'demo_members'"):
-            integration_outputs("demo")
+        r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["wrong"]})
+
+        assert r.status_code == 422
+        assert "reads from integration 'entsoe'" in r.json()["detail"]
     finally:
-        register_outputs("demo", [])
+        DemoIntegration.resource_templates = original
 
 
 def test_only_what_the_communitys_integrations_offer_can_be_configured(client: TestClient):

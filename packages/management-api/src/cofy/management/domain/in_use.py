@@ -22,15 +22,32 @@ def _references(settings: Any, collection: str, name: str) -> bool:
     return any(ref.name == name for ref in references_in(settings, collection))
 
 
-def check_unused_offered(integration: str, offered: list[Any], modules: list[ModuleSettings]) -> None:
-    """Refuse to delete `integration` while a module references one of the resources it offers, by name."""
-    names = {resource.name for resource in offered}
-    users = [
-        f"module {module.type}:{module.name}"
-        for module in modules
-        if any(ref.name in names for ref in references_in(module, "resource"))
-    ]
-    if users:
-        raise ResourceInUseError(
-            f"Integration {integration!r} is still used through its offered resources by {', '.join(users)}"
-        )
+def impact_of(
+    integration: str, modules: list[ModuleSettings], resources: list[Any]
+) -> tuple[list[ModuleSettings], list[Any]]:
+    """The modules and resources that deleting `integration` would leave dangling, transitively: what references
+    it, what references those, and so on. Modules are leaves - nothing references them."""
+    impacted_modules: list[ModuleSettings] = []
+    impacted_resources: list[Any] = []
+    resource_names: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for module in modules:
+            if module in impacted_modules:
+                continue
+            if any(ref.name == integration for ref in references_in(module, "integration")) or any(
+                ref.name in resource_names for ref in references_in(module, "resource")
+            ):
+                impacted_modules.append(module)
+                changed = True
+        for resource in resources:
+            if resource.name in resource_names:
+                continue
+            if any(ref.name == integration for ref in references_in(resource, "integration")) or any(
+                ref.name in resource_names for ref in references_in(resource, "resource")
+            ):
+                impacted_resources.append(resource)
+                resource_names.add(resource.name)
+                changed = True
+    return impacted_modules, impacted_resources

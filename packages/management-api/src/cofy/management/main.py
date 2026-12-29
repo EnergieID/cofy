@@ -123,18 +123,12 @@ for family, subject, path, tag in (
     )
 app.include_router(AllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)
 app.include_router(CommunityAllowedTypesRouter(allowed, FileCommunitiesPersistence()).router)
-integrations_persistence = FileIntegrationsPersistence()
-app.include_router(
-    ResourcesRouter(
-        FileResourcesPersistence(), FileModulesPersistence(), allowed, integrations=integrations_persistence
-    ).router
-)
+app.include_router(ResourcesRouter(FileResourcesPersistence(), FileModulesPersistence(), allowed).router)
 app.include_router(
     ResourcesRouter(
         FileResourcesPersistence(),
         FileModulesPersistence(),
         allowed,
-        integrations=integrations_persistence,
         kind="source",
         path="sources",
         tag="Sources",
