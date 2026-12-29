@@ -50,15 +50,11 @@ class CofyAPISettings(BaseSettingsModel):
 
     @model_validator(mode="after")
     def _check_references(self):
-        check_references(self._all_resources(), self.integrations, self.modules, self.auth)
+        check_references(self.resources, self.integrations, self.modules, self.auth)
         return self
 
-    def _all_resources(self) -> list[Any]:
-        """The community's stored resources."""
-        return list(self.resources)
-
     def convert(self) -> Any:
-        with resolving(self._all_resources(), self.integrations):
+        with resolving(self.resources, self.integrations):
             return super().convert()
 
 
