@@ -41,10 +41,7 @@ class Module(APIRouter, FromSettingsMixin, ABC, settings=ModuleSettings, abstrac
         tags: list[str | Enum] | None = None,
         **kwargs,
     ):
-        # A standalone configuration that leaves the name empty gets the default one; the management API fills an
-        # empty name in before it stores a module, so it never reaches here empty.
-        name = name or "default"
-        self._name = name
+        self._name = name or "default"
         self._description = description
         self._display_name = display_name
         super().__init__(
