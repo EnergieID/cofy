@@ -124,7 +124,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure, with the select options its own configuration offers.
+         * @description List what this community may configure.
          */
         get: operations["all_management_communities__slug__catalog_modules_get"];
         put?: never;
@@ -144,7 +144,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure, with the select options its own configuration offers.
+         * @description List what this community may configure.
          */
         get: operations["all_management_communities__slug__catalog_resources_get"];
         put?: never;
@@ -164,7 +164,7 @@ export interface paths {
         };
         /**
          * All
-         * @description List what this community may configure, with the select options its own configuration offers.
+         * @description List what this community may configure.
          */
         get: operations["all_management_communities__slug__catalog_integrations_get"];
         put?: never;
@@ -361,6 +361,26 @@ export interface paths {
         post?: never;
         /** Delete */
         delete: operations["delete_management_communities__slug__integrations__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/communities/{slug}/integrations/{name}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Resources
+         * @description Add the resources the integration's type provides as templates, stored as real resources.
+         */
+        post: operations["add_resources_management_communities__slug__integrations__name__resources_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -657,10 +677,10 @@ export interface components {
              */
             offers?: components["schemas"]["Offer"][] | null;
             /**
-             * Outputs
-             * @description For a type of integration, the ready-made modules it offers, to switch on and off.
+             * Templates
+             * @description For a type of integration, the resources it provides, to add on its page.
              */
-            outputs?: components["schemas"]["CatalogOutput"][] | null;
+            templates?: components["schemas"]["ResourceTemplate"][] | null;
             /**
              * Schema
              * @description Self-contained JSON Schema for a full payload of this type, as the community may configure it.
@@ -668,41 +688,6 @@ export interface components {
             schema: {
                 [key: string]: unknown;
             };
-        };
-        /**
-         * CatalogOutput
-         * @description A ready-made module an integration type offers: the module to create, and the source to serve in it.
-         */
-        CatalogOutput: {
-            /**
-             * Name
-             * @description What the output is called, and the name of the module serving it.
-             */
-            name: string;
-            /**
-             * Module
-             * @description The type of module serving the source.
-             */
-            module: string;
-            /**
-             * Source
-             * @description The source's settings, on top of the defaults its type gives them.
-             */
-            source: {
-                [key: string]: unknown;
-            };
-            /**
-             * Description
-             * @description What the output is, shown beside its switch.
-             */
-            description: string;
-            /**
-             * Integration
-             * @description The type of integration the source reads from, when it has an `integration` field.
-             */
-            integration?: string | null;
-            /** @description The group this output is a variant of, shown under the group's name and description. */
-            group?: components["schemas"]["OutputGroup"] | null;
         };
         /**
          * CommunityBody
@@ -2650,7 +2635,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: components["schemas"]["DemoMembersSourceSettings"] | components["schemas"]["RefSettings"];
+            value: components["schemas"]["DemoMembersSourceSettings"];
         };
         /**
          * MembersModuleSettings
@@ -2936,22 +2921,6 @@ export interface components {
             oidc_client_id: string;
         };
         /**
-         * OutputGroup
-         * @description Outputs sharing a group are variants of one another, shown together under the group's name.
-         */
-        OutputGroup: {
-            /**
-             * Name
-             * @description The group's key, and the heading its outputs are listed under.
-             */
-            name: string;
-            /**
-             * Description
-             * @description What the outputs of the group are, shown with the heading.
-             */
-            description?: string | null;
-        };
-        /**
          * PeriodicFormula
          * @description A fixed amount charged every period, independent of usage.
          */
@@ -3008,6 +2977,37 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /**
+         * ResourceTemplate
+         * @description A resource an integration type provides, as prefilled settings.
+         *
+         *     Added on the integration's page, it is stored as a real resource of the community, which can then be changed
+         *     like any other. References in its value are scoped to the integration instance on addition.
+         */
+        ResourceTemplate: {
+            /**
+             * Type
+             * @description The kind of resource, such as `source`.
+             */
+            type: string;
+            /**
+             * Name
+             * @description What the resource is called, before scoping to the integration instance.
+             */
+            name: string;
+            /**
+             * Value
+             * @description The resource's value, as prefilled settings.
+             */
+            value: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description
+             * @description What the resource is, shown where it is offered.
+             */
+            description?: string | null;
         };
         /**
          * Role
@@ -3262,7 +3262,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"]) | components["schemas"]["RefSettings"];
+            value: components["schemas"]["DirectiveSourceSettings-Input"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Input"] | components["schemas"]["SimultaneitySourceSettings-Input"] | components["schemas"]["DemoBoundarySourceSettings-Input"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Input"] | components["schemas"]["DemoProductionSourceSettings-Input"] | components["schemas"]["DemoRatioSourceSettings-Input"] | components["schemas"]["DemoTariffSourceSettings-Input"] | components["schemas"]["EliaSolarForecastSourceSettings-Input"] | components["schemas"]["EnergyCostTariffSourceSettings-Input"] | components["schemas"]["EnergyIDDatasetSettings-Input"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Input"] | components["schemas"]["EvoAllocationSourceSettings-Input"] | components["schemas"]["EvoForecastSourceSettings-Input"] | components["schemas"]["NedProductionForecastSourceSettings-Input"];
         };
         /**
          * SourceResourceSettings
@@ -3285,7 +3285,7 @@ export interface components {
              */
             description?: string | null;
             /** Value */
-            value: (components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"]) | components["schemas"]["RefSettings"];
+            value: components["schemas"]["DirectiveSourceSettings-Output"] | components["schemas"]["DynamicBoundaryDirectiveSourceSettings-Output"] | components["schemas"]["SimultaneitySourceSettings-Output"] | components["schemas"]["DemoBoundarySourceSettings-Output"] | components["schemas"]["DemoEnergyBalanceSourceSettings-Output"] | components["schemas"]["DemoProductionSourceSettings-Output"] | components["schemas"]["DemoRatioSourceSettings-Output"] | components["schemas"]["DemoTariffSourceSettings-Output"] | components["schemas"]["EliaSolarForecastSourceSettings-Output"] | components["schemas"]["EnergyCostTariffSourceSettings-Output"] | components["schemas"]["EnergyIDDatasetSettings-Output"] | components["schemas"]["EntsoeDayAheadTariffSourceSettings-Output"] | components["schemas"]["EvoAllocationSourceSettings-Output"] | components["schemas"]["EvoForecastSourceSettings-Output"] | components["schemas"]["NedProductionForecastSourceSettings-Output"];
         };
         /**
          * Subject
@@ -3397,10 +3397,10 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
-            /** @description The energy-cost integration the tariff belongs to. */
-            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Input"];
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
         };
         /**
          * TariffResourceSettings
@@ -3422,10 +3422,10 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
-            /** @description The energy-cost integration the tariff belongs to. */
-            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Output"];
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
         };
         /**
          * TariffVersion
@@ -3506,6 +3506,17 @@ export interface components {
             fixed?: {
                 [key: string]: components["schemas"]["IndexFormula"] | components["schemas"]["PeriodicFormula"] | components["schemas"]["UnitPeriodicFormula"] | components["schemas"]["ScheduledFormulas-Output"] | components["schemas"]["TieredFormula-Output"] | components["schemas"]["MinimumFormula-Output"] | components["schemas"]["MaximumFormula-Output"] | components["schemas"]["MeterTypeFormula-Output"];
             };
+        };
+        /**
+         * TemplateSelection
+         * @description The templates of an integration's type to add as resources.
+         */
+        TemplateSelection: {
+            /**
+             * Templates
+             * @description The templates to add, by name; every one of them when omitted.
+             */
+            templates?: string[] | null;
         };
         /**
          * TierBand
@@ -4882,7 +4893,9 @@ export interface operations {
     };
     delete_management_communities__slug__integrations__name__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -4898,6 +4911,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_resources_management_communities__slug__integrations__name__resources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"])[];
+                };
             };
             /** @description Validation Error */
             422: {

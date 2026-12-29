@@ -10,6 +10,8 @@ export interface Change<Scope extends unknown[], Id> {
   action: "create" | "replace" | "delete";
   scope: Scope;
   id: Id;
+  /** The delete removed other items too, such as what a cascading delete leaves dangling. */
+  cascaded?: boolean;
 }
 
 /**
@@ -75,7 +77,7 @@ export abstract class Collection<
   /** The path of one item, its `{placeholders}` filled from the scope and then the {@link idParts}. */
   protected abstract readonly itemPath: PathsWithMethod<paths, "put"> & PathsWithMethod<paths, "delete">;
 
-  private readonly onChange?: (change: Change<Scope, Id>) => void;
+  protected readonly onChange?: (change: Change<Scope, Id>) => void;
 
   /** *onChange* is called after every write that succeeded, to invalidate what depends on it. */
   public constructor(api: ApiClient, onChange?: (change: Change<Scope, Id>) => void) {

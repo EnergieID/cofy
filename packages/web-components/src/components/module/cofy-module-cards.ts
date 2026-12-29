@@ -48,7 +48,7 @@ export class CofyModuleCards extends CofyCardList {
     this.report("module-edit", { slug: this.slug, id: { type: item.type, name: item.id } });
   }
 
-  protected async deleteItem(item: CardItem): Promise<void> {
+  protected async deleteItem(item: CardItem, _cascade: boolean): Promise<void> {
     await this.cofy.modules.delete(this.slug, { type: item.type, name: item.id });
   }
 }

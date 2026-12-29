@@ -45,8 +45,12 @@ export class CofyIntegrationCards extends CofyCardList {
     this.report("integration-edit", { slug: this.slug, name: item.id });
   }
 
-  protected async deleteItem(item: CardItem): Promise<void> {
-    await this.cofy.integrations.delete(this.slug, item.id);
+  protected override supportsCascadeDelete(): boolean {
+    return true;
+  }
+
+  protected async deleteItem(item: CardItem, cascade: boolean): Promise<void> {
+    await this.cofy.integrations.delete(this.slug, item.id, { cascade });
   }
 }
 
