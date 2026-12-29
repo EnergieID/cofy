@@ -55,7 +55,7 @@ export class CofyReferableForm extends CofyFormField {
     const actions: MenuAction[] = [];
     // Only offered once there is something to pick.
     if (this.fitting(referable).length > 0) {
-      actions.push({ id: "use-resource", label: this.t("form.useResource"), run: (): void => this.useResource() });
+      actions.push({ id: "use-resource", label: this.t("form.useResource"), run: (): void => this.useResource(referable) });
     }
     if (this.canSave(schema)) {
       actions.push({
@@ -95,14 +95,12 @@ export class CofyReferableForm extends CofyFormField {
 
   private renderRef(ref: ResourceRef, referable: Referable, valueSchema: JsonSchema): TemplateResult {
     const options = this.fitting(referable);
-    // An empty name means the community's only fitting resource, so where there is exactly one, it is what shows.
-    const name = ref.name || (options.length === 1 ? (options[0]?.name ?? "") : "");
     // Labelled only for assistive technology: it sits under the field's own label, which names what it picks.
     const picker = html`<wa-select
       class="wa-visually-hidden-label"
       label=${this.label || this.t("form.resource")}
       placeholder=${this.t("form.chooseResource")}
-      .value=${name}
+      .value=${ref.name}
       ?disabled=${options.length === 0}
       lang=${this.i18n?.resolvedLanguage ?? "en"}
       @change=${(event: Event): void => this.onChoose(event)}
@@ -152,9 +150,10 @@ export class CofyReferableForm extends CofyFormField {
     return resource.description ? `${resource.name} — ${resource.description}` : resource.name;
   }
 
-  private useResource(): void {
+  private useResource(referable: Referable): void {
     this.replaced = this.value;
-    this.emit({ type: "resource", name: "" });
+    // Offered only once there is something to pick; start from the first, changeable in the picker.
+    this.emit({ type: "resource", name: this.fitting(referable)[0]?.name ?? "" });
   }
 
   private specifyValue(schema: JsonSchema): void {

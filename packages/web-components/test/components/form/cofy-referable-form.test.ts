@@ -195,7 +195,7 @@ describe("cofy-referable-form", () => {
     run(refMenu(element), "specify-value");
     await settle(element);
 
-    expect(values).toEqual([{ type: "resource", name: "" }, "real"]);
+    expect(values).toEqual([{ type: "resource", name: "greeting" }, "real"]);
     expect(valueForm(element)).not.toBeNull();
   });
 
@@ -216,20 +216,6 @@ describe("cofy-referable-form", () => {
     picker.dispatchEvent(new Event("change", { bubbles: true }));
 
     expect(values).toEqual([{ type: "resource", name: "day_ahead" }]);
-  });
-
-  it("shows the only fitting resource as picked where the reference has no name", async () => {
-    const element = await mount(source, { type: "resource", name: "" });
-
-    expect(element.shadowRoot!.querySelector<HTMLElement & { value: string }>("wa-select")!.value).toBe("day_ahead");
-  });
-
-  it("leaves the picker empty where an empty name could pick more than one resource", async () => {
-    const anySource: JsonSchema = { ...source, "x-referable": { kind: "source" } };
-    const element = await mount(anySource, { type: "resource", name: "" });
-
-    // wa-select holds no value as null
-    expect(element.shadowRoot!.querySelector<HTMLElement & { value: string | null }>("wa-select")!.value ?? "").toBe("");
   });
 
   it("saves the value as a resource, and references it once saved", async () => {

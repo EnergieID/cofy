@@ -16,7 +16,7 @@ import "../cofy-problem-details.js";
 import "../layout/cofy-heading.js";
 import "../module/cofy-module-form.js";
 import type { ModuleFormMode } from "../module/cofy-module-form.js";
-import { fittingResourceExists, seedFromSchema } from "../form/schema/defaults.js";
+import { fittingResourceName, seedFromSchema } from "../form/schema/defaults.js";
 import { heldTypesOf } from "../form/schema/held.js";
 
 /**
@@ -111,7 +111,7 @@ export class CofyResourceCreate extends CofyElement {
   private start(): void {
     const entry = this.entry();
     if (entry === undefined) return;
-    const uses = fittingResourceExists(this.cofy, this.slug);
+    const uses = fittingResourceName(this.cofy, this.slug);
     const seeded = seedFromSchema(entry.schema, entry.schema, uses) as Record<string, unknown>;
     const held = heldTypesOf(entry).find((type) => type.type === this.held);
     const value =

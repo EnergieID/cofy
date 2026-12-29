@@ -82,7 +82,7 @@ describe("seedFromSchema", () => {
     expect(referable({ not: {} })).toEqual({});
   });
 
-  it("starts a referable field as a reference to pick, where a fitting resource exists", () => {
+  it("starts a referable field as a reference to the one fitting resource, where there is exactly one", () => {
     const schema: JsonSchema = {
       type: "object",
       properties: {
@@ -97,10 +97,10 @@ describe("seedFromSchema", () => {
       required: ["source"],
     };
 
-    expect(seedFromSchema(schema, schema, (referable) => referable.kind === "source")).toEqual({
-      source: { type: "resource", name: "" },
+    expect(seedFromSchema(schema, schema, (referable) => (referable.kind === "source" ? "day_ahead" : undefined))).toEqual({
+      source: { type: "resource", name: "day_ahead" },
     });
-    expect(seedFromSchema(schema, schema, () => false)).toEqual({ source: { type: "entsoe_day_ahead" } });
+    expect(seedFromSchema(schema, schema, () => undefined)).toEqual({ source: { type: "entsoe_day_ahead" } });
   });
 
   it("takes the first branch of a plain (non-discriminated) union too, which pydantic emits as anyOf", () => {

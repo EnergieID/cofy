@@ -19,7 +19,7 @@ import { nativeStyles } from "../../theme/native-styles.js";
 import { utilityStyles } from "../../theme/utility-styles.js";
 import "../cofy-problem-details.js";
 import "../layout/cofy-heading.js";
-import { fittingResourceExists, seedFromSchema } from "../form/schema/defaults.js";
+import { fittingResourceName, seedFromSchema } from "../form/schema/defaults.js";
 import "./cofy-module-form.js";
 import type { ModuleFormMode } from "./cofy-module-form.js";
 
@@ -118,7 +118,7 @@ export class CofyModuleCreate extends CofyElement {
   private start(): void {
     const schema = this.catalog().find((option) => option.type === this.type)?.schema;
     if (schema === undefined) return;
-    const seeded = seedFromSchema(schema, schema, fittingResourceExists(this.cofy, this.slug)) as Record<string, unknown>;
+    const seeded = seedFromSchema(schema, schema, fittingResourceName(this.cofy, this.slug)) as Record<string, unknown>;
     const draft = new EditableValue<ModuleSettings>({ ...seeded, type: this.type, name: "" });
     draft.check(schema);
     this.draft = draft;

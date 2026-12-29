@@ -15,7 +15,7 @@ import { CofyElement } from "../../cofy-element.js";
 import { communitySlugContext, formValueContext } from "../../context.js";
 import { toYaml } from "../../yaml.js";
 import type { YamlEditorChange } from "../editor/cofy-yaml-editor.js";
-import { fittingResourceExists, seedFromSchema } from "../form/schema/defaults.js";
+import { fittingResourceName, seedFromSchema } from "../form/schema/defaults.js";
 import { deref } from "../form/schema/ref.js";
 import { setAtPointer } from "../form/schema/pointer.js";
 import { isRecord } from "../form/schema/ref.js";
@@ -168,7 +168,7 @@ export class CofyModuleForm extends CofyElement {
     const schema = this.schemaFor(type);
     if (schema === undefined) return;
 
-    const seeded = seedFromSchema(schema, schema, fittingResourceExists(this.cofy, this.slug)) as Record<string, unknown>;
+    const seeded = seedFromSchema(schema, schema, fittingResourceName(this.cofy, this.slug)) as Record<string, unknown>;
     this.emit({ ...seeded, type, name: "" });
   }
 

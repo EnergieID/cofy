@@ -2962,7 +2962,7 @@ export interface components {
         };
         /**
          * RefSettings
-         * @description A reference to a named resource: by name, or, left empty, the configuration's only resource of the kind the field accepts.
+         * @description A reference to a named resource.
          */
         RefSettings: {
             /**
@@ -2973,10 +2973,9 @@ export interface components {
             type?: "resource";
             /**
              * Name
-             * @description The name of the referenced resource; when empty, the only resource of the kind the field accepts.
-             * @default
+             * @description The name of the referenced resource.
              */
-            name?: string;
+            name: string;
         };
         /**
          * ResourceTemplate
@@ -3008,6 +3007,12 @@ export interface components {
              * @description What the resource is, shown where it is offered.
              */
             description?: string | null;
+            /**
+             * Reads
+             * @description The sibling templates this one references, materialized first when they are missing.
+             * @default []
+             */
+            reads?: string[];
         };
         /**
          * Role

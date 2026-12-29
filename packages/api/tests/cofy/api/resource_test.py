@@ -162,35 +162,12 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
         (
             [module("tariff", "prices", {"type": "resource"})],
             [],
-            "No resource of kind 'source' holding one of demo_tariff, energy_cost, entsoe_day_ahead",
+            "Field required",
         ),
         (
-            [module("tariff", "prices", {"type": "resource"})],
-            [
-                {
-                    "type": "source",
-                    "name": "wind",
-                    "value": {
-                        "type": "energyid_dataset",
-                        "record_id": "r",
-                        "dataset": "energyProduction",
-                    },
-                }
-            ],
-            "No resource of kind 'source' holding one of demo_tariff, energy_cost, entsoe_day_ahead",
-        ),
-        (
-            [module("tariff", "prices", {"type": "resource"})],
-            [
-                {"type": "source", "name": "a", "value": entsoe()},
-                {"type": "source", "name": "b", "value": entsoe(integration="empty")},
-            ],
-            "ambiguous: a, b are source; name one",
-        ),
-        (
-            [module("tariff", "dynamic", {"type": "energy_cost", "tariff": {"type": "resource"}})],
-            [{"type": "source", "name": "s", "value": entsoe()}],
-            "No resource of kind 'tariff' for a reference without a name to pick",
+            [module("tariff", "prices", {"type": "resource", "name": ""})],
+            [{"type": "source", "name": "day_ahead", "value": entsoe()}],
+            "at least 1 character",
         ),
     ],
     ids=[
@@ -200,10 +177,8 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
         "wrong_kind_for_members",
         "duplicate_name",
         "cycle",
-        "empty_without_any",
-        "empty_without_one_of_the_family",
-        "empty_ambiguous",
-        "empty_wrong_kind_only",
+        "unnamed",
+        "empty_name",
     ],
 )
 def test_references_that_dont_fit_a_resource_are_rejected(modules, resources, message):
@@ -258,51 +233,6 @@ def test_a_resources_value_cannot_be_a_reference():
                 ],
             )
         )
-
-
-def test_an_empty_reference_picks_the_only_resource_of_the_kind_the_field_accepts():
-    cofy = create(
-        config(
-            [module("tariff", "prices", {"type": "resource"})],
-            [{"type": "source", "name": "day_ahead", "value": entsoe() | {"cache": {"max_age": "PT1H"}}}],
-        )
-    )
-
-    assert module_named(cofy, "prices").source.cache is not None
-
-
-def test_an_empty_reference_picks_the_only_resource_holding_a_type_the_field_accepts():
-    """Of several resources of the kind, only the one holding a member of the field's family is picked."""
-    cofy = create(
-        config(
-            [module("tariff", "prices", {"type": "resource"})],
-            [
-                {
-                    "type": "source",
-                    "name": "wind",
-                    "value": {
-                        "type": "energyid_dataset",
-                        "record_id": "r",
-                        "dataset": "energyProduction",
-                    },
-                },
-                {"type": "source", "name": "day_ahead", "value": entsoe()},
-            ],
-        )
-    )
-
-    assert type(module_named(cofy, "prices").source).__name__ == "EntsoeDayAheadTariffSource"
-
-
-def test_an_empty_tariff_reference_picks_the_only_tariff_resource():
-    cofy = create(
-        config(
-            [module("tariff", "dynamic", {"type": "energy_cost", "tariff": {"type": "resource"}})],
-            [{"type": "tariff", "name": "dynamic_tariff", "value": TARIFF}],
-        )
-    )
-
-    assert type(module_named(cofy, "dynamic").source.tariff).__name__ == "Tariff"
 
 
 def test_a_referable_field_stays_one_after_a_type_registers_late():

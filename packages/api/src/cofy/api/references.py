@@ -32,13 +32,10 @@ Items = Mapping[str, Mapping[str, Any]]
 
 
 class RefSettings(NamedRef):
-    """A reference to a named resource: by name, or, left empty, the configuration's only resource of the kind the field accepts."""
+    """A reference to a named resource."""
 
     type: Literal["resource"] = "resource"
-    name: str = Field(
-        "",
-        description="The name of the referenced resource; when empty, the only resource of the kind the field accepts.",
-    )
+    name: str = Field(min_length=1, description="The name of the referenced resource.")
 
     # Stamped by the field it was validated for, which knows what it accepts.
     _field: Referable | None = PrivateAttr(default=None)
@@ -46,25 +43,6 @@ class RefSettings(NamedRef):
     def check(self, items: Items) -> None:
         if self._field is not None:
             self._field.check(self, items)
-
-    def named(self, items: Items) -> str:
-        """The name this reference resolves to: its own, or, when empty, the only resource fitting the field."""
-        if self.name:
-            return self.name
-        field = self._field
-        if field is None:
-            raise ValueError("A reference to a resource needs a name where it doesn't accept one of a kind")
-        resources = items["resource"]
-        candidates = sorted(name for name, resource in resources.items() if field.fits(resource))
-        if not candidates:
-            types = field.types()
-            held = f" holding one of {', '.join(types)}" if types is not None else ""
-            raise ValueError(f"No resource of kind {field.kind!r}{held} for a reference without a name to pick")
-        if len(candidates) > 1:
-            raise ValueError(
-                f"A reference without a name is ambiguous: {', '.join(candidates)} are {field.kind}; name one"
-            )
-        return candidates[0]
 
 
 def _is_ref(value: Any) -> bool:
@@ -84,13 +62,6 @@ class Referable:
     def types(self) -> list[str] | None:
         """The types of value a resource must hold to fit, or None if any does."""
         return sorted(self.family.registry()) if self.family is not None else None
-
-    def fits(self, resource: Any) -> bool:
-        """Whether *resource* is of this field's kind and holds one of the types it accepts."""
-        if resource.type != self.kind:
-            return False
-        types = self.types()
-        return types is None or getattr(resource.value, "type", None) in types
 
     def check(self, ref: RefSettings, items: Items) -> None:
         """Check that the resource *ref* refers to fits this field."""
@@ -144,8 +115,6 @@ class Resolver:
         self._resolving: list[tuple[str, str]] = []
 
     def resolve(self, ref: NamedRef) -> Any:
-        if isinstance(ref, RefSettings) and not ref.name:
-            ref.name = ref.named(self._items)
         key = (ref.type, ref.name)
         if key not in self._resolved:
             if key in self._resolving:
@@ -209,11 +178,6 @@ def check_references(resources: Sequence[Any], integrations: Sequence[Any], *con
         items[collection] = {item.name: item for item in listed}
 
     refs = [model for model in iter_models([*configured, *resources, *integrations]) if isinstance(model, NamedRef)]
-    # An empty name picks the configuration's only resource of the kind the field accepts, so that a configuration
-    # with a single setup doesn't have to name it. The checks below then see, and report, the name it picked.
-    for ref in refs:
-        if isinstance(ref, RefSettings):
-            ref.name = ref.named(items)
     for ref in refs:
         if ref.name not in items[ref.type]:
             raise ValueError(f"Reference to unknown {ref.type} {ref.name!r}")
