@@ -158,22 +158,15 @@ class IntegrationsRouter:
             self.resources.create(slug, resource)
         return created
 
-    def delete(self, slug: str, name: str, cascade: bool = False) -> None:
+    def delete(self, slug: str, name: str) -> None:
         stored = self.persistence.get(slug, name)
         modules = self.modules.all(slug)
         resources = self.resources.all(slug)
         impacted_modules, impacted_resources = impact_of(name, modules, resources)
         if impacted_modules or impacted_resources:
-            if not cascade:
-                users = [f"module {module.type}:{module.name}" for module in impacted_modules]
-                users += [f"resource {resource.name}" for resource in impacted_resources]
-                raise ResourceInUseError(
-                    f"Integration {name!r} is still used by {', '.join(users)}; pass cascade=true to delete it with them"
-                )
-            for module in impacted_modules:
-                self.modules.delete(slug, module.type, module.name)
-            for resource in impacted_resources:
-                self.resources.delete(slug, resource.name)
+            users = [f"module {module.type}:{module.name}" for module in impacted_modules]
+            users += [f"resource {resource.name}" for resource in impacted_resources]
+            raise ResourceInUseError(f"Integration {name!r} is still used by {', '.join(users)}; delete those first")
         for integration in self.persistence.all(slug):
             if (
                 integration.name != name

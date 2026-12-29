@@ -52,7 +52,7 @@ export class CofySourceCards extends CofyCardList {
     this.report("source-edit", { slug: this.slug, name: item.id });
   }
 
-  protected async deleteItem(item: CardItem, _cascade: boolean): Promise<void> {
+  protected async deleteItem(item: CardItem): Promise<void> {
     await this.cofy.resources.delete(this.slug, item.id);
   }
 }

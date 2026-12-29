@@ -108,18 +108,12 @@ export class CofyStore {
     this.resources = new ResourceStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
     this.integrations = new IntegrationStore(
       api,
-      ({ action, scope: [slug], id, cascaded }) => {
+      ({ scope: [slug], id }) => {
         this.status.invalidate(slug);
         this.integrationStatus.invalidate(slug, id);
         // What a community can configure follows from the integrations it has.
         this.moduleCatalog.invalidate(slug);
         this.resourceCatalog.invalidate(slug);
-        // A cascading delete removed resources and modules too, behind their stores' backs.
-        if (action === "delete" && cascaded) {
-          this.resources.invalidate(slug);
-          this.modules.invalidate(slug);
-          this.communities.invalidate();
-        }
       },
       (slug) => {
         // Templates were added as resources behind the resources store's back.

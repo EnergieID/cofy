@@ -168,25 +168,6 @@ def test_an_integration_whose_resource_a_module_serves_cant_be_deleted(
     assert "module timeseries:balance" in r.json()["detail"]
 
 
-def test_deleting_an_integration_with_cascade_removes_what_would_be_left_dangling(
-    client: TestClient, data: Path, demo_templates: None
-):
-    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
-    config = yaml.safe_load((data / "test.yaml").read_text())
-    config["modules"].append(
-        {"type": "timeseries", "name": "balance", "source": {"type": "resource", "name": "demo-balance"}}
-    )
-    (data / "test.yaml").write_text(yaml.safe_dump(config))
-
-    r = client.delete(f"{INTEGRATIONS}/demo?cascade=true")
-
-    assert r.status_code == 204
-    stored_config = yaml.safe_load((data / "test.yaml").read_text())
-    assert [i["type"] for i in stored_config["integrations"]] == ["entsoe"]
-    assert "demo-balance" not in [resource["name"] for resource in stored_config["resources"]]
-    assert "balance" not in [module["name"] for module in stored_config["modules"]]
-
-
 # ── integrations a saved settings graph references ─────────────────────────
 
 

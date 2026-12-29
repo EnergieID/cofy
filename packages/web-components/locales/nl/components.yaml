@@ -189,7 +189,6 @@ typeCards:
   delete: Verwijderen
   empty: Hier kan voor deze gemeenschap nog niets geconfigureerd worden.
   deleteConfirm: "{{name}} verwijderen? De configuratie kan niet worden hersteld."
-  deleteCascade: Toch verwijderen, met wat ervan afhangt
 
 moduleCards:
   title: Modules

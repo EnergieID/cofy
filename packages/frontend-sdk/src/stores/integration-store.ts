@@ -43,15 +43,4 @@ export class IntegrationStore extends Collection<[slug: string], IntegrationSett
     this.onResourcesAdded?.(slug);
     return created;
   }
-
-  /** Delete the integration; *cascade* also deletes the resources and modules that would be left dangling. */
-  public override async delete(slug: string, name: string, options: { cascade?: boolean } = {}): Promise<void> {
-    await withProblem(() =>
-      this.api.DELETE(this.itemPath, {
-        params: { path: { slug, name }, query: options.cascade ? { cascade: true } : {} },
-      }),
-    );
-    this.update([slug], (items) => items.filter((item) => !this.matches(item, name)));
-    this.onChange?.({ action: "delete", scope: [slug], id: name, cascaded: options.cascade === true });
-  }
 }

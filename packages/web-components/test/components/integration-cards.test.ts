@@ -24,21 +24,20 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-/** A store whose API answers the catalog, the integrations and the session, and refuses a plain delete. */
-function store(requests: Request[], options: { refusePlainDelete?: boolean } = {}): CofyStore {
+/** A store whose API answers the catalog, the integrations and the session, and can refuse a delete as in use. */
+function store(requests: Request[], options: { refuseDelete?: boolean } = {}): CofyStore {
   const integrations = [{ type: "evo", credentials: {} }];
   const fetchStub = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const { method } = request;
-    const url = new URL(request.url);
-    const path = url.pathname;
-    requests.push({ method, path: path + url.search });
+    const path = new URL(request.url).pathname;
+    requests.push({ method, path });
     let response: Response;
     if (path.endsWith("/catalog/integrations")) response = json(integrationCatalog);
     else if (path.endsWith("/integrations") && method === "GET") response = json(integrations);
     else if (path.endsWith("/auth/me")) response = json(me);
     else if (path.includes("/integrations/") && method === "DELETE") {
-      if (options.refusePlainDelete === true && !url.search.includes("cascade")) {
+      if (options.refuseDelete === true) {
         response = json({ title: "Conflict", status: 409, detail: "Still read by the resource 'measured'." }, 409);
       } else {
         integrations.length = 0;
@@ -77,17 +76,12 @@ async function deleteIntegration(element: CofyIntegrationCards): Promise<void> {
   await settled(element);
 }
 
-/** The second button, retrying a refused delete with its cascading effects. */
-function cascadeButton(element: CofyIntegrationCards): HTMLElement | null {
-  return element.shadowRoot!.querySelector("wa-button[variant=danger]");
-}
-
 describe("cofy-integration-cards", () => {
   beforeEach(() => {
     document.body.replaceChildren();
   });
 
-  it("deletes an integration after asking, with no second button when it succeeds", async () => {
+  it("deletes an integration after asking", async () => {
     const requests: Request[] = [];
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const element = await mount(store(requests));
@@ -98,30 +92,17 @@ describe("cofy-integration-cards", () => {
       "/management/communities/test/integrations/evo",
     ]);
     expect(element.shadowRoot!.querySelector("cofy-problem-details")).toBeNull();
-    expect(cascadeButton(element)).toBeNull();
   });
 
-  it("offers deleting anyway when the integration is still in use, and cascades on the second click", async () => {
+  it("shows why the server refused a delete, with no way to force it", async () => {
     const requests: Request[] = [];
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    const element = await mount(store(requests, { refusePlainDelete: true }));
+    const element = await mount(store(requests, { refuseDelete: true }));
 
     await deleteIntegration(element);
 
-    // The plain delete was refused: the problem is shown, with a second button to accept the cascading effects.
     expect(element.shadowRoot!.querySelector("cofy-problem-details")).not.toBeNull();
-    const retry = cascadeButton(element);
-    expect(retry).not.toBeNull();
-    expect(retry!.textContent).toContain("Delete anyway");
-
-    retry!.click();
-    await settled(element);
-
-    expect(requests.filter((request) => request.method === "DELETE").map((request) => request.path)).toEqual([
-      "/management/communities/test/integrations/evo",
-      "/management/communities/test/integrations/evo?cascade=true",
-    ]);
-    expect(element.shadowRoot!.querySelector("cofy-problem-details")).toBeNull();
-    expect(cascadeButton(element)).toBeNull();
+    expect(element.shadowRoot!.querySelector("wa-button")).toBeNull();
+    expect(requests.filter((request) => request.method === "DELETE")).toHaveLength(1);
   });
 });

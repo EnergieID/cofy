@@ -10,8 +10,6 @@ export interface Change<Scope extends unknown[], Id> {
   action: "create" | "replace" | "delete";
   scope: Scope;
   id: Id;
-  /** The delete removed other items too, such as what a cascading delete leaves dangling. */
-  cascaded?: boolean;
 }
 
 /**

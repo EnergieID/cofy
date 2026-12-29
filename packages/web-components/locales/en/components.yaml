@@ -295,7 +295,6 @@ typeCards:
   delete: Delete
   empty: Nothing can be configured here for this community yet.
   deleteConfirm: "Delete {{name}}? Its configuration cannot be recovered."
-  deleteCascade: Delete anyway, with what depends on it
 
 moduleCards:
   title: Modules

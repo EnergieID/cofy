@@ -74,7 +74,7 @@ export class CofyIntegrationOffers extends CofyCardList {
     if (offer !== undefined) this.report("resource-edit", { slug: this.slug, kind: offer.kind, name: item.id });
   }
 
-  protected async deleteItem(item: CardItem, _cascade: boolean): Promise<void> {
+  protected async deleteItem(item: CardItem): Promise<void> {
     await this.cofy.resources.delete(this.slug, item.id);
   }
 

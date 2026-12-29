@@ -4893,9 +4893,7 @@ export interface operations {
     };
     delete_management_communities__slug__integrations__name__delete: {
         parameters: {
-            query?: {
-                cascade?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 slug: string;
