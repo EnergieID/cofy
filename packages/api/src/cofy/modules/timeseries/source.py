@@ -1,12 +1,12 @@
 import datetime as dt
 from abc import ABC, abstractmethod
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Literal
 
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field
 
-from cofy.api import BaseSettingsModel, CofyError, FromSettingsMixin, Referable, SourceError, SourceUnauthorizedError
+from cofy.api import BaseSettingsModel, CofyError, FromSettingsMixin, SourceError, SourceUnauthorizedError
 
 from .cache import CacheSettings, TimeseriesCache
 from .model import ISODuration, Timeseries
@@ -95,11 +95,6 @@ class TimeseriesSourceSettings(BaseSettingsModel):
         description="Keep what this source fetches, to answer repeated requests faster and spare the upstream service.",
         json_schema_extra={"x-advanced": True},
     )
-
-    @classmethod
-    def union_annotations(cls) -> tuple[Any, ...]:
-        # Wherever a source of this family fits, a reference to a source resource holding one fits too.
-        return (Referable("source", family=cls),)
 
 
 class TimeseriesSource(FromSettingsMixin, ABC, settings=TimeseriesSourceSettings, abstract=True):

@@ -1,7 +1,8 @@
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field
 
+from cofy.api import Referable
 from cofy.modules.timeseries import TimeseriesModule
 from cofy.modules.timeseries.module import TimeseriesModuleSettings
 
@@ -14,7 +15,9 @@ if TYPE_CHECKING:
 
 class SimultaneityModuleSettings(TimeseriesModuleSettings):
     type: Literal["simultaneity"] = "simultaneity"
-    source: "AnyRatioSourceSettings" = Field(description="Where the simultaneity comes from.")
+    source: Annotated["AnyRatioSourceSettings", Referable("source", family=RatioSourceSettings)] = Field(
+        description="Where the simultaneity comes from."
+    )
 
 
 class SimultaneityModule(TimeseriesModule[RatioSource], settings=SimultaneityModuleSettings):

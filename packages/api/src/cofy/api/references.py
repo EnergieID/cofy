@@ -55,7 +55,7 @@ class RefSettings(NamedRef):
         if field is None:
             raise ValueError("A reference to a resource needs a name where it doesn't accept one of a kind")
         resources = items["resource"]
-        candidates = sorted(name for name, resource in resources.items() if field.fits(resource, resources))
+        candidates = sorted(name for name, resource in resources.items() if field.fits(resource))
         if not candidates:
             types = field.types()
             held = f" holding one of {', '.join(types)}" if types is not None else ""
@@ -85,31 +85,19 @@ class Referable:
         """The types of value a resource must hold to fit, or None if any does."""
         return sorted(self.family.registry()) if self.family is not None else None
 
-    def held_type(self, resource: Any, resources: Mapping[str, Any]) -> Any:
-        """The type of value *resource* holds, at the end of a chain of resources each referencing the next -
-        a resource can itself just reference another one. None where a link of the chain is unknown."""
-        seen: set[str] = set()
-        while isinstance(resource.value, RefSettings) and resource.value.name and resource.value.name not in seen:
-            seen.add(resource.value.name)
-            resource = resources.get(resource.value.name)
-            if resource is None:
-                return None
-        return getattr(resource.value, "type", None)
-
-    def fits(self, resource: Any, resources: Mapping[str, Any]) -> bool:
+    def fits(self, resource: Any) -> bool:
         """Whether *resource* is of this field's kind and holds one of the types it accepts."""
         if resource.type != self.kind:
             return False
         types = self.types()
-        return types is None or self.held_type(resource, resources) in types
+        return types is None or getattr(resource.value, "type", None) in types
 
     def check(self, ref: RefSettings, items: Items) -> None:
         """Check that the resource *ref* refers to fits this field."""
-        resources = items["resource"]
-        resource = resources[ref.name]
+        resource = items["resource"][ref.name]
         if resource.type != self.kind:
             raise ValueError(f"Resource {ref.name!r} is {_a(resource.type)}, where {_a(self.kind)} is expected")
-        held = self.held_type(resource, resources)
+        held = getattr(resource.value, "type", None)
         types = self.types()
         if types is not None and held not in types:
             raise ValueError(

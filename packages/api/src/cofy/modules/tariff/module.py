@@ -1,8 +1,9 @@
 import datetime as dt
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field
 
+from cofy.api import Referable
 from cofy.modules.timeseries import (
     TimeseriesModule,
     TimeseriesModuleSettings,
@@ -18,7 +19,9 @@ if TYPE_CHECKING:
 
 class TariffModuleSettings(TimeseriesModuleSettings):
     type: Literal["tariff"] = "tariff"
-    source: "AnyTariffSourceSettings" = Field(description="Where the tariffs come from.")
+    source: Annotated["AnyTariffSourceSettings", Referable("source", family=TariffSourceSettings)] = Field(
+        description="Where the tariffs come from."
+    )
 
 
 class TariffModule(TimeseriesModule[TariffSource], settings=TariffModuleSettings):

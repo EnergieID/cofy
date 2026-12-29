@@ -149,12 +149,12 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
                 {
                     "type": "source",
                     "name": "a",
-                    "value": ref("b"),
+                    "value": {"type": "directive", "source": ref("b"), "boundaries": [0, 1, 2, 3]},
                 },
                 {
                     "type": "source",
                     "name": "b",
-                    "value": ref("a"),
+                    "value": {"type": "directive", "source": ref("a"), "boundaries": [0, 1, 2, 3]},
                 },
             ],
             "cycle: a -> b -> a",
@@ -246,24 +246,17 @@ def test_a_reference_tells_which_kinds_of_resource_it_accepts():
     assert "directive" not in numeric["types"]
 
 
-def test_a_resource_referencing_another_one_fits_where_the_one_it_ends_at_fits():
-    finalize()
-    wind = {
-        "type": "source",
-        "name": "wind",
-        "value": {
-            "type": "energyid_dataset",
-            "record_id": "r",
-            "dataset": "energyProduction",
-        },
-    }
-    alias = {"type": "source", "name": "alias", "value": ref("prices")}
-    prices = {"type": "source", "name": "prices", "value": entsoe()}
-
-    CofyAPISettings.model_validate(config([module("tariff", "spot", ref("alias"))], [alias, prices]))
-    with pytest.raises(ValidationError, match="'alias' holds an energyid_dataset source"):
+def test_a_resources_value_cannot_be_a_reference():
+    """A resource holds a value, never a reference to another resource; fields inside the value may be."""
+    with pytest.raises(ValidationError, match="union_tag_invalid"):
         CofyAPISettings.model_validate(
-            config([module("tariff", "spot", ref("alias"))], [alias | {"value": ref("wind")}, wind])
+            config(
+                [],
+                [
+                    {"type": "source", "name": "alias", "value": ref("day_ahead")},
+                    {"type": "source", "name": "day_ahead", "value": entsoe()},
+                ],
+            )
         )
 
 

@@ -149,8 +149,10 @@ def test_allowed_resources_lists_every_kind_with_its_schema(client: TestClient):
     # installed plugins can add kinds of their own
     assert {"tariff", "source", "member_source"} <= set(kinds)
     assert kinds["source"]["description"] == "A timeseries source, built once and shared by every reference to it."
-    value, _ref = kinds["source"]["schema"]["properties"]["value"]["oneOf"]
+    # A resource's value is the plain union of what the kind holds - never a reference to another resource.
+    value = kinds["source"]["schema"]["properties"]["value"]
     assert "entsoe_day_ahead" in value["discriminator"]["mapping"]
+    assert "x-referable" not in value
 
 
 # ── resources the integrations offer ──────────────────────────────────────

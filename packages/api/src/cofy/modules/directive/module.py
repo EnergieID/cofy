@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field
 
+from cofy.api import Referable
 from cofy.modules.timeseries import (
     GenericTimeseriesFormatSettings,
     TimeseriesFormat,
@@ -22,7 +23,9 @@ if TYPE_CHECKING:
 
 class DirectiveModuleSettings(TimeseriesModuleSettings):
     type: Literal["directive"] = "directive"
-    source: "AnyDirectiveSeriesSourceSettings" = Field(description="Where the directives come from.")
+    source: Annotated["AnyDirectiveSeriesSourceSettings", Referable("source", family=DirectiveSeriesSourceSettings)] = (
+        Field(description="Where the directives come from.")
+    )
     # Generic formats, and the formats that only fit this module's series.
     formats: 'list[Annotated[AnyGenericTimeseriesFormatSettings | AnyDirectiveSeriesFormatSettings, Field(discriminator="type")]] | None' = Field(
         None,

@@ -1,9 +1,9 @@
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from energy_cost import Contract
 from pydantic import Field
 
-from cofy.api import Module, ModuleSettings, NotFoundError
+from cofy.api import Module, ModuleSettings, NotFoundError, Referable
 from cofy.api.errors import problem_response
 
 from .model import ECContractResponse, MeterType, VerifyMemberRequest
@@ -16,7 +16,9 @@ if TYPE_CHECKING:
 
 class MembersModuleSettings(ModuleSettings):
     type: Literal["members"] = "members"
-    source: "AnyMemberSourceSettings" = Field(description="Where the members come from.")
+    source: Annotated["AnyMemberSourceSettings", Referable("member_source", family=MemberSourceSettings)] = Field(
+        description="Where the members come from."
+    )
 
 
 class MembersModule(Module, settings=MembersModuleSettings):

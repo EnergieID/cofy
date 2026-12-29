@@ -1,9 +1,10 @@
 import datetime as dt
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 import narwhals as nw
 from pydantic import Field
 
+from cofy.api import Referable
 from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
 
 from ..formats.directive import DIRECTIVE_STEPS
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
 class DirectiveSourceSettings(DirectiveSeriesSourceSettings):
     type: Literal["directive"] = "directive"
     # Unresolved until cofy.api.finalize() publishes the discriminated unions.
-    source: "AnyNumericSourceSettings" = Field(
+    source: Annotated["AnyNumericSourceSettings", Referable("source", family=NumericSourceSettings)] = Field(
         description="The values to turn into directive steps, e.g. a price or a forecast."
     )
     # Edited in the console between the steps they separate, read the way `reverse` says.

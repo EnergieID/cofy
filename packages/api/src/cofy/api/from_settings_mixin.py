@@ -73,11 +73,6 @@ class BaseSettingsModel(BaseModel):
         return self._model(**kwargs)
 
     @classmethod
-    def union_annotations(cls) -> tuple[Any, ...]:
-        """Annotations applied to the union of this family, e.g. to make its members referable."""
-        return ()
-
-    @classmethod
     def union_type(cls) -> Any:
         """Return a discriminated union of every settings model registered under `cls`."""
         finalize()
@@ -91,10 +86,9 @@ class BaseSettingsModel(BaseModel):
                 cls._model.__name__,
                 cls.__name__,
             )
-            annotations = cls.union_annotations()
-            return Annotated[Nothing, *annotations] if annotations else Nothing
+            return Nothing
         union = reduce(or_, members)
-        return Annotated[union, Field(discriminator="type"), *cls.union_annotations()]
+        return Annotated[union, Field(discriminator="type")]
 
     @classmethod
     def registry(cls) -> dict[str, type[Self]]:
