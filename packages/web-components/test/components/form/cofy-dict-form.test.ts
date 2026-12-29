@@ -218,3 +218,79 @@ describe("cofy-dict-form's value schemas", () => {
     expect(valueSchemas(element)).toEqual([SUPPLIER_VALUE, OTHER_VALUE]);
   });
 });
+
+/** The shape the catalog serves for the EvO setup's tariffs: a pattern-keyed dict whose values are
+a Tariff or a reference to a tariff resource. */
+const TARIFF_VALUE: JsonSchema = { type: "array", title: "Tariff", items: { $ref: "#/$defs/TariffVersion" } };
+const TARIFFS_DICT: JsonSchema = {
+  type: "object",
+  title: "Tariffs",
+  patternProperties: {
+    "^(?:supplier|shared)\\..+$": {
+      oneOf: [{ $ref: "#/$defs/Tariff" }, { $ref: "#/$defs/RefSettings" }],
+      "x-referable": { kind: "tariff" },
+    },
+  },
+  $defs: {
+    Tariff: TARIFF_VALUE,
+    TariffVersion: {
+      type: "object",
+      properties: {
+        start: { type: "string", format: "date-time", title: "Start" },
+        consumption: {
+          type: "object",
+          title: "Consumption",
+          additionalProperties: {
+            oneOf: [{ $ref: "#/$defs/IndexFormula" }, { $ref: "#/$defs/PeriodicFormula" }],
+          },
+        },
+      },
+    },
+    IndexFormula: {
+      type: "object",
+      properties: { kind: { const: "index" }, constant_cost: { type: "number" } },
+    },
+    PeriodicFormula: {
+      type: "object",
+      properties: { kind: { const: "periodic" }, constant_cost: { type: "number" } },
+    },
+    RefSettings: { type: "object", properties: { type: { const: "resource" }, name: { type: "string" } } },
+  },
+};
+
+describe("cofy-dict-form's tariff values", () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** The first descendant with *tag*, through shadow roots - the value editor nests its field
+   * through the any-form and referable form's own shadows. */
+  function deepQuery(root: Element | ShadowRoot, tag: string): Element | null {
+    for (const child of root.children) {
+      if (child.tagName.toLowerCase() === tag) return child;
+      const found = deepQuery(child, tag);
+      if (found !== null) return found;
+    }
+    if (root instanceof Element && root.shadowRoot !== null) return deepQuery(root.shadowRoot, tag);
+    return null;
+  }
+
+  it("renders a tariff as its form, not stranded in the YAML editor", async () => {
+    const element = await mount(TARIFFS_DICT, {
+      "supplier.consumption.total": [
+        { start: "2026-01-01T00:00:00+01:00", consumption: { commodity: { kind: "index", constant_cost: 0.1 } } },
+      ],
+    });
+    // The value editor nests several fields deep (any-form, referable form, list, item), each
+    // mounting on its own update cycle.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const item = element.shadowRoot!.querySelector("wa-accordion-item:not(.cofy-dict-add)")!;
+    // The referable value branch is the Tariff, which renders as the list of its versions -
+    // never as the YAML editor a bare field cannot toggle out of.
+    expect(deepQuery(item, "cofy-yaml-form")).toBeNull();
+    const list = deepQuery(item, "cofy-list-form");
+    expect(list).not.toBeNull();
+    expect(deepQuery(list!, "cofy-object-form")).not.toBeNull();
+  });
+});

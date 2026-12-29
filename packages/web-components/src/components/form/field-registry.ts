@@ -131,14 +131,6 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     matches: (node: JsonSchema): boolean => node["x-directive-boundaries"] === true,
     summarize: (value: unknown): string | undefined => (Array.isArray(value) ? value.join(" | ") : undefined),
   },
-  {
-    tag: "cofy-list-form",
-    component: CofyListForm,
-    kind: "container",
-    matches: (node: JsonSchema): boolean => node["type"] === "array" && node["title"] === "Tariff",
-    summarize: arraySummary,
-    asYaml: "default",
-  },
   /* Defaults */
   {
     tag: "cofy-union-form",

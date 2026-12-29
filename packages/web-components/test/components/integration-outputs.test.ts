@@ -165,6 +165,16 @@ describe("cofy-integration-outputs", () => {
     document.body.replaceChildren();
   });
 
+  it("shows no section at all for an integration type offering no outputs", async () => {
+    const catalog = [{ ...integrationCatalog[0]!, outputs: [] }];
+    const element = await mount(store([], integrationsWithSetup, [], {}, me, catalog));
+
+    expect(element.shadowRoot!.querySelector("cofy-heading")).toBeNull();
+    expect(element.shadowRoot!.querySelector("wa-switch")).toBeNull();
+    expect(element.shadowRoot!.querySelector("wa-callout")).toBeNull();
+    expect(element.shadowRoot!.querySelector("wa-skeleton")).toBeNull();
+  });
+
   it("lists variants of one output together under their declared group", async () => {
     const catalog: CatalogEntry[] = [
       {

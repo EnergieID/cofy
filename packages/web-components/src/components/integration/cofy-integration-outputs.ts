@@ -82,20 +82,22 @@ export class CofyIntegrationOutputs extends CofyElement {
 
   public override render(): TemplateResult {
     const outputs = this.outputs();
+    // An integration type offering no outputs shows no section at all, not an empty one.
+    if (outputs !== undefined && outputs.length === 0) return html``;
     const blocked = this.blockedNote();
     return html`
       <div class="wa-stack">
         <cofy-heading>
           <span slot="title">${this.t("integrationOutputs.title")}</span>
           <span slot="description">${this.t("integrationOutputs.description")}</span>
-          ${outputs === undefined || outputs.length === 0
+          ${outputs === undefined
             ? nothing
             : html`<span slot="actions" class="serve-all">
                 <span class="wa-body-s wa-color-text-quiet">${this.t("integrationOutputs.serveAll")}</span>
                 <wa-switch
                   id="serve-all"
                   aria-label=${this.t("integrationOutputs.serveAll")}
-                  .checked=${live(outputs.length > 0 && outputs.every((output) => this.active(output)))}
+                  .checked=${live(outputs.every((output) => this.active(output)))}
                   ?disabled=${blocked !== null || this.busy.size > 0}
                   @change=${(event: Event): void => {
                     void this.toggleAll((event.target as HTMLElement & { checked: boolean }).checked);
@@ -108,21 +110,19 @@ export class CofyIntegrationOutputs extends CofyElement {
         ${blocked === null ? nothing : html`<wa-callout variant="warning" data-blocked>${blocked}</wa-callout>`}
         ${outputs === undefined
           ? html`<div class="wa-stack">${Array.from({ length: 3 }, () => html`<wa-skeleton></wa-skeleton>`)}</div>`
-          : outputs.length === 0
-            ? nothing
-            : this.groups(outputs).map(
-                (group) => html`
-                  <div class="group-block">
-                    ${group.label === null
-                      ? nothing
-                      : html`<div class="group-title">${titleCase(group.label)}</div>
-                          ${group.description === null || group.description === ""
-                            ? nothing
-                            : html`<div class="group-description">${group.description}</div>`}`}
-                    <ul class="rows">${group.outputs.map((output) => this.row(output, group.label))}</ul>
-                  </div>
-                `,
-              )}
+          : this.groups(outputs).map(
+              (group) => html`
+                <div class="group-block">
+                  ${group.label === null
+                    ? nothing
+                    : html`<div class="group-title">${titleCase(group.label)}</div>
+                        ${group.description === null || group.description === ""
+                          ? nothing
+                          : html`<div class="group-description">${group.description}</div>`}`}
+                  <ul class="rows">${group.outputs.map((output) => this.row(output, group.label))}</ul>
+                </div>
+              `,
+            )}
       </div>
     `;
   }
