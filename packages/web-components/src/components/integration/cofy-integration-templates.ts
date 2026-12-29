@@ -79,7 +79,6 @@ export class CofyIntegrationTemplates extends CofyElement {
             : html`<wa-button
                 slot="actions"
                 variant="brand"
-                appearance="plain"
                 ?disabled=${this.busy || !this.mayAdd()}
                 @click=${(): void => void this.add()}
               >
