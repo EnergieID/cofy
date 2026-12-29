@@ -257,13 +257,13 @@ def test_adding_all_templates_skips_those_already_there(client: TestClient, demo
     assert r.json() == []
 
 
-def test_adding_a_template_whose_name_is_taken_suffixes_it(client: TestClient, demo_templates: None):
+def test_adding_a_template_whose_name_is_taken_is_refused(client: TestClient, demo_templates: None):
     client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
 
     r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
 
-    assert r.status_code == 201
-    assert [resource["name"] for resource in r.json()] == ["demo-balance-2"]
+    assert r.status_code == 422
+    assert "already exists" in r.json()["detail"]
 
 
 def test_adding_an_unknown_template_is_refused(client: TestClient, demo_templates: None):

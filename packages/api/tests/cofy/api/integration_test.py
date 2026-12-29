@@ -143,7 +143,7 @@ def test_materializing_a_template_gives_a_resource_scoped_to_the_instance():
         DemoIntegration.resource_templates = original
 
 
-def test_materializing_a_template_materializes_the_sibling_templates_it_references_first():
+def test_materializing_a_template_materializes_the_sibling_templates_it_declares_first():
     finalize()
     original = DemoIntegration.resource_templates
     try:
@@ -152,6 +152,7 @@ def test_materializing_a_template_materializes_the_sibling_templates_it_referenc
                 type="source",
                 name="prices",
                 value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+                reads=("raw",),
             ),
             ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
         )
@@ -173,6 +174,7 @@ def test_materializing_references_a_sibling_template_that_already_exists_instead
                 type="source",
                 name="prices",
                 value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+                reads=("raw",),
             ),
             ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
         )
@@ -186,7 +188,7 @@ def test_materializing_references_a_sibling_template_that_already_exists_instead
         DemoIntegration.resource_templates = original
 
 
-def test_materializing_a_template_whose_name_is_taken_suffixes_it():
+def test_materializing_a_template_whose_name_is_taken_is_refused():
     finalize()
     original = DemoIntegration.resource_templates
     try:
@@ -195,9 +197,8 @@ def test_materializing_a_template_whose_name_is_taken_suffixes_it():
         )
         integration = DemoIntegrationSettings.model_validate({"type": "demo"})
         (first,) = materialize_templates(integration, ["members"], [])
-        (second,) = materialize_templates(integration, ["members"], [first])
-
-        assert (first.name, second.name) == ("members", "members-2")
+        with pytest.raises(ValueError, match="already exists"):
+            materialize_templates(integration, ["members"], [first])
     finally:
         DemoIntegration.resource_templates = original
 
@@ -228,6 +229,7 @@ def test_materializing_scopes_names_and_references_to_each_integration_instance(
                 type="source",
                 name="prices",
                 value={"type": "simultaneity", "sources": [{"type": "resource", "name": "raw"}]},
+                reads=("raw",),
             ),
             ResourceTemplate(type="source", name="raw", value={"type": "demo_energy_balance"}),
         )
@@ -252,12 +254,20 @@ def test_materializing_refuses_an_unknown_template_or_a_reference_to_nothing():
                 name="prices",
                 value={"type": "simultaneity", "sources": [{"type": "resource", "name": "missing"}]},
             ),
+            ResourceTemplate(
+                type="source",
+                name="undeclared",
+                value={"type": "simultaneity", "sources": [{"type": "resource", "name": "members"}]},
+            ),
         )
         integration = DemoIntegrationSettings.model_validate({"type": "demo"})
         with pytest.raises(ValueError, match="provides no template"):
             materialize_templates(integration, ["nope"], [])
         with pytest.raises(ValueError, match="doesn't exist"):
             materialize_templates(integration, ["prices"], [])
+        # A ref to a sibling template must be declared in `reads`, not inferred from the value.
+        with pytest.raises(ValueError, match="without declaring it in `reads`"):
+            materialize_templates(integration, ["undeclared"], [])
     finally:
         DemoIntegration.resource_templates = original
 

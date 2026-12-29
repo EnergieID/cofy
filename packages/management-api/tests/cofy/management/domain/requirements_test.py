@@ -1,49 +1,23 @@
-"""The integrations a settings graph references through its referable fields, and which provide themselves."""
+"""The integrations an integration type declares it requires, and which provide themselves."""
 
-from __future__ import annotations
-
-from typing import Annotated
-
-import cofy.integrations.energy_cost  # noqa: F401 - importing registers the tariff kind and the integration
-from cofy.api import BaseSettingsModel, Referable
-from energy_cost import Tariff
+from cofy.api import IntegrationSettings
+from cofy.integrations.demo import DemoIntegration, DemoIntegrationSettings
 
 from cofy.management.domain.requirements import provided_by_default, required_integrations
 
 
-class HoldsTariff(BaseSettingsModel):
-    tariff: Annotated[Tariff, Referable("tariff")]
+def test_an_integration_declares_what_it_requires_on_its_class():
+    assert required_integrations(DemoIntegrationSettings) == set()
+    original = DemoIntegration.requires
+    try:
+        DemoIntegration.requires = frozenset({"energy_cost"})
+        assert required_integrations(DemoIntegrationSettings) == {"energy_cost"}
+    finally:
+        DemoIntegration.requires = original
 
 
-class HoldsNothing(BaseSettingsModel):
-    name: str = ""
-
-
-class Outer(BaseSettingsModel):
-    inner: HoldsTariff
-    maybe: HoldsTariff | None = None
-    items: list[HoldsTariff] = []
-
-
-class Recursive(BaseSettingsModel):
-    tariff: Annotated[Tariff, Referable("tariff")]
-    child: Recursive | None = None
-
-
-def test_a_referable_field_requires_the_integration_its_kind_belongs_to():
-    assert required_integrations(HoldsTariff) == {"energy_cost"}
-
-
-def test_nested_and_wrapped_fields_are_walked():
-    assert required_integrations(Outer) == {"energy_cost"}
-
-
-def test_a_settings_without_referable_fields_requires_nothing():
-    assert required_integrations(HoldsNothing) == set()
-
-
-def test_a_recursive_settings_terminates():
-    assert required_integrations(Recursive) == {"energy_cost"}
+def test_a_settings_class_without_a_model_requires_nothing():
+    assert required_integrations(IntegrationSettings) == set()
 
 
 def test_an_integration_without_configuration_provides_itself():

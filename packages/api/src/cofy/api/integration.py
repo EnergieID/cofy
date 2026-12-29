@@ -32,6 +32,9 @@ class ResourceTemplate(BaseModel):
     )
     value: dict[str, Any] = Field(description="The resource's value, as prefilled settings.")
     description: str | None = Field(None, description="What the resource is, shown where it is offered.")
+    reads: tuple[str, ...] = Field(
+        (), description="The sibling templates this one references, materialized first when they are missing."
+    )
 
 
 def templates_of(integration: str) -> tuple[ResourceTemplate, ...]:
@@ -49,9 +52,9 @@ def materialize_templates(
 ) -> list[ResourceSettings]:
     """The resources to store when templates of *integration* are added: *names*, or all of them when None.
 
-    References in a template's value are scoped to the instance - its `integration` ref, and refs to sibling
-    templates, which are materialized first when missing and referenced when they exist. A requested template
-    whose scoped name is taken gets a `-2`, `-3`, ... suffix; *None* for *names* skips the ones already there.
+    References in a template's value are scoped to the instance - its `integration` ref, and refs to the sibling
+    templates declared in its `reads`, which are materialized first when missing and referenced when they exist. A
+    requested template whose scoped name is taken is refused; *None* for *names* skips the ones already there.
     References to anything else must resolve against *resources* and *integrations*, or a ValueError is raised.
     """
     available = {template.name: template for template in templates_of(integration.type)}
@@ -62,25 +65,19 @@ def materialize_templates(
     def scoped(name: str) -> str:
         return name if integration.name == integration.type else f"{integration.name}-{name}"
 
-    def free(name: str) -> str:
-        if name not in taken:
-            return name
-        suffix = 2
-        while f"{name}-{suffix}" in taken:
-            suffix += 1
-        return f"{name}-{suffix}"
-
-    def ensure(name: str) -> str:
-        """The name a sibling template's resource has or gets, materializing it when missing."""
-        if scoped(name) in taken:
-            return scoped(name)
-        return add(available[name], suffix=False)
-
-    def add(template: ResourceTemplate, suffix: bool) -> str:
+    def add(template: ResourceTemplate) -> None:
         name = scoped(template.name)
-        if suffix:
-            name = free(name)
-        value = _scope_value(template.value, integration, available, ensure)
+        if name in taken:
+            raise ValueError(f"Resource {name!r} already exists; delete it first or rename it")
+        for dependency in template.reads:
+            if dependency not in available:
+                raise ValueError(
+                    f"Template {template.name!r} declares reading from {dependency!r}, "
+                    f"which integration {integration.type!r} provides no template of"
+                )
+            if scoped(dependency) not in taken:
+                add(available[dependency])
+        value = _scope_value(template.value, integration, available, scoped, template)
         settings = ResourceSettings.registry().get(template.type)
         if settings is None:
             raise ValueError(
@@ -104,7 +101,6 @@ def materialize_templates(
             data["description"] = template.description
         created.append(settings.model_validate(data))
         taken.add(name)
-        return name
 
     requested = list(available) if names is None else list(names)
     for name in requested:
@@ -112,7 +108,7 @@ def materialize_templates(
             raise ValueError(f"Integration {integration.type!r} provides no template {name!r}")
         if names is None and scoped(name) in taken:
             continue  # adding all skips what is already there
-        add(available[name], suffix=names is not None)
+        add(available[name])
     return created
 
 
@@ -120,21 +116,27 @@ def _scope_value(
     value: Any,
     integration: IntegrationSettings,
     available: dict[str, ResourceTemplate],
-    ensure: Callable[[str], str],
+    scoped: Callable[[str], str],
+    template: ResourceTemplate,
 ) -> Any:
-    """*value* with its references scoped to the instance: integration refs to it, sibling template refs to the
-    names their resources have or get."""
+    """*value* with its references scoped to the instance: integration refs to it, sibling template refs to their
+    scoped names. A ref to a sibling template must be declared in the template's `reads`."""
     if isinstance(value, dict):
         if value.get("type") == "integration":
             return {**value, "name": integration.name}
         if value.get("type") == "resource" and isinstance(value.get("name"), str):
             name = value["name"]
             if name in available:
-                return {**value, "name": ensure(name)}
+                if name not in template.reads:
+                    raise ValueError(
+                        f"Template {template.name!r} references the sibling template {name!r} "
+                        "without declaring it in `reads`"
+                    )
+                return {**value, "name": scoped(name)}
             return value
-        return {key: _scope_value(item, integration, available, ensure) for key, item in value.items()}
+        return {key: _scope_value(item, integration, available, scoped, template) for key, item in value.items()}
     if isinstance(value, list):
-        return [_scope_value(item, integration, available, ensure) for item in value]
+        return [_scope_value(item, integration, available, scoped, template) for item in value]
     return value
 
 
@@ -210,6 +212,9 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
 
     resource_templates: ClassVar[tuple[ResourceTemplate, ...]] = ()
     """The resources this integration type provides, as prefilled settings, in declaration order."""
+
+    requires: ClassVar[frozenset[str]] = frozenset()
+    """The types of integration this type's settings reference, provided automatically while they are missing."""
 
     @classmethod
     def add_resource_templates(cls, *templates: ResourceTemplate) -> None:
