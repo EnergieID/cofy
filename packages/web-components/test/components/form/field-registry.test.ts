@@ -29,30 +29,9 @@ describe("defaultFieldRegistry", () => {
     expect(dispatch({ type: "string" })).toEqual({ tag: "cofy-string-form", schema: { type: "string" } });
   });
 
-  it("dispatches a select with backend-provided options, ahead of the enum it also carries", () => {
-    const schema = {
-      type: "string",
-      format: "select",
-      "x-options": [
-        { value: "shared.consumption.total", label: "Shared consumption — all assets" },
-        { value: "shared.consumption.wind", label: "Shared consumption — wind" },
-      ],
-      enum: ["shared.consumption.total", "shared.consumption.wind"],
-    };
-    expect(dispatch(schema)).toEqual({ tag: "cofy-select-form", schema });
-  });
-
-  it("dispatches a select without a type, as a dict key's propertyNames comes out of pydantic", () => {
-    const schema = {
-      format: "select",
-      "x-options": [{ value: "shared.consumption.total", label: "Shared consumption total" }],
-      enum: ["shared.consumption.total"],
-    };
-    expect(dispatch(schema)).toEqual({ tag: "cofy-select-form", schema });
-  });
-
-  it("dispatches a select without options as a plain string, since nothing is provided to pick from", () => {
-    expect(dispatch({ type: "string", format: "select" })?.tag).toBe("cofy-string-form");
+  it("dispatches an enum, also without a type, as a dict key's propertyNames comes out of pydantic", () => {
+    const schema = { enum: ["shared.total", "shared.wind"] };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-enum-form", schema });
   });
 
   it("dispatches a number and integer alike", () => {
@@ -90,7 +69,7 @@ describe("defaultFieldRegistry", () => {
     const schema = {
       type: "object",
       patternProperties: { "^(supplier|shared)\\..+$": { oneOf: [{ $ref: "#/$defs/Tariff" }, { $ref: "#/$defs/RefSettings" }] } },
-      propertyNames: { type: "string", format: "select", "x-select": "evo-datasets" },
+      propertyNames: { enum: ["supplier.total", "shared.total"] },
     };
     expect(dispatch(schema)).toEqual({ tag: "cofy-dict-form", schema });
   });
@@ -150,19 +129,6 @@ describe("FieldRegistry.getSummary", () => {
     expect(defaultFieldRegistry.getSummary({ type: "integer" }, {}, 3)).toBe("3");
     expect(defaultFieldRegistry.getSummary({ type: "boolean" }, {}, false)).toBe("false");
     expect(defaultFieldRegistry.getSummary({ enum: ["low", "high"] }, {}, "low")).toBe("low");
-  });
-
-  it("summarizes a select by the label of its value", () => {
-    const schema = {
-      type: "string",
-      format: "select",
-      "x-options": [
-        { value: "a", label: "A first" },
-        { value: "b", label: "B second" },
-      ],
-    };
-    expect(defaultFieldRegistry.getSummary(schema, {}, "b")).toBe("B second");
-    expect(defaultFieldRegistry.getSummary(schema, {}, "unlisted")).toBe("unlisted");
   });
 
   it("returns an empty string for a leaf with no value yet", () => {

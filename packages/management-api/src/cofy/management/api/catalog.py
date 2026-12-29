@@ -17,9 +17,7 @@ from cofy.api import (
     ModuleSettings,
     OutputGroup,
     ResourceSettings,
-    SelectContext,
     held_settings_of,
-    inject_options,
     integration_of,
     outputs_of,
     resources_of,
@@ -30,7 +28,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes, describe
 from ..persitance.integrations import IntegrationsPersistence
-from ..persitance.resources import ResourcesPersistence
 from ..policies.policy import Policy, PolicyRouter
 
 
@@ -172,7 +169,6 @@ class CatalogRouter:
         self,
         allowed: AllowedTypes,
         integrations: IntegrationsPersistence,
-        resources: ResourcesPersistence,
         family: type[BaseSettingsModel],
         *,
         subject: Subject,
@@ -181,7 +177,6 @@ class CatalogRouter:
     ):
         self.allowed = allowed
         self.integrations = integrations
-        self.resources = resources
         self.family = family
         self.router = PolicyRouter(subject=subject, prefix="/management/communities/{slug}/catalog", tags=[tag])
         self.router.add_api_route(
@@ -189,19 +184,16 @@ class CatalogRouter:
         )
 
     def all(self, slug: Annotated[str, Path(description="Community slug")]) -> list[CatalogEntry]:
-        """List what this community may configure, with the select options its own configuration offers."""
+        """List what this community may configure."""
         active = frozenset(integration.type for integration in self.integrations.all(slug))
         restrictions = self.allowed.restrictions(slug, active)
-        select_context = SelectContext(
-            slug=slug, resources=self.resources.all(slug), integrations=self.integrations.all(slug)
-        )
         return [
             CatalogEntry(
                 type=name,
                 description=describe(settings),
                 offers=offers(name) if self.family is IntegrationSettings else None,
                 outputs=integration_outputs(name) if self.family is IntegrationSettings else None,
-                schema=inject_options(restrictions.schema(settings), select_context),
+                schema=restrictions.schema(settings),
             )
             for name, settings in restrictions.catalog(self.family).items()
         ]

@@ -115,7 +115,6 @@ for family, subject, path, tag in (
         CatalogRouter(
             allowed,
             FileIntegrationsPersistence(),
-            FileResourcesPersistence(),
             family,
             subject=subject,
             path=path,

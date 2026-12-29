@@ -12,7 +12,6 @@ from cofy.management.auth.access import Subject
 from cofy.management.domain.allowed import AllowedTypes
 from cofy.management.persitance.file.allowed import FileAllowedPersistence
 from cofy.management.persitance.file.integrations import FileIntegrationsPersistence
-from cofy.management.persitance.file.resources import FileResourcesPersistence
 
 
 def allowed_types_in(data: Path) -> FileAllowedPersistence:
@@ -34,7 +33,6 @@ def include_catalogs(app: FastAPI, allowed: AllowedTypes, data: Path) -> None:
         catalog = CatalogRouter(
             allowed,
             FileIntegrationsPersistence(data),
-            FileResourcesPersistence(data),
             family,
             subject=subject,
             path=path,

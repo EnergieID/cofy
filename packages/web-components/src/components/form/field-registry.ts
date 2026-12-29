@@ -23,7 +23,6 @@ import { CofyOptionalForm } from "./cofy-optional-form.js";
 import { CofyReferableForm } from "./cofy-referable-form.js";
 import { CofyIntegrationRefForm, integrationTypeOf } from "./cofy-integration-ref-form.js";
 import { CofySecretForm } from "./cofy-secret-form.js";
-import { CofySelectForm } from "./cofy-select-form.js";
 import { CofyStringForm } from "./cofy-string-form.js";
 import { CofyTimeForm } from "./cofy-time-form.js";
 import { CofyUnionForm } from "./cofy-union-form.js";
@@ -32,7 +31,6 @@ import { isNever } from "./schema/never.js";
 import { isRefValue, referableOf } from "./schema/referable.js";
 import { deref, isRecord } from "./schema/ref.js";
 import { optionalInner, unionBranches } from "./schema/resolve.js";
-import { selectLabelOf, selectOptionsOf } from "./schema/select.js";
 import { arraySummary, dictSummary, primitiveText, tagSummary } from "./schema/summary.js";
 
 export type AS_YAML_OPTION = "never" | "optional" | "default";
@@ -150,19 +148,6 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     matches: (node: JsonSchema, root: JsonSchema): boolean => unionBranches(node, root) !== undefined,
     summarize: tagSummary,
     asYaml: "optional",
-  },
-  {
-    tag: "cofy-select-form",
-    component: CofySelectForm,
-    kind: "input",
-    // Ahead of the enum mapper: an injected select also carries an `enum`, but shows its options' labels.
-    // Matches on the injected options alone, not on `type`: pydantic strips `type` from a dict key's
-    // `propertyNames` (where a select key lives), and `format: "select"` with options is unambiguous.
-    matches: (node: JsonSchema): boolean => selectOptionsOf(node) !== undefined,
-    summarize: (value: unknown, node: JsonSchema): string | undefined => {
-      const options = selectOptionsOf(node);
-      return options === undefined ? undefined : selectLabelOf(options, value);
-    },
   },
   {
     tag: "cofy-enum-form",

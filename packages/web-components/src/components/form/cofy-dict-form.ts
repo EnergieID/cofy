@@ -21,7 +21,7 @@ import { CofyFormField } from "./form-field.js";
 import { seedFromSchema } from "./schema/defaults.js";
 import { sizeLimits } from "./schema/collection.js";
 import { pointerFor } from "./schema/pointer.js";
-import { isRecord } from "./schema/ref.js";
+import { deref, isRecord } from "./schema/ref.js";
 
 /**
  * A `dict[K, X]` schema's own entries (`additionalProperties`, or `patternProperties` when the keys
@@ -72,10 +72,11 @@ export class CofyDictForm extends CofyFormField {
    * an error, so it is clear the current selection is invalid rather than silently snapped back. */
   @state() private keyError: { key: string; picked: string } | null = null;
 
-  /** The schema of the dict's keys (`propertyNames`), when it has one beyond a bare string. */
+  /** The schema of the dict's keys (`propertyNames`), when it has one beyond a bare string, resolved past its
+   * own `$ref` - pydantic puts a str-enum key's enum in `$defs` and references it here. */
   private get keySchema(): Record<string, unknown> | undefined {
     const names = this.schema["propertyNames"];
-    return isRecord(names) ? names : undefined;
+    return isRecord(names) ? deref(names, this.root) : undefined;
   }
 
   /**
@@ -197,8 +198,7 @@ export class CofyDictForm extends CofyFormField {
 
   /**
    * The editor for an entry's key: through the field registry when the dict's `propertyNames` schema
-   * says more about keys than a bare string - a select of the backend-provided options, say - and a plain
-   * input otherwise.
+   * says more about keys than a bare string - an enum of allowed keys, say - and a plain input otherwise.
    */
   private renderKeyEditor(key: string): TemplateResult {
     const keySchema = this.keySchema;

@@ -6,21 +6,15 @@ import "../../../src/components/form/cofy-dict-form.js";
 import { i18nContext } from "../../../src/context.js";
 import { testI18n } from "../../support/i18n.js";
 
-// A dict key's propertyNames as pydantic emits it: no `type` (it pops it, the pattern moving to
-// patternProperties), just the select marker and the injected options.
-const KEY_SCHEMA: JsonSchema = {
-  format: "select",
-  "x-options": [
-    { value: "supplier.consumption.total", label: "Supplier consumption — all assets" },
-    { value: "supplier.consumption.wind", label: "Supplier consumption — wind" },
-  ],
-  enum: ["supplier.consumption.total", "supplier.consumption.wind"],
-};
+// A dict key's propertyNames as pydantic emits it for a str-enum key: a $ref to the enum in $defs.
+const KEY_SCHEMA: JsonSchema = { $ref: "#/$defs/EvoDatasetKey" };
+const KEY_DEFS = { EvoDatasetKey: { type: "string", enum: ["supplier.total", "supplier.wind"] } };
 
-const SELECT_DICT: JsonSchema = {
+const ENUM_DICT: JsonSchema = {
   type: "object",
   propertyNames: KEY_SCHEMA,
   additionalProperties: { type: "object" },
+  $defs: KEY_DEFS,
 };
 
 const PLAIN_DICT: JsonSchema = { type: "object", additionalProperties: { type: "object" } };
@@ -36,6 +30,7 @@ const PATTERN_DICT: JsonSchema = {
   },
   propertyNames: KEY_SCHEMA,
   $defs: {
+    ...KEY_DEFS,
     Tariff: { type: "array", title: "Tariff" },
     RefSettings: { type: "object", properties: { type: { const: "resource" }, name: { type: "string" } } },
   },
@@ -89,7 +84,7 @@ async function keyEditors(element: HTMLElement): Promise<HTMLElement[]> {
     const form = item.querySelector("cofy-any-form");
     if (form === null) continue;
     await (form as unknown as { updateComplete: Promise<boolean> }).updateComplete;
-    const editor = form.shadowRoot!.querySelector<HTMLElement>("cofy-select-form, wa-input");
+    const editor = form.shadowRoot!.querySelector<HTMLElement>("cofy-enum-form, wa-input");
     if (editor !== null) editors.push(editor);
   }
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -102,11 +97,11 @@ describe("cofy-dict-form's key editor", () => {
   });
 
   it("renders the key through the field registry when propertyNames says more than a bare string", async () => {
-    const element = await mount(SELECT_DICT, { "supplier.consumption.total": {} });
+    const element = await mount(ENUM_DICT, { "supplier.total": {} });
 
     const editors = await keyEditors(element);
     expect(editors).toHaveLength(1);
-    expect(editors[0]!.tagName.toLowerCase()).toBe("cofy-select-form");
+    expect(editors[0]!.tagName.toLowerCase()).toBe("cofy-enum-form");
     expect(element.shadowRoot!.querySelector("wa-input")).toBeNull();
   });
 
@@ -119,7 +114,7 @@ describe("cofy-dict-form's key editor", () => {
   });
 
   it("renders the values of a pattern-keyed dict from its patternProperties schema", async () => {
-    const element = await mount(PATTERN_DICT, { "supplier.consumption.total": { price: 1 } });
+    const element = await mount(PATTERN_DICT, { "supplier.total": { price: 1 } });
 
     // the entry's value editor is the second cofy-any-form of the accordion item
     const item = element.shadowRoot!.querySelector("wa-accordion-item")!;
@@ -127,12 +122,12 @@ describe("cofy-dict-form's key editor", () => {
     expect(forms).toHaveLength(2);
     await (forms[1]! as unknown as { updateComplete: Promise<boolean> }).updateComplete;
     expect(forms[1]!.shadowRoot!.querySelector("cofy-referable-form")).not.toBeNull();
-    // and its key editor is still the select
-    expect((await keyEditors(element))[0]!.tagName.toLowerCase()).toBe("cofy-select-form");
+    // and its key editor is still the enum
+    expect((await keyEditors(element))[0]!.tagName.toLowerCase()).toBe("cofy-enum-form");
   });
 
   it("renames the entry when the key editor picks another option", async () => {
-    const element = await mount(SELECT_DICT, { "supplier.consumption.total": { price: 1 } });
+    const element = await mount(ENUM_DICT, { "supplier.total": { price: 1 } });
     const changes: unknown[] = [];
     element.addEventListener("field-change", (event) => changes.push((event as CustomEvent).detail));
 
@@ -141,17 +136,17 @@ describe("cofy-dict-form's key editor", () => {
       new CustomEvent("field-change", {
         bubbles: true,
         composed: true,
-        detail: { pointer: "/tariffs/supplier.consumption.total", value: "supplier.consumption.wind" },
+        detail: { pointer: "/tariffs/supplier.consumption.total", value: "supplier.wind" },
       }),
     );
 
-    expect(changes).toEqual([{ pointer: "/tariffs", value: { "supplier.consumption.wind": { price: 1 } } }]);
+    expect(changes).toEqual([{ pointer: "/tariffs", value: { "supplier.wind": { price: 1 } } }]);
   });
 
   it("shows an error when a rename would collide with another entry's key, leaving the value unchanged", async () => {
-    const element = await mount(SELECT_DICT, {
-      "supplier.consumption.total": {},
-      "supplier.consumption.wind": {},
+    const element = await mount(ENUM_DICT, {
+      "supplier.total": {},
+      "supplier.wind": {},
     });
     const changes: unknown[] = [];
     element.addEventListener("field-change", (event) => changes.push((event as CustomEvent).detail));
@@ -161,18 +156,18 @@ describe("cofy-dict-form's key editor", () => {
       new CustomEvent("field-change", {
         bubbles: true,
         composed: true,
-        detail: { pointer: "/tariffs/supplier.consumption.total", value: "supplier.consumption.wind" },
+        detail: { pointer: "/tariffs/supplier.consumption.total", value: "supplier.wind" },
       }),
     );
     await (element as unknown as { updateComplete: Promise<boolean> }).updateComplete;
 
     // No merge into one entry, but the invalid pick is shown as such, not silently snapped back.
     expect(changes).toEqual([]);
-    expect(element.shadowRoot!.querySelector(".key-error")?.textContent).toContain("supplier.consumption.wind");
+    expect(element.shadowRoot!.querySelector(".key-error")?.textContent).toContain("supplier.wind");
   });
 
   it("adds a new entry under the first option not already a key", async () => {
-    const element = await mount(SELECT_DICT, { "supplier.consumption.total": {} });
+    const element = await mount(ENUM_DICT, { "supplier.total": {} });
     const changes: unknown[] = [];
     element.addEventListener("field-change", (event) => changes.push((event as CustomEvent).detail));
 
@@ -183,7 +178,7 @@ describe("cofy-dict-form's key editor", () => {
 
     expect(changes).toHaveLength(1);
     const value = (changes[0] as { value: Record<string, unknown> }).value;
-    expect(Object.keys(value)).toEqual(["supplier.consumption.total", "supplier.consumption.wind"]);
+    expect(Object.keys(value)).toEqual(["supplier.total", "supplier.wind"]);
   });
 });
 
@@ -202,7 +197,7 @@ describe("cofy-dict-form's value schemas", () => {
 
   it("renders each entry's value from the schema of the pattern its key matches", async () => {
     const element = await mount(MULTI_PATTERN_DICT, {
-      "supplier.consumption.total": { price: 1 },
+      "supplier.total": { price: 1 },
       "shared.consumption.wind": { fee: 2 },
     });
 
@@ -211,7 +206,7 @@ describe("cofy-dict-form's value schemas", () => {
 
   it("falls back to additionalProperties for a key no pattern matches", async () => {
     const element = await mount(MIXED_DICT, {
-      "supplier.consumption.total": { price: 1 },
+      "supplier.total": { price: 1 },
       other: { note: "x" },
     });
 
@@ -288,7 +283,7 @@ describe("cofy-dict-form's tariff values", () => {
 
   it("defaults a tariff to its YAML editor, with the toggle to its form in the options menu", async () => {
     const element = await mount(TARIFFS_DICT, {
-      "supplier.consumption.total": [
+      "supplier.total": [
         { start: "2026-01-01T00:00:00+01:00", consumption: { commodity: { kind: "index", constant_cost: 0.1 } } },
       ],
     });
