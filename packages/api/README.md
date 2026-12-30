@@ -227,6 +227,46 @@ class MyTariffSource(TariffSource, settings=MyTariffSourceSettings):
 The management API checks whether an integration works with its `check()`, which raises a `SourceError` when it can't
 be used with its settings.
 
+### Ready-made resources
+
+An integration type can declare resources it provides ready-made, listed on its page in the console and added from
+there as ordinary resources of the community, stored under `<integration>-<name>` so two instances of one type never
+collide:
+
+```python
+class MyIntegration(Integration, settings=MyIntegrationSettings):
+    resource_templates = (
+        ResourceTemplate(
+            type="source",
+            name="prices",
+            value={"type": "my_price"},
+            description="Day-ahead prices, ready to reference.",
+        ),
+    )
+```
+
+A template's `value` is prefilled settings. A reference in it to a sibling template is declared in the template's
+`reads` and materialized first when missing; its `integration` reference is filled in with the instance. A package
+owning source types another package's integration provides extends the list with
+`MyIntegration.add_resource_templates(...)`.
+
+### Required integrations
+
+When an integration's settings reference what another integration provides, the type declares it on its settings
+class, and the management API creates the required integration automatically while it is missing and needs no
+configuration of its own:
+
+```python
+class MyIntegrationSettings(IntegrationSettings):
+    type: Literal["my"] = "my"
+    api_key: Secret = Field(description="An API key for my service.")
+    requires = (EnergyCostIntegration,)
+```
+
+One that needs configuration of its own is left to the person configuring the community, and deleting a provided
+integration while another references it is refused. (Assign `requires` without annotating it: the settings class's
+own `type` field shadows the builtin in an annotation, which then fails to evaluate.)
+
 ## Resources
 
 A value used in several places - a source, a tariff - can be configured once as a named resource and referenced by name
@@ -244,8 +284,9 @@ modules:
     source: { type: resource, name: day_ahead }
 ```
 
-A reference to a source resource fits wherever the source it holds would. Energy-cost tariffs accept references too, and
-a field of your own opts in with `Annotated[..., Referable("<kind>")]`.
+A reference to a source resource fits wherever the source it holds would - every family's union accepts one, as
+above. Energy-cost tariffs accept references too, and a field of your own taking a kind that isn't a family union
+opts in with `Annotated[..., Referable("<kind>")]`.
 
 ## Authentication
 
