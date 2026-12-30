@@ -184,6 +184,7 @@ form:
   create: Create
   remove: Remove
   key: Key
+  keyInUse: "Key {{key}} is already in use — pick another one."
   choose: Choose
   type: Type
   moduleType: Module type
@@ -310,6 +311,13 @@ integrationCards:
 integrationOffers:
   title: What it offers
   description: The sources and community data this integration offers, and what reads from it.
+
+integrationTemplates:
+  title: Resources
+  description: The resources this integration's type provides ready-made. Add one to store it, and use it anywhere a source or community data is asked.
+  addAll: Add all
+  add: Add
+  advanced: Add one by one
 
 integrationCreate:
   title: "Add a {{type}} integration"

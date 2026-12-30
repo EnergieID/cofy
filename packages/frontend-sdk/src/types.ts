@@ -44,6 +44,9 @@ export type CatalogEntry = components["schemas"]["CatalogEntry"];
 /** Something an integration offers: a kind of resource, or one type of what a kind holds - a type of source, say. */
 export type Offer = components["schemas"]["Offer"];
 
+/** A resource an integration type provides, as prefilled settings, to add on its page as a real resource. */
+export type ResourceTemplate = NonNullable<CatalogEntry["templates"]>[number];
+
 /**
  * A module's settings as stored.
  *

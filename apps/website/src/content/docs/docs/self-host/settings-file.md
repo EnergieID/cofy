@@ -5,28 +5,24 @@ sidebar:
   order: 2
 ---
 
-A community's settings describe its whole COFY API: its modules, what they share, its credentials and who may call it. You write it yourself when you [run one community yourself](/docs/self-host/single-community/); in a hosted COFY, the [console](/docs/console/) writes it for you.
+A community's settings describe its whole COFY API: its modules, its integrations, what they share, and who may call it. You write it yourself when you [run one community yourself](/docs/self-host/single-community/); in a hosted COFY, the [console](/docs/console/) writes it for you.
 
 ```yaml
 type: cofy_api
 title: Our community
 description: Prices and production for the members of our community.
 
-secrets:
-  - name: entsoe_key
-    value: ${ENTSOE_API_KEY}
+integrations:
+  - type: entsoe
+    api_key: { value: ${ENTSOE_API_KEY} }
 
 resources:
-  - type: integration
-    name: entsoe
-    value:
-      type: entsoe
-      api_key: { type: secret, name: entsoe_key }
   - type: source
     name: day_ahead
     value:
       type: entsoe_day_ahead
-      integration: { type: resource, name: entsoe }
+      country_code: BE
+      cache: {}
 
 modules:
   - type: tariff
@@ -54,28 +50,37 @@ auth:
 | `type` | Always `cofy_api`. Required. |
 | `title` | The API's name, shown in its API docs. `COFY API` if left out. |
 | `description` | What the API is for, shown in its API docs |
+| `integrations` | The outside systems the sources read from, with their credentials; see [integrations](#integrations) |
+| `resources` | Values used in several places; see [resources](#resources) |
 | `modules` | The [modules](/docs/modules/) it serves |
-| `resources` | Integrations, and values used in several places; see [resources](#resources) |
-| `secrets` | Credentials; see [secrets](#secrets) |
 | `auth` | Who may call it; see [tokens](#tokens). Anyone may, if left out. |
 | `revision` | A number that goes up with every change. The API reports it at `/health`, and in its version, such as `0.9.0+12`. In a hosted COFY, the console keeps it for you. |
 
-Every module, resource, integration and source has a `type`, which says what it is and which other fields it takes. Each module's and source's page lists them. The examples on those pages show a single module: add it to the `modules` list as one entry, starting with `- type:`.
+Every module, resource, integration and source has a `type`, which says what it is and which other fields it takes. Each module's and source's page lists them. The examples on those pages show a single module or source: add it to the `modules` list or `resources` list as one entry, starting with `- type:`.
 
-## Secrets
+## Integrations
 
-A [secret](/docs/concepts/#secret) holds a credential, such as an API key, under a name:
+An [integration](/docs/concepts/#integration) connects to an outside system, such as ENTSO-E. List every integration your sources read from, even one without settings, such as Elia:
 
 ```yaml
-secrets:
-  - name: entsoe_key
-    description: Our ENTSO-E API key
-    value: ${ENTSOE_API_KEY}
+integrations:
+  - type: entsoe
+    api_key: { value: ${ENTSOE_API_KEY} }
+  - type: elia
 ```
 
-Every field that needs a credential refers to a secret instead of holding it: `{ type: secret, name: entsoe_key }`. That keeps credentials in one place, and out of the rest of the file.
+| Field | What it is |
+| --- | --- |
+| `type` | The integration, such as `entsoe`. Required. |
+| `name` | How sources refer to it. The `type` if left out. |
+| `description` | What it is for. Optional. |
+| its settings | What the integration needs, such as `api_key`. Each [source](/docs/sources/) page lists its integration's settings. |
 
-To keep them out of the file entirely, the `app.py` of [run one community yourself](/docs/self-host/single-community/#3-load-it) fills in `${VARIABLES}` from the environment before reading the file. That is up to the code loading the file: COFY itself reads only YAML.
+A source reads from the integration named after its type unless its `integration` field names another one: `integration: { name: entsoe-test }`.
+
+Credentials are [secrets](/docs/concepts/#secret), held by the integration itself: `api_key: { value: ... }`, or `api_key: { encrypted: ... }` to keep the value out of the file.
+
+To keep credentials out of the file entirely, the `app.py` of [run one community yourself](/docs/self-host/single-community/#3-load-it) fills in `${VARIABLES}` from the environment before reading the file. That is up to the code loading the file: COFY itself reads only YAML.
 
 To keep the file safe to copy, store a secret encrypted instead of its `value`. Make a key pair once, and encrypt each value with its public key:
 
@@ -85,9 +90,9 @@ python -c "from cofy.api import encrypt_secret; print(encrypt_secret('my-entsoe-
 ```
 
 ```yaml
-secrets:
-  - name: entsoe_key
-    encrypted: <the encrypted value>
+integrations:
+  - type: entsoe
+    api_key: { encrypted: <the encrypted value> }
 ```
 
 Only the private key decrypts it, so keep that out of the file, and hand it to COFY when it loads the file: `CofyAPI.create(settings, context={DECRYPTION_KEY: private_key})`, with `DECRYPTION_KEY` imported from `cofy.api`.
@@ -98,14 +103,13 @@ A [resource](/docs/concepts/#resource) is a value configured once, under a name,
 
 | `type` | What `value` holds | Fits wherever |
 | --- | --- | --- |
-| `integration` | An [integration](/docs/concepts/#integration), such as `entsoe` | a source takes its `integration` |
 | `source` | A time series source | a source of the same kind fits |
 | `member_source` | Where the members list comes from | the [members module](/docs/modules/members/) takes its source |
 | `tariff` | A tariff, in [energy-cost's format](/docs/energy-cost/tariffs/) | a tariff fits, as in the [energy-cost source](/docs/sources/energy-cost/#sharing-a-tariff) |
 
-A source used as a resource is built once: every module using it shares one connection and one cache. An integration used as a resource is built once too, so every source reading from it shares it.
+A source used as a resource is built once: every module using it shares one connection and one cache.
 
-A source can also hold its integration itself, instead of referring to one: `integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }`. An integration without settings, such as `elia`, can be left out.
+The integrations a source reads from are not resources: they are listed under [`integrations`](#integrations), and a source refers to them with its `integration` field. See [sources](/docs/sources/#integrations-and-credentials).
 
 ## Tokens
 

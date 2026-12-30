@@ -130,6 +130,9 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     summarize: (value: unknown): string | undefined => (Array.isArray(value) ? value.join(" | ") : undefined),
   },
   {
+    // A tariff defaults to its YAML editor - its form is long - with the toggle to the form kept
+    // reachable even where the field is bare (a dict's value editor, say): cofy-any-form offers the
+    // toggle on any field defaulting to YAML, bare or not.
     tag: "cofy-list-form",
     component: CofyListForm,
     kind: "container",
@@ -243,10 +246,13 @@ export const defaultFieldMappers: readonly FieldMapper[] = [
     tag: "cofy-dict-form",
     component: CofyDictForm,
     kind: "container",
-    // The opposite shape: no fixed `properties`, but a schema for every value via
-    // `additionalProperties` - e.g. pydantic's `dict[str, Formula]`.
+    // The opposite shape: no fixed `properties`, but a schema for every value via `additionalProperties` -
+    // e.g. pydantic's `dict[str, Formula]` - or via `patternProperties`, which is what a dict with a key
+    // `pattern` gets instead.
     matches: (node: JsonSchema): boolean =>
-      node["type"] === "object" && !isRecord(node["properties"]) && isRecord(node["additionalProperties"]),
+      node["type"] === "object" &&
+      !isRecord(node["properties"]) &&
+      (isRecord(node["additionalProperties"]) || isRecord(node["patternProperties"])),
     summarize: dictSummary,
     asYaml: "optional",
   },

@@ -19,7 +19,7 @@ Fits: [`tariff`](/docs/modules/tariff/), [`directive`](/docs/modules/directive/)
 | `tariff` | The [tariff](/docs/energy-cost/tariffs/): a list of versions, or a [resource](#sharing-a-tariff) holding one. Required. |
 | `cost_group` | Which prices to serve: `consumption`, `injection`, `capacity` or `fixed`. If left out, each request picks one with a `cost_group` parameter, `consumption` by default. |
 | `cache` | How to [cache](/docs/sources/#caching) prices. Optional; give it a `max_age`. |
-| `integration` | The `energy_cost` [integration](/docs/sources/#integrations-and-credentials). It has no settings, so it can be left out. |
+| `integration` | The `energy_cost` [integration](/docs/sources/#integrations-and-credentials). It has no settings, but list it once (`- type: energy_cost`); left out, the source uses the integration named `energy_cost`. |
 
 ## What you get
 
@@ -58,6 +58,9 @@ The index has to be known to the COFY API; ask whoever runs it which indexes are
 A tariff used in several places can be a [resource](/docs/concepts/#resource) of type `tariff`:
 
 ```yaml
+integrations:
+  - type: energy_cost
+
 resources:
   - type: tariff
     name: dynamic

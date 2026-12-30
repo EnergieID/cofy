@@ -62,7 +62,7 @@ class ResourcesRouter:
         self,
         slug: Annotated[str, Path(description="Community slug")],
     ) -> list[AnyResourceSettings]:
-        return [resource for resource in self.persistence.all(slug) if self._of_kind(resource)]
+        return [resource for resource in self._all(slug) if self._of_kind(resource)]
 
     def get(self, slug: str, name: str) -> AnyResourceSettings:
         return self._get(slug, name)
@@ -82,18 +82,23 @@ class ResourcesRouter:
 
     def delete(self, slug: str, name: str) -> None:
         self._get(slug, name)
-        check_unused("resource", name, self.modules.all(slug), self.persistence.all(slug))
+        check_unused("resource", name, self.modules.all(slug), self._all(slug))
         self.persistence.delete(slug, name)
         return None
 
     def _of_kind(self, resource: ResourceSettings) -> bool:
         return self.kind is None or resource.type == self.kind
 
+    def _all(self, slug: str) -> list[ResourceSettings]:
+        return self.persistence.all(slug)
+
     def _get(self, slug: str, name: str) -> ResourceSettings:
-        resource = self.persistence.get(slug, name)
-        if not self._of_kind(resource):
-            raise ResourceNotFoundError(f"Resource {name!r} not found")
-        return resource
+        for resource in self._all(slug):
+            if resource.name == name:
+                if not self._of_kind(resource):
+                    break
+                return resource
+        raise ResourceNotFoundError(f"Resource {name!r} not found")
 
     def _check_kind(self, payload: ResourceSettings) -> None:
         if not self._of_kind(payload):

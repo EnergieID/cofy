@@ -1,26 +1,26 @@
 ---
-title: Integrations, sources and secrets
-description: Connect outside systems once, configure sources several modules share, and keep credentials safe.
+title: Integrations and sources
+description: Connect outside systems once, with their credentials, and configure what they offer.
 sidebar:
   order: 2
 ---
 
-Besides its modules, a community keeps [resources](/docs/concepts/#resource): values you configure once and use in several places. The console shows them on three pages, under **Configuration**:
+Besides its modules, a community keeps [integrations](/docs/concepts/#integration) and [resources](/docs/concepts/#resource): connections to outside systems, and values you configure once and use in several places. The console shows them on the pages under **Configuration**:
 
 | Page | What it holds |
 | --- | --- |
-| [Integrations](#integrations) | The outside systems the community reads from, such as ENTSO-E or EnergyID, each with its credentials |
-| [Sources](#sources) | Sources used by several modules, such as day-ahead prices for both a tariff and a directive |
-| [Community data](#community-data) | What the community keeps itself, such as its tariffs or where its members list comes from |
+| [Integrations](#integrations) | The outside systems the community reads from, each set up once with its credentials, and what they offer |
+| [Calculations](#sources) | Sources computed from what the community has, configured once and used by modules |
+| [Modules](/docs/console/modules/) | What the community's API serves, built from its sources |
 
 ## Integrations
 
-An [integration](/docs/concepts/#integration) connects your community to an outside system. You set it up once, with its credentials, and every source reading from that system uses it. Each source page in these docs says which integration it needs.
+An integration connects your community to an outside system. You set it up once, with its credentials, and every source reading from that system uses it. Each source page in these docs says which integration it needs.
 
-1. On the Integrations page, click **Add integration**.
-2. Choose its **type**, such as Entsoe, give it a **name** and, optionally, a description.
-3. Fill in its credentials, such as **Api Key**: choose one of your community's [secrets](#secrets), or create a **new secret** on the spot.
-4. Click **Create resource**.
+1. On the Integrations page, find the type you need, such as Entsoe, and click **Add**.
+2. Give it a **name** — how sources refer to it; the type's name if left out — and, optionally, a description.
+3. Fill in its settings, such as **Api Key**. A credential is entered once and never shown again; to change it later, type a new one.
+4. Click **Create integration**.
 
 Some integrations, such as Elia's open data or the demo data, need no settings.
 
@@ -32,45 +32,32 @@ Click an integration to open it. At the top, its status tells you whether it wor
 | Nothing to check | It needs no account, or can't be checked from here. |
 | Failing | It can't be used with its settings. The reason is shown beside it. |
 
-**Check again** checks it once more, for example after you changed its secret. Below the status, the page lists the sources reading from the integration, and **Add source** adds one.
+**Check again** checks it once more, for example after you changed its credentials.
+
+Below the status, the page shows what the integration holds:
+
+- **Resources**: the resources this integration's type provides ready-made. Click **Add all** to store them all, or **Add one by one** in the advanced fold. Once added, a resource can be used anywhere a source or tariff is asked.
+- **What it offers**: the sources and community data this integration offers — such as a tariff, where the members list comes from, or an EvO setup — and what reads from them. Open one to configure it.
 
 ## Sources
 
-A [source](/docs/concepts/#source) on the Sources page can be used by several modules. It is fetched once, so the modules also share what it has cached.
+The Calculations page holds sources computed from what the community has, such as day-ahead prices shared by a tariff and a directive, or a simultaneity calculated from energy balances. What an integration offers, including what is computed from it, is on that integration's page instead.
 
-1. On the Sources page, click **Add source**.
-2. Choose its **type**, such as Entsoe Day Ahead, give it a **name** and, optionally, a description.
-3. Under **Integration**, open the **⋮** menu, choose **Use a resource** and pick the integration it reads from.
-4. Fill in the rest, as you would in a module's form, and click **Create resource**.
+A source on this page can be used by several modules. It is fetched once, so the modules also share what it has cached.
 
-Or, while filling in a module, open the **⋮** menu of its source and choose **Save as resource**: what you filled in becomes a source on the Sources page, and the module uses it.
+1. On the Calculations page, find the type you need and click **Add**. A type the community has nothing to compute from is shown, but nothing of it can be added.
+2. Give it a **name** and, optionally, a description.
+3. Fill in the rest, as you would in a module's form, and click **Create resource**.
 
-## Community data
-
-The Community data page holds everything else the community keeps:
-
-| Kind | What it holds | Use it for |
-| --- | --- | --- |
-| `tariff` | A tariff, in [energy-cost's format](/docs/energy-cost/tariffs/) | A tariff served by a tariff module and also used elsewhere |
-| `member_source` | Where the members list comes from | The [members module](/docs/modules/members/) |
-
-Add one with **Add community data**, as you would a source.
+Or, while filling in a module, open the **⋮** menu of its source and choose **Save as resource**: what you filled in becomes a source on the Calculations page, and the module uses it.
 
 ## Using a resource
 
-In a module's form, open the **⋮** menu of a field where an integration, source or tariff fits and choose **Use a resource**, then pick it. **Specify a value** switches back to filling it in.
+In a module's form, open the **⋮** menu of a field where a source or tariff fits and choose **Use a resource**, then pick it. **Specify a value** switches back to filling it in.
+
+A source's **Integration** field is a dropdown of the community's integrations of that type. Left empty, it reads from the integration named after its type; pick another one to name it.
 
 Changing a resource changes it for everything that uses it. A resource that is still in use can't be deleted; remove it from what uses it first.
-
-## Secrets
-
-A [secret](/docs/concepts/#secret) is a credential, such as an API key or a password. You store it once, and integrations refer to it by name. You can create one while adding an integration, or on the Secrets page:
-
-1. On the Secrets page, click **Add secret**.
-2. Give it a **name**, such as `entsoe_key`, and, optionally, a description of what it is for.
-3. Paste its **value** and click **Save**.
-
-A secret's value is never shown again, not even to you. To change it, edit the secret on the Secrets page and enter the new value: every integration using it picks up the new value.
 
 :::tip
 Some credentials are a whole block of JSON, such as the key for [EvO (Energie van Ons)](/docs/sources/evo/). Paste it as it is.

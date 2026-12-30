@@ -22,7 +22,7 @@ A [module](/docs/concepts/#module) is one thing a community's API can do. A comm
 | Field | What it is |
 | --- | --- |
 | `type` | The module, such as `tariff` |
-| `name` | Lowercase letters, digits, `-` and `_`; `default` if left out. It is part of the module's address, so it must be unique among modules of the same type. |
+| `name` | Lowercase letters, digits, `-` and `_`. It is part of the module's address, so it must be unique among modules of the same type. Left out, a settings file read directly gets `default`; the console fills in a name from the module's type and source. |
 | `display_name` | A name for people; the `name` if left out |
 | `description` | What this module is for; the module's own description if left out |
 
@@ -34,11 +34,10 @@ name: entsoe
 display_name: Day-ahead prices
 source:
   type: entsoe_day_ahead
-  integration: { type: resource, name: entsoe }
   country_code: BE
 ```
 
-The source's `integration` refers to an [integration](/docs/sources/#integrations-and-credentials) the community has, here one named `entsoe`.
+The source reads from the `entsoe` [integration](/docs/sources/#integrations-and-credentials), listed once under `integrations` or added on the console's Integrations page. Left out, a source's `integration` field uses the integration named after its type.
 
 In a [settings file](/docs/self-host/settings-file/), each module is an entry of the `modules` list:
 

@@ -26,22 +26,19 @@ A [source](/docs/concepts/#source) is where a module gets its data from. Each so
 
 ## Integrations and credentials
 
-Most sources read from an [integration](/docs/concepts/#integration): the outside system they connect to, with its credentials. Configure the integration once, as a resource, and refer to it from each source by name:
+Most sources read from an [integration](/docs/concepts/#integration): the outside system they connect to, with its credentials held on it. List the integration once, under `integrations`:
 
 ```yaml
-resources:
-  - type: integration
-    name: entsoe
-    value:
-      type: entsoe
-      api_key: { type: secret, name: entsoe_key }
+integrations:
+  - type: entsoe
+    api_key: { value: your-key }
 
 modules:
   - type: tariff
     name: day-ahead
     source:
       type: entsoe_day_ahead
-      integration: { type: resource, name: entsoe }
+      country_code: BE
 ```
 
 | Integration | Settings | Sources |
@@ -54,31 +51,26 @@ modules:
 | `energy_cost` | none | [`energy_cost`](/docs/sources/energy-cost/) |
 | `demo` | none | [`demo_*`](/docs/sources/demo/) |
 
-An integration without settings can be left out of its source. In a settings file, a source can also hold its integration itself: `integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }`.
+List every integration a source uses, even one without settings, such as Elia: `- type: elia`. A source reads from the integration named after its type; its `integration` field only needs to name another one, such as a second ENTSO-E account: `integration: { name: entsoe-test }`.
 
-Credentials are [secrets](/docs/concepts/#secret), referenced by name. In the console, add the integration on the community's Integrations page and pick or create its secret there. In a settings file, list the secret under `secrets`:
+Credentials are [secrets](/docs/concepts/#secret), held by the integration itself: `{ value: ... }`, or `{ encrypted: ... }` to keep the value out of the file. In the console, fill them in on the integration's page; a settings file can keep them out of the file entirely with `${VARIABLES}`, filled in by the app loading it — see [the settings file](/docs/self-host/settings-file/#integrations).
 
-```yaml
-secrets:
-  - name: entsoe_key
-    description: Our ENTSO-E Transparency Platform key.
-    value: your-key
-```
+Some integrations offer more than sources to read from: ready-made resources to add in one click, and community data such as a tariff or the community's EvO setup, configured on the integration's own page.
 
 ## Sharing a source
 
 A source configured once as a [resource](/docs/concepts/#resource) can be used by several modules. It is fetched once, so they share one cache:
 
 ```yaml
+integrations:
+  - type: entsoe
+    api_key: { value: your-key }
+
 resources:
-  - type: integration
-    name: entsoe
-    value: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
   - type: source
     name: entsoe_be
     value:
       type: entsoe_day_ahead
-      integration: { type: resource, name: entsoe }
       country_code: BE
       cache: {}
 

@@ -106,13 +106,21 @@ export class CofyStore {
     });
     this.integrationStatus = new IntegrationStatusStore(api);
     this.resources = new ResourceStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
-    this.integrations = new IntegrationStore(api, ({ scope: [slug], id }) => {
-      this.status.invalidate(slug);
-      this.integrationStatus.invalidate(slug, id);
-      // What a community can configure follows from the integrations it has.
-      this.moduleCatalog.invalidate(slug);
-      this.resourceCatalog.invalidate(slug);
-    });
+    this.integrations = new IntegrationStore(
+      api,
+      ({ scope: [slug], id }) => {
+        this.status.invalidate(slug);
+        this.integrationStatus.invalidate(slug, id);
+        // What a community can configure follows from the integrations it has.
+        this.moduleCatalog.invalidate(slug);
+        this.resourceCatalog.invalidate(slug);
+      },
+      (slug) => {
+        // Templates were added as resources behind the resources store's back.
+        this.resources.invalidate(slug);
+        this.status.invalidate(slug);
+      },
+    );
     this.tokens = new TokenStore(api, ({ scope: [slug] }) => this.status.invalidate(slug));
 
     // A grant may be to the person logged in, which changes what they may do - and which

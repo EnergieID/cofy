@@ -14,6 +14,8 @@ class ResourceSettings(BaseSettingsModel):
         pattern=r"^[a-z0-9_-]+$",
     )
     description: str | None = Field(None, description="What this resource is, shown when picking it elsewhere.")
+    # Every kind holds a value; the base declares it generically, and each kind narrows it to what it holds.
+    value: Any = Field(description="What the resource holds, as settings of the kind's held types.")
 
     @classmethod
     def held_types(cls) -> "dict[str, type[BaseModel]]":
@@ -32,3 +34,15 @@ class Resource(FromSettingsMixin, settings=ResourceSettings, abstract=True):
         self.name = name
         self.value = value
         self.description = description
+
+
+def held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type[BaseSettingsModel] | None:
+    """The settings class of *type_name* among what the resource kind *kind_settings* holds, or None.
+
+    Kinds holding a family override `held_types` to return its registry - keyed by type name, so the lookup
+    hits the class directly. The base shape maps the kind's own name to its value's annotation, which only
+    matches when *type_name* is the kind's name; a value that isn't settings (a tariff, say) is not held
+    settings either way.
+    """
+    held = kind_settings.held_types().get(type_name)
+    return held if isinstance(held, type) and issubclass(held, BaseSettingsModel) else None

@@ -33,13 +33,12 @@ The menu on the left leads to a community's pages, grouped under **Configuration
 
 | Page | What you do there |
 | --- | --- |
-| [Integrations](/docs/console/integrations-and-sources/#integrations) | Connect the outside systems your community reads from, such as ENTSO-E, and check that they work |
-| [Sources](/docs/console/integrations-and-sources/#sources) | Configure sources several modules share |
-| [Community data](/docs/console/integrations-and-sources/#community-data) | Configure what the community keeps itself, like a tariff or where its members list comes from |
+| [Integrations](/docs/console/integrations-and-sources/#integrations) | Connect the outside systems your community reads from, such as ENTSO-E, check that they work, and see what they offer |
+| [Calculations](/docs/console/integrations-and-sources/#sources) | Configure sources several modules share |
 | [Modules](/docs/console/modules/) | Switch on the modules your community needs, and configure each one |
-| [Secrets](/docs/console/integrations-and-sources/#secrets) | Store credentials, such as an API key, without showing them again |
 | [API tokens](/docs/console/api-tokens/) | Create the keys other applications use to call your community's API |
 | [Access](/docs/console/access/) | Decide who else can manage this community |
+| Allowed types | Choose which integration, source and module types this community may use |
 
 You only see the pages you are allowed to use.
 

@@ -13,8 +13,9 @@ class ModuleSettings(BaseSettingsModel):
     type: Literal["module"] = "module"
     name: str = Field(
         "default",
-        description="Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.",
-        pattern=r"^[a-z0-9_-]+$",
+        description="Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the "
+        "same type. When empty, the management API generates one from the module's source or its type.",
+        pattern=r"^[a-z0-9_-]*$",
     )
     display_name: str | None = Field(
         None,
@@ -40,7 +41,7 @@ class Module(APIRouter, FromSettingsMixin, ABC, settings=ModuleSettings, abstrac
         tags: list[str | Enum] | None = None,
         **kwargs,
     ):
-        self._name = name
+        self._name = name or "default"
         self._description = description
         self._display_name = display_name
         super().__init__(

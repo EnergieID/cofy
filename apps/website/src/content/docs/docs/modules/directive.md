@@ -82,7 +82,6 @@ source:
   type: directive
   source:
     type: entsoe_day_ahead
-    integration: { type: resource, name: entsoe }
     country_code: BE
   boundaries: [0, 10, 25, 50]
   reverse: true

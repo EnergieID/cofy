@@ -159,8 +159,27 @@ def test_a_reference_accepts_a_resource_holding_any_member_of_its_family():
             ],
             "cycle: a -> b -> a",
         ),
+        (
+            [module("tariff", "prices", {"type": "resource"})],
+            [],
+            "Field required",
+        ),
+        (
+            [module("tariff", "prices", {"type": "resource", "name": ""})],
+            [{"type": "source", "name": "day_ahead", "value": entsoe()}],
+            "at least 1 character",
+        ),
     ],
-    ids=["unknown", "wrong_family", "wrong_kind", "wrong_kind_for_members", "duplicate_name", "cycle"],
+    ids=[
+        "unknown",
+        "wrong_family",
+        "wrong_kind",
+        "wrong_kind_for_members",
+        "duplicate_name",
+        "cycle",
+        "unnamed",
+        "empty_name",
+    ],
 )
 def test_references_that_dont_fit_a_resource_are_rejected(modules, resources, message):
     finalize()

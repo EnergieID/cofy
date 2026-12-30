@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Annotated
 
 from cofy.api.module import ModuleSettings
@@ -64,7 +65,28 @@ class ModulesRouter:
         payload: AnyModuleSettings,
     ) -> AnyModuleSettings:
         self.allowed.restrictions(slug).check(payload)
-        return self.persistence.create(slug, payload)
+        return self.persistence.create(slug, self._named(slug, payload))
+
+    def _named(self, slug: str, module: AnyModuleSettings) -> AnyModuleSettings:
+        """Fill an empty name, generated from the module's source or its type, until it differs from the type's other modules."""
+        if module.name:
+            return module
+        source = getattr(module, "source", None)
+        source_type = getattr(source, "type", None)
+        source_name = getattr(source, "name", "") if source_type == "resource" else ""
+        if source_type and source_type != "resource":
+            base = source_type
+        elif source_name:
+            base = source_name
+        else:
+            base = module.type
+        base = re.sub(r"[^a-z0-9_-]", "-", base)
+        taken = {existing.name for existing in self.persistence.all(slug) if existing.type == module.type}
+        name, suffix = base, 2
+        while name in taken:
+            name = f"{base}-{suffix}"
+            suffix += 1
+        return module.model_copy(update={"name": name})
 
     def put(
         self,

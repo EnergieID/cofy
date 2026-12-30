@@ -366,6 +366,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/communities/{slug}/integrations/{name}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Resources
+         * @description Add the resources the integration's type provides as templates, stored as real resources.
+         */
+        post: operations["add_resources_management_communities__slug__integrations__name__resources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/communities/{slug}/integrations/{name}/status": {
         parameters: {
             query?: never;
@@ -559,7 +579,7 @@ export interface components {
             type: "billing";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -656,6 +676,11 @@ export interface components {
              * @description For a type of integration, what it offers to configure on top of it.
              */
             offers?: components["schemas"]["Offer"][] | null;
+            /**
+             * Templates
+             * @description For a type of integration, the resources it provides, to add on its page.
+             */
+            templates?: components["schemas"]["ResourceTemplate"][] | null;
             /**
              * Schema
              * @description Self-contained JSON Schema for a full payload of this type, as the community may configure it.
@@ -1643,7 +1668,7 @@ export interface components {
             type: "directive";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -1680,7 +1705,7 @@ export interface components {
             type: "directive";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -2163,9 +2188,7 @@ export interface components {
         };
         /**
          * EvoForecastSourceSettings
-         * @description The forecast energy balance of a connection, from EvO (Energie van Ons): a few days ahead, and past forecasts kept.
-         *
-         *     EvO only forecasts the net volume, so a quarter-hour either consumes or injects, never both.
+         * @description A connection's forecast energy balance from EvO, a few days ahead, in kWh.
          */
         "EvoForecastSourceSettings-Input": {
             /**
@@ -2185,9 +2208,7 @@ export interface components {
         };
         /**
          * EvoForecastSourceSettings
-         * @description The forecast energy balance of a connection, from EvO (Energie van Ons): a few days ahead, and past forecasts kept.
-         *
-         *     EvO only forecasts the net volume, so a quarter-hour either consumes or injects, never both.
+         * @description A connection's forecast energy balance from EvO, a few days ahead, in kWh.
          */
         "EvoForecastSourceSettings-Output": {
             /**
@@ -2228,6 +2249,13 @@ export interface components {
             description?: string | null;
             /** @description The service account key, in JSON, that EvO (Energie van Ons) provided. */
             credentials: components["schemas"]["Secret"];
+            /**
+             * Setup
+             * @description The community's connections and how they share what they produce, over time, with the tariffs of each dataset of the matched volumes.
+             */
+            setup?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Base Url
              * @description The address of EvO's Connection Usage Service. Only change it to use another environment.
@@ -2621,7 +2649,7 @@ export interface components {
             type: "members";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -2945,9 +2973,46 @@ export interface components {
             type?: "resource";
             /**
              * Name
-             * @description The name of the referenced item.
+             * @description The name of the referenced resource.
              */
             name: string;
+        };
+        /**
+         * ResourceTemplate
+         * @description A resource an integration type provides, as prefilled settings.
+         *
+         *     Added on the integration's page, it is stored as a real resource of the community, which can then be changed
+         *     like any other. References in its value are scoped to the integration instance on addition.
+         */
+        ResourceTemplate: {
+            /**
+             * Type
+             * @description The kind of resource, such as `source`.
+             */
+            type: string;
+            /**
+             * Name
+             * @description What the resource is called, before scoping to the integration instance.
+             */
+            name: string;
+            /**
+             * Value
+             * @description The resource's value, as prefilled settings.
+             */
+            value: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description
+             * @description What the resource is, shown where it is offered.
+             */
+            description?: string | null;
+            /**
+             * Reads
+             * @description The sibling templates this one references, materialized first when they are missing.
+             * @default []
+             */
+            reads?: string[];
         };
         /**
          * Role
@@ -3083,7 +3148,7 @@ export interface components {
             type: "simultaneity";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3120,7 +3185,7 @@ export interface components {
             type: "simultaneity";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3255,7 +3320,7 @@ export interface components {
             type: "tariff";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3292,7 +3357,7 @@ export interface components {
             type: "tariff";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3337,10 +3402,10 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
-            /** @description The energy-cost integration the tariff belongs to. */
-            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Input"];
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
         };
         /**
          * TariffResourceSettings
@@ -3362,10 +3427,10 @@ export interface components {
              * @description What this resource is, shown when picking it elsewhere.
              */
             description?: string | null;
-            /** @description The energy-cost integration the tariff belongs to. */
-            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
             /** @description The tariff's versions over time, each with the formulas for its costs. */
             value: components["schemas"]["Tariff-Output"];
+            /** @description The energy-cost integration the tariff belongs to. */
+            integration?: components["schemas"]["IntegrationRef_EnergyCostIntegrationSettings_"];
         };
         /**
          * TariffVersion
@@ -3446,6 +3511,17 @@ export interface components {
             fixed?: {
                 [key: string]: components["schemas"]["IndexFormula"] | components["schemas"]["PeriodicFormula"] | components["schemas"]["UnitPeriodicFormula"] | components["schemas"]["ScheduledFormulas-Output"] | components["schemas"]["TieredFormula-Output"] | components["schemas"]["MinimumFormula-Output"] | components["schemas"]["MaximumFormula-Output"] | components["schemas"]["MeterTypeFormula-Output"];
             };
+        };
+        /**
+         * TemplateSelection
+         * @description The templates of an integration's type to add as resources.
+         */
+        TemplateSelection: {
+            /**
+             * Templates
+             * @description The templates to add, by name; every one of them when omitted.
+             */
+            templates?: string[] | null;
         };
         /**
          * TierBand
@@ -3565,7 +3641,7 @@ export interface components {
             type: "timeseries";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -3602,7 +3678,7 @@ export interface components {
             type: "timeseries";
             /**
              * Name
-             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type.
+             * @description Part of the module's URL, so letters, digits, - and _ only. Must differ between modules of the same type. When empty, the management API generates one from the module's source or its type.
              * @default default
              */
             name?: string;
@@ -4838,6 +4914,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_resources_management_communities__slug__integrations__name__resources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["SourceResourceSettings-Output"] | components["schemas"]["MemberSourceResourceSettings"] | components["schemas"]["TariffResourceSettings-Output"])[];
+                };
             };
             /** @description Validation Error */
             422: {

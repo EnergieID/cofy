@@ -29,6 +29,11 @@ describe("defaultFieldRegistry", () => {
     expect(dispatch({ type: "string" })).toEqual({ tag: "cofy-string-form", schema: { type: "string" } });
   });
 
+  it("dispatches an enum, also without a type, as a dict key's propertyNames comes out of pydantic", () => {
+    const schema = { enum: ["shared.total", "shared.wind"] };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-enum-form", schema });
+  });
+
   it("dispatches a number and integer alike", () => {
     expect(dispatch({ type: "number" })?.tag).toBe("cofy-number-form");
     expect(dispatch({ type: "integer" })?.tag).toBe("cofy-number-form");
@@ -56,6 +61,16 @@ describe("defaultFieldRegistry", () => {
   it("dispatches a dict-shaped object (additionalProperties, no fixed properties), carrying the resolved node", () => {
     // `dict[str, Formula]` - no `properties` key for the object renderer to draw a field for.
     const schema = { type: "object", additionalProperties: { oneOf: [{ type: "string" }] } };
+    expect(dispatch(schema)).toEqual({ tag: "cofy-dict-form", schema });
+  });
+
+  it("dispatches a dict whose keys carry a pattern (patternProperties instead of additionalProperties)", () => {
+    // `dict[Annotated[str, Field(pattern=...)], X]` - pydantic puts the values under the pattern.
+    const schema = {
+      type: "object",
+      patternProperties: { "^(supplier|shared)\\..+$": { oneOf: [{ $ref: "#/$defs/Tariff" }, { $ref: "#/$defs/RefSettings" }] } },
+      propertyNames: { enum: ["supplier.total", "shared.total"] },
+    };
     expect(dispatch(schema)).toEqual({ tag: "cofy-dict-form", schema });
   });
 

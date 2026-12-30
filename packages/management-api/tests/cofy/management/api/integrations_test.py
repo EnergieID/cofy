@@ -6,7 +6,15 @@ from pathlib import Path
 
 import pytest
 import yaml
-from cofy.api import SourceUnauthorizedError, decrypt_secret, encrypt_secret, generate_keypair, secret_id
+from cofy.api import (
+    ResourceTemplate,
+    SourceUnauthorizedError,
+    decrypt_secret,
+    encrypt_secret,
+    generate_keypair,
+    secret_id,
+)
+from cofy.integrations.demo import DemoIntegration
 from cofy.integrations.entsoe import EntsoeIntegration
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -143,6 +151,69 @@ def test_an_integration_read_from_cant_be_deleted(client: TestClient):
     assert client.delete(f"{INTEGRATIONS}/demo").status_code == 204
 
 
+def test_an_integration_whose_resource_a_module_serves_cant_be_deleted(
+    client: TestClient, data: Path, demo_templates: None
+):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
+    config = yaml.safe_load((data / "test.yaml").read_text())
+    config["modules"].append(
+        {"type": "timeseries", "name": "balance", "source": {"type": "resource", "name": "demo-balance"}}
+    )
+    (data / "test.yaml").write_text(yaml.safe_dump(config))
+
+    r = client.delete(f"{INTEGRATIONS}/demo")
+
+    assert r.status_code == 409
+    assert "resource demo-balance" in r.json()["detail"]
+    assert "module timeseries:balance" in r.json()["detail"]
+
+
+# ── integrations a saved settings graph references ─────────────────────────
+
+
+@pytest.fixture()
+def evo() -> None:
+    """The EvO integration, whose setup references tariffs - only installed with the private integrations."""
+    pytest.importorskip("cofy.cloud.integrations.evo")
+
+
+def test_an_integration_provides_the_ones_it_references_that_need_no_setup(client: TestClient, evo: None):
+    r = client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    assert r.status_code == 201
+    assert {integration["type"] for integration in client.get(INTEGRATIONS).json()} >= {"evo", "energy_cost"}
+
+
+def test_providing_an_integration_twice_gives_one(client: TestClient, evo: None):
+    client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+    client.put(f"{INTEGRATIONS}/evo", json={"type": "evo", "name": "evo", "credentials": {"value": "{}"}})
+
+    assert [i["type"] for i in client.get(INTEGRATIONS).json()].count("energy_cost") == 1
+
+
+def test_a_provided_integration_whose_name_is_taken_by_another_type_is_explained(client: TestClient, evo: None):
+    """The provided integration is created under its type's name; another type holding that name is
+    reported clearly, not as a bare duplicate-name conflict."""
+    client.post(INTEGRATIONS, json={"type": "demo", "name": "energy_cost"})
+
+    r = client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    assert r.status_code == 422
+    assert "'energy_cost'" in r.json()["detail"]
+    assert "rename that one first" in r.json()["detail"]
+
+
+def test_a_provided_integration_cant_be_deleted_while_it_is_referenced(client: TestClient, evo: None):
+    client.post(INTEGRATIONS, json={"type": "evo", "credentials": {"value": "{}"}})
+
+    r = client.delete(f"{INTEGRATIONS}/energy_cost")
+
+    assert r.status_code == 422
+    assert "evo" in r.json()["detail"]
+    assert client.delete(f"{INTEGRATIONS}/evo").status_code == 204
+    assert client.delete(f"{INTEGRATIONS}/energy_cost").status_code == 204
+
+
 # ── what the community can configure ──────────────────────────────────────
 
 
@@ -152,6 +223,68 @@ def test_each_type_of_integration_says_what_it_offers(client: TestClient):
     assert {"kind": "source", "type": "entsoe_day_ahead"} in catalog["entsoe"]["offers"]
     assert {"kind": "tariff"} in catalog["energy_cost"]["offers"]
     assert {"kind": "member_source", "type": "demo_members"} in catalog["demo"]["offers"]
+
+
+def test_an_integration_type_lists_the_resource_templates_it_provides(client: TestClient, demo_templates: None):
+    catalog = {entry["type"]: entry for entry in client.get(f"{COMMUNITY}/catalog/integrations").json()}
+
+    templates = catalog["demo"]["templates"]
+    assert len(templates) == 1
+    assert templates[0]["name"] == "balance"
+    assert templates[0]["type"] == "source"
+    assert templates[0]["value"] == {"type": "demo_energy_balance"}
+    # an integration type without templates says so with an empty list, not a missing one
+    assert catalog["entsoe"]["templates"] == []
+
+
+def test_adding_a_template_stores_its_resource(client: TestClient, data: Path, demo_templates: None):
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
+
+    assert r.status_code == 201
+    (created,) = r.json()
+    assert created["name"] == "demo-balance"
+    assert created["value"]["integration"] == {"type": "integration", "name": "demo"}
+    stored_resources = yaml.safe_load((data / "test.yaml").read_text())["resources"]
+    assert "demo-balance" in [resource["name"] for resource in stored_resources]
+
+
+def test_adding_all_templates_skips_those_already_there(client: TestClient, demo_templates: None):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
+
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={})
+
+    assert r.status_code == 201
+    assert r.json() == []
+
+
+def test_adding_a_template_whose_name_is_taken_is_refused(client: TestClient, demo_templates: None):
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
+
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
+
+    assert r.status_code == 422
+    assert "already exists" in r.json()["detail"]
+
+
+def test_adding_an_unknown_template_is_refused(client: TestClient, demo_templates: None):
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["nope"]})
+
+    assert r.status_code == 422
+    assert "provides no template" in r.json()["detail"]
+
+
+def test_a_template_holding_a_source_of_another_integration_is_refused(client: TestClient):
+    original = DemoIntegration.resource_templates
+    DemoIntegration.add_resource_templates(
+        ResourceTemplate(type="source", name="wrong", value={"type": "entsoe_day_ahead"})
+    )
+    try:
+        r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["wrong"]})
+
+        assert r.status_code == 422
+        assert "reads from integration 'entsoe'" in r.json()["detail"]
+    finally:
+        DemoIntegration.resource_templates = original
 
 
 def test_only_what_the_communitys_integrations_offer_can_be_configured(client: TestClient):

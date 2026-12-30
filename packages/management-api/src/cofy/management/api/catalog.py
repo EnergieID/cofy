@@ -10,7 +10,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from cofy.api import BaseSettingsModel, IntegrationSettings, ResourceSettings, integration_of
+from cofy.api import (
+    BaseSettingsModel,
+    IntegrationSettings,
+    ResourceSettings,
+    ResourceTemplate,
+    integration_of,
+    templates_of,
+)
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,6 +61,9 @@ class CatalogEntry(BaseModel):
     offers: list[Offer] | None = Field(
         None, description="For a type of integration, what it offers to configure on top of it."
     )
+    templates: list[ResourceTemplate] | None = Field(
+        None, description="For a type of integration, the resources it provides, to add on its page."
+    )
     json_schema: dict[str, Any] = Field(
         alias="schema",
         description="Self-contained JSON Schema for a full payload of this type, as the community may configure it.",
@@ -93,6 +103,7 @@ class CatalogRouter:
                 type=name,
                 description=describe(settings),
                 offers=offers(name) if self.family is IntegrationSettings else None,
+                templates=list(templates_of(name)) if self.family is IntegrationSettings else None,
                 schema=restrictions.schema(settings),
             )
             for name, settings in restrictions.catalog(self.family).items()

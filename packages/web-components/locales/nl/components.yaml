@@ -78,6 +78,7 @@ availabilityDialog:
 form:
   notAvailable: "Geen geldige opties beschikbaar voor deze gemeenschap. Neem contact op met een systeembeheerder."
   savingBlocked: Opslaan geblokkeerd door fouten
+  keyInUse: "Sleutel {{key}} is al in gebruik — kies een andere."
 
 settings:
   theme:
@@ -204,3 +205,10 @@ integrationCards:
 integrationOffers:
   title: Wat ze aanbiedt
   description: De databronnen en gemeenschapsgegevens die deze integratie aanbiedt, en wat eruit leest.
+
+integrationTemplates:
+  title: Resources
+  description: De resources die het type van deze integratie kant-en-klaar aanbiedt. Voeg er een toe om hem op te slaan, en gebruik hem overal waar een bron of gemeenschapsgegeven gevraagd wordt.
+  addAll: Alles toevoegen
+  add: Toevoegen
+  advanced: Een voor een toevoegen

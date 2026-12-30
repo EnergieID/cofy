@@ -31,6 +31,11 @@ def include_catalogs(app: FastAPI, allowed: AllowedTypes, data: Path) -> None:
         (IntegrationSettings, Subject.integrations, "integrations"),
     ):
         catalog = CatalogRouter(
-            allowed, FileIntegrationsPersistence(data), family, subject=subject, path=path, tag=f"{path} catalog"
+            allowed,
+            FileIntegrationsPersistence(data),
+            family,
+            subject=subject,
+            path=path,
+            tag=f"{path} catalog",
         )
         app.include_router(catalog.router)

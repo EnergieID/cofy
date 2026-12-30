@@ -175,6 +175,44 @@ def test_create_duplicate_module_returns_409(client: TestClient):
     assert "already exists" in r.json()["detail"]
 
 
+def test_create_with_an_empty_name_generates_it_from_the_source_type(client: TestClient, tmp_data: Path):
+    payload = {"type": "timeseries", "name": "", "source": {"type": "entsoe_day_ahead", "country_code": "BE"}}
+    r = client.post("/management/communities/test/modules", json=payload)
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "entsoe_day_ahead"
+
+    saved = _read_modules(tmp_data)
+    assert any(m["type"] == "timeseries" and m["name"] == "entsoe_day_ahead" for m in saved)
+
+
+def test_create_with_an_empty_name_suffixes_until_it_differs_from_the_types_other_modules(client: TestClient):
+    payload = {"type": "timeseries", "name": "", "source": {"type": "entsoe_day_ahead", "country_code": "BE"}}
+    first = client.post("/management/communities/test/modules", json=payload)
+    second = client.post("/management/communities/test/modules", json=payload)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["name"] == "entsoe_day_ahead"
+    assert second.json()["name"] == "entsoe_day_ahead-2"
+
+
+def test_create_with_an_empty_name_and_no_source_uses_the_module_type(client: TestClient):
+    r = client.post("/management/communities/test/modules", json={"type": "billing", "name": ""})
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "billing"
+
+
+def test_create_with_an_empty_name_uses_a_source_resources_name(client: TestClient, tmp_data: Path):
+    data = yaml.safe_load((tmp_data / "test.yaml").read_text())
+    data["resources"] = [
+        {"type": "source", "name": "spot", "value": {"type": "entsoe_day_ahead", "country_code": "BE"}}
+    ]
+    (tmp_data / "test.yaml").write_text(yaml.safe_dump(data))
+
+    payload = {"type": "timeseries", "name": "", "source": {"type": "resource", "name": "spot"}}
+    r = client.post("/management/communities/test/modules", json=payload)
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "spot"
+
+
 def test_resource_already_exists_handler_returns_409(tmp_data: Path):
     """ResourceAlreadyExistsError raised by persistence is mapped to 409."""
     from unittest.mock import MagicMock

@@ -35,6 +35,7 @@ class RefSettings(NamedRef):
     """A reference to a named resource."""
 
     type: Literal["resource"] = "resource"
+    name: str = Field(min_length=1, description="The name of the referenced resource.")
 
     # Stamped by the field it was validated for, which knows what it accepts.
     _field: Referable | None = PrivateAttr(default=None)

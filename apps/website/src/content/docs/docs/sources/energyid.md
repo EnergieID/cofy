@@ -16,18 +16,18 @@ Fits: [`timeseries`](/docs/modules/timeseries/) and [`directive`](/docs/modules/
 
 | Field | What it is |
 | --- | --- |
-| `integration` | The `energyid` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
+| `integration` | The `energyid` [integration](/docs/sources/#integrations-and-credentials), below. Left out, the source uses the integration named `energyid`. |
 | `record_id` | The EnergyID record. Required. |
 | `dataset` | The EnergyID dataset to fetch, picked from a list: `energyProduction`, `energyUse`, `energyBalance`, `energyGridInjection`, and the rest. See [EnergyID's API documentation](https://api.energyid.eu/docs.html#api-data) for what each holds. Required. |
 | `cache` | How to [cache](/docs/sources/#caching) the data. Optional; give it a `max_age`. |
 
 ### Integration
 
-The `energyid` integration connects to EnergyID:
+The `energyid` integration connects to EnergyID. List it once, with your API key; every `energyid_dataset` source then reads from it:
 
 | Field | What it is |
 | --- | --- |
-| `api_key` | A [secret](/docs/concepts/#secret) holding an EnergyID API key with access to the records to read. Required. |
+| `api_key` | An EnergyID API key with access to the records to read. Required. |
 
 ## What you get
 
@@ -39,7 +39,6 @@ The `energyid` integration connects to EnergyID:
 
 ```yaml
 type: energyid_dataset
-integration: { type: resource, name: energyid }
 record_id: your-record-id
 dataset: energyProduction
 cache: { max_age: PT15M }
