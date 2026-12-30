@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar, Literal
 
 import pytest
 from pydantic import ValidationError
@@ -6,6 +7,8 @@ from pydantic import ValidationError
 from cofy.api import (
     CofyAPI,
     IntegrationRef,
+    IntegrationSettings,
+    Requirements,
     ResourceTemplate,
     finalize,
     integration_of,
@@ -118,6 +121,16 @@ def test_an_integration_declares_what_it_requires_on_its_settings_class():
         assert DemoIntegrationSettings.requires == (EnergyCostIntegration,)
     finally:
         DemoIntegrationSettings.requires = original
+
+
+def test_a_settings_class_declares_requires_annotated_with_the_alias():
+    # The alias, not the inline tuple[type[Integration], ...]: the class's own `type` field shadows the builtin
+    # where pydantic evaluates the annotation, which breaks the inline form.
+    class CustomIntegrationSettings(IntegrationSettings):
+        type: Literal["custom"] = "custom"
+        requires: ClassVar[Requirements] = (EnergyCostIntegration,)
+
+    assert CustomIntegrationSettings.requires == (EnergyCostIntegration,)
 
 
 def test_an_integration_types_name_and_when_it_provides_itself():

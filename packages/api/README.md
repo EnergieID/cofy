@@ -260,12 +260,13 @@ configuration of its own:
 class MyIntegrationSettings(IntegrationSettings):
     type: Literal["my"] = "my"
     api_key: Secret = Field(description="An API key for my service.")
-    requires = (EnergyCostIntegration,)
+    requires: ClassVar[Requirements] = (EnergyCostIntegration,)
 ```
 
 One that needs configuration of its own is left to the person configuring the community, and deleting a provided
-integration while another references it is refused. (Assign `requires` without annotating it: the settings class's
-own `type` field shadows the builtin in an annotation, which then fails to evaluate.)
+integration while another references it is refused. (Annotate `requires` with the `Requirements` alias from
+`cofy.api`, not the inline `tuple[type[Integration], ...]`: the settings class's own `type` field shadows the
+builtin where pydantic evaluates the annotation, which breaks the inline form.)
 
 ## Resources
 

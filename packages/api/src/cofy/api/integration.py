@@ -151,7 +151,7 @@ class IntegrationSettings(BaseSettingsModel):
         json_schema_extra={"x-advanced": True},
     )
 
-    requires: ClassVar[tuple[type[Integration], ...]] = ()
+    requires: ClassVar[Requirements] = ()
     """The integration types this type's settings reference, created automatically while they are missing and
     need no configuration of their own."""
 
@@ -205,6 +205,11 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
         return False when there is nothing to check."""
         return False
 
+
+Requirements = tuple[type[Integration], ...]
+"""The annotation for a settings class's `requires`. An alias, not the inline `tuple[type[Integration], ...]`: a
+settings class's own `type` field shadows the builtin `type` where pydantic evaluates the annotation, which breaks
+the inline form in a subclass. The alias resolves from the module's globals, where `type` is the builtin."""
 
 S = TypeVar("S", bound=IntegrationSettings)
 
