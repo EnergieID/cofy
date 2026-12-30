@@ -1,6 +1,6 @@
 """Named resources: values configured once and referenced from anywhere in a configuration."""
 
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -37,16 +37,12 @@ class Resource(FromSettingsMixin, settings=ResourceSettings, abstract=True):
 
 
 def held_settings(kind_settings: type[ResourceSettings], type_name: Any) -> type[BaseSettingsModel] | None:
-    """The settings class of *type_name* among what the resource kind *kind_settings* holds - its `held_types` maps
-    the name to the class itself, or to a union of them when the kind holds a family."""
+    """The settings class of *type_name* among what the resource kind *kind_settings* holds, or None.
+
+    Kinds holding a family override `held_types` to return its registry - keyed by type name, so the lookup
+    hits the class directly. The base shape maps the kind's own name to its value's annotation, which only
+    matches when *type_name* is the kind's name; a value that isn't settings (a tariff, say) is not held
+    settings either way.
+    """
     held = kind_settings.held_types().get(type_name)
-    candidates = (held, *(get_args(held) if held is not None else ()))
-    for candidate in candidates:
-        if (
-            isinstance(candidate, type)
-            and issubclass(candidate, BaseSettingsModel)
-            and candidate.model_fields.get("type") is not None
-            and candidate.model_fields["type"].default == type_name
-        ):
-            return candidate
-    return None
+    return held if isinstance(held, type) and issubclass(held, BaseSettingsModel) else None
