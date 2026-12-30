@@ -189,6 +189,9 @@ class IntegrationSettings(BaseSettingsModel):
         json_schema_extra={"x-advanced": True},
     )
 
+    requires: ClassVar[frozenset[str]] = frozenset()
+    """The types of integration this type's settings reference, provided automatically while they are missing."""
+
     _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "name", "description"})
 
     @model_validator(mode="before")
@@ -213,9 +216,6 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
 
     resource_templates: ClassVar[tuple[ResourceTemplate, ...]] = ()
     """The resources this integration type provides, as prefilled settings, in declaration order."""
-
-    requires: ClassVar[frozenset[str]] = frozenset()
-    """The types of integration this type's settings reference, provided automatically while they are missing."""
 
     @classmethod
     def add_resource_templates(cls, *templates: ResourceTemplate) -> None:

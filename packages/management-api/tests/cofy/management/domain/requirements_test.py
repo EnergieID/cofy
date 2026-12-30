@@ -1,23 +1,23 @@
 """The integrations an integration type declares it requires, and which provide themselves."""
 
 from cofy.api import IntegrationSettings
-from cofy.integrations.demo import DemoIntegration, DemoIntegrationSettings
+from cofy.integrations.demo import DemoIntegrationSettings
 
-from cofy.management.domain.requirements import provided_by_default, required_integrations
+from cofy.management.domain.requirements import provided_by_default
 
 
-def test_an_integration_declares_what_it_requires_on_its_class():
-    assert required_integrations(DemoIntegrationSettings) == set()
-    original = DemoIntegration.requires
+def test_an_integration_declares_what_it_requires_on_its_settings_class():
+    original = DemoIntegrationSettings.requires
     try:
-        DemoIntegration.requires = frozenset({"energy_cost"})
-        assert required_integrations(DemoIntegrationSettings) == {"energy_cost"}
+        DemoIntegrationSettings.requires = frozenset({"energy_cost"})
+        assert DemoIntegrationSettings.requires == {"energy_cost"}
     finally:
-        DemoIntegration.requires = original
+        DemoIntegrationSettings.requires = original
 
 
-def test_a_settings_class_without_a_model_requires_nothing():
-    assert required_integrations(IntegrationSettings) == set()
+def test_no_requirements_are_declared_by_default():
+    assert IntegrationSettings.requires == set()
+    assert DemoIntegrationSettings.requires == set()
 
 
 def test_an_integration_without_configuration_provides_itself():

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
 from ..domain.in_use import impact_of
-from ..domain.requirements import provided_by_default, required_integrations
+from ..domain.requirements import provided_by_default
 from ..errors import ResourceInUseError, ResourceNotFoundError
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
@@ -124,7 +124,7 @@ class IntegrationsRouter:
         disallowed = {type_.name for type_ in restrictions.disallowed if type_.group == "integration"}
         stored = self.persistence.all(slug)
         present = {integration.type for integration in stored}
-        for type_name in required_integrations(settings) - present - disallowed:
+        for type_name in settings.requires - present - disallowed:
             if not provided_by_default(type_name):
                 continue
             # Created under its type's name, which a stored integration of another type may already hold.
@@ -170,7 +170,7 @@ class IntegrationsRouter:
         for integration in self.persistence.all(slug):
             if (
                 integration.name != name
-                and stored.type in required_integrations(type(integration))
+                and stored.type in type(integration).requires
                 and provided_by_default(stored.type)
             ):
                 raise ValueError(
