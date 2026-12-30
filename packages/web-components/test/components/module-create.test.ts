@@ -137,7 +137,7 @@ describe("cofy-module-create", () => {
     const withSource = await mount("directive", {
       resources: [{ type: "source", name: "prices", value: { type: "demo_tariff" } }],
     });
-    expect(seeded(withSource)!["source"]).toEqual({ type: "resource", name: "prices" });
+    expect(seeded(withSource)!["source"]).toEqual({ type: "resource", name: "" });
 
     document.body.replaceChildren();
     const without = await mount("directive", { resources: [] });

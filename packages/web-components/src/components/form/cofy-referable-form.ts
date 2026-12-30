@@ -55,7 +55,7 @@ export class CofyReferableForm extends CofyFormField {
     const actions: MenuAction[] = [];
     // Only offered once there is something to pick.
     if (this.fitting(referable).length > 0) {
-      actions.push({ id: "use-resource", label: this.t("form.useResource"), run: (): void => this.useResource(referable) });
+      actions.push({ id: "use-resource", label: this.t("form.useResource"), run: (): void => this.useResource() });
     }
     if (this.canSave(schema)) {
       actions.push({
@@ -150,10 +150,9 @@ export class CofyReferableForm extends CofyFormField {
     return resource.description ? `${resource.name} — ${resource.description}` : resource.name;
   }
 
-  private useResource(referable: Referable): void {
+  private useResource(): void {
     this.replaced = this.value;
-    // Offered only once there is something to pick; start from the first, changeable in the picker.
-    this.emit({ type: "resource", name: this.fitting(referable)[0]?.name ?? "" });
+    this.emit({ type: "resource", name: "" });
   }
 
   private specifyValue(schema: JsonSchema): void {

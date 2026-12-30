@@ -16,30 +16,23 @@ import { optionalInner, unionBranches } from "./resolve.js";
  * schema by hand. It is explicitly not guaranteed to validate: a required string with no
  * default becomes `""`, which the author still has to fill in, and the editor says so.
  *
- * A referable field for which *usesResource* names a resource starts out as a reference to it, so where exactly one
- * fitting resource exists, picking it is what the author sees first.
+ * A referable field for which *usesResource* holds starts out as a reference to a resource still to be picked, so where
+ * a fitting resource exists, picking it is what the author sees first.
  */
 export function seedFromSchema(
   schema: JsonSchema,
   root: JsonSchema = schema,
-  usesResource: (referable: Referable) => string | undefined = (): undefined => undefined,
+  usesResource: (referable: Referable) => boolean = (): boolean => false,
 ): unknown {
   return seed(schema, root, noneExpanding, usesResource);
 }
 
-/** For {@link seedFromSchema}: the name of the one resource fitting a referable field, where there is exactly one. */
-export function fittingResourceName(
-  cofy: CofyStore | undefined,
-  slug: string,
-): (referable: Referable) => string | undefined {
-  return (referable) => {
-    if (slug === "") return undefined;
-    const fitting = cofy?.resources.fitting(slug, referable) ?? [];
-    return fitting.length === 1 ? fitting[0]?.name : undefined;
-  };
+/** For {@link seedFromSchema}: whether *slug* has a resource fitting a referable field, to start that field from. */
+export function fittingResourceExists(cofy: CofyStore | undefined, slug: string): (referable: Referable) => boolean {
+  return (referable: Referable): boolean => slug !== "" && (cofy?.resources.fitting(slug, referable).length ?? 0) > 0;
 }
 
-type UsesResource = (referable: Referable) => string | undefined;
+type UsesResource = (referable: Referable) => boolean;
 
 /**
  * *expanding* holds the resolved nodes already being expanded on this path.
@@ -67,9 +60,8 @@ function seed(schema: JsonSchema, root: JsonSchema, expanding: RefGuard, usesRes
   // valid against the value, which the union below would drop, leaving a reference to no resource in particular.
   const referableTo = referableOf(node);
   const referable = referableTo !== undefined ? referableBranches(node) : undefined;
-  const named = referableTo !== undefined ? usesResource(referableTo) : undefined;
-  if (referableTo !== undefined && referable !== undefined && named !== undefined) {
-    return { type: "resource", name: named };
+  if (referableTo !== undefined && referable !== undefined && usesResource(referableTo)) {
+    return { type: "resource", name: "" };
   }
   if (referable !== undefined) return seed(referable.value, root, path, usesResource);
 

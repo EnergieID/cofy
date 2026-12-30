@@ -195,7 +195,7 @@ describe("cofy-referable-form", () => {
     run(refMenu(element), "specify-value");
     await settle(element);
 
-    expect(values).toEqual([{ type: "resource", name: "greeting" }, "real"]);
+    expect(values).toEqual([{ type: "resource", name: "" }, "real"]);
     expect(valueForm(element)).not.toBeNull();
   });
 
