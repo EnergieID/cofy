@@ -11,12 +11,12 @@ const integrationCatalog: CatalogEntry[] = [
     type: "evo",
     description: "EvO",
     templates: [
-      { type: "source", name: "evo-allocation", value: { type: "evo_allocation" }, description: "Measured" },
-      { type: "source", name: "evo-forecast", value: { type: "evo_forecast" }, description: "Forecast" },
+      { type: "source", name: "allocation", value: { type: "evo_allocation" }, description: "Measured" },
+      { type: "source", name: "forecast", value: { type: "evo_forecast" }, description: "Forecast" },
       {
         type: "source",
         name: "measured-volumes",
-        value: { type: "evo_volumes", volumes: { type: "resource", name: "evo-allocation" } },
+        value: { type: "evo_volumes", volumes: { type: "resource", name: "allocation" } },
         description: "Measured volumes",
       },
     ],
@@ -83,8 +83,9 @@ function store(
     if (path.endsWith("/resources") && method === "GET") return json(resources);
     if (path.includes("/integrations/") && path.endsWith("/resources") && method === "POST") {
       if (options.failAdd === true) return json({ title: "Conflict", status: 409, detail: "cannot add" }, 409);
-      const created = (body as { templates?: string[] }).templates ?? ["evo-allocation", "evo-forecast", "measured-volumes"];
-      const added = created.map((name) => ({ type: "source", name, value: { type: "evo_allocation" } }));
+      const created = (body as { templates?: string[] }).templates ?? ["allocation", "forecast", "measured-volumes"];
+      const instance = path.split("/").at(-2);
+      const added = created.map((name) => ({ type: "source", name: `${instance}-${name}`, value: { type: "evo_allocation" } }));
       resources.push(...added);
       return json(added, 201);
     }
@@ -148,7 +149,7 @@ describe("cofy-integration-templates", () => {
     const resources = [
       { type: "source", name: "evo-allocation", value: {} },
       { type: "source", name: "evo-forecast", value: {} },
-      { type: "source", name: "measured-volumes", value: {} },
+      { type: "source", name: "evo-measured-volumes", value: {} },
     ];
     const element = await mount(store([], integrations, resources));
 
@@ -160,7 +161,7 @@ describe("cofy-integration-templates", () => {
     const resources = [{ type: "source", name: "evo-allocation", value: {} }];
     const element = await mount(store([], integrations, resources));
 
-    expect(listed(element)).toEqual(["evo-forecast", "measured-volumes"]);
+    expect(listed(element)).toEqual(["forecast", "measured-volumes"]);
     expect(element.shadowRoot!.querySelector("wa-details")).not.toBeNull();
     expect(addAll(element)).not.toBeNull();
   });
@@ -188,8 +189,8 @@ describe("cofy-integration-templates", () => {
 
     const added = requests.find((request) => request.method === "POST");
     expect(added?.path).toBe("/management/communities/test/integrations/evo/resources");
-    expect(added?.body).toEqual({ templates: ["evo-allocation"] });
-    expect(listed(element)).toEqual(["evo-forecast", "measured-volumes"]);
+    expect(added?.body).toEqual({ templates: ["allocation"] });
+    expect(listed(element)).toEqual(["forecast", "measured-volumes"]);
   });
 
   it("shows why the server refused the add", async () => {
@@ -200,14 +201,14 @@ describe("cofy-integration-templates", () => {
     await settled(element);
 
     expect(element.shadowRoot!.querySelector("cofy-problem-details")).not.toBeNull();
-    expect(listed(element)).toEqual(["evo-allocation", "evo-forecast", "measured-volumes"]);
+    expect(listed(element)).toEqual(["allocation", "forecast", "measured-volumes"]);
   });
 
   it("scopes the names to a second integration of the same type", async () => {
-    const resources = [{ type: "source", name: "evo-2-evo-allocation", value: {} }];
+    const resources = [{ type: "source", name: "evo-2-allocation", value: {} }];
     const element = await mount(store([], secondIntegration, resources), "evo-2");
 
-    expect(listed(element)).toEqual(["evo-forecast", "measured-volumes"]);
+    expect(listed(element)).toEqual(["forecast", "measured-volumes"]);
   });
 
   it("disables the buttons when the person may not add resources", async () => {

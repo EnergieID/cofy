@@ -152,10 +152,9 @@ export class CofyIntegrationTemplates extends CofyElement {
   }
 }
 
-/** The name a template's resource has for *integration*: its own for the instance named after its type, prefixed otherwise. */
+/** The name a template's resource has for *integration*: always prefixed with the integration's name. */
 function scopedName(integration: IntegrationSettings, template: ResourceTemplate): string {
-  const name = integrationName(integration);
-  return name === integration.type ? template.name : `${name}-${template.name}`;
+  return `${integrationName(integration)}-${template.name}`;
 }
 
 declare global {

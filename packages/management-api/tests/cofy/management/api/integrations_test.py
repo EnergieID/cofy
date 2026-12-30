@@ -154,7 +154,7 @@ def test_an_integration_read_from_cant_be_deleted(client: TestClient):
 def test_an_integration_whose_resource_a_module_serves_cant_be_deleted(
     client: TestClient, data: Path, demo_templates: None
 ):
-    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
     config = yaml.safe_load((data / "test.yaml").read_text())
     config["modules"].append(
         {"type": "timeseries", "name": "balance", "source": {"type": "resource", "name": "demo-balance"}}
@@ -230,7 +230,7 @@ def test_an_integration_type_lists_the_resource_templates_it_provides(client: Te
 
     templates = catalog["demo"]["templates"]
     assert len(templates) == 1
-    assert templates[0]["name"] == "demo-balance"
+    assert templates[0]["name"] == "balance"
     assert templates[0]["type"] == "source"
     assert templates[0]["value"] == {"type": "demo_energy_balance"}
     # an integration type without templates says so with an empty list, not a missing one
@@ -238,7 +238,7 @@ def test_an_integration_type_lists_the_resource_templates_it_provides(client: Te
 
 
 def test_adding_a_template_stores_its_resource(client: TestClient, data: Path, demo_templates: None):
-    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
 
     assert r.status_code == 201
     (created,) = r.json()
@@ -249,7 +249,7 @@ def test_adding_a_template_stores_its_resource(client: TestClient, data: Path, d
 
 
 def test_adding_all_templates_skips_those_already_there(client: TestClient, demo_templates: None):
-    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
 
     r = client.post(f"{INTEGRATIONS}/demo/resources", json={})
 
@@ -258,9 +258,9 @@ def test_adding_all_templates_skips_those_already_there(client: TestClient, demo
 
 
 def test_adding_a_template_whose_name_is_taken_is_refused(client: TestClient, demo_templates: None):
-    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
 
-    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["demo-balance"]})
+    r = client.post(f"{INTEGRATIONS}/demo/resources", json={"templates": ["balance"]})
 
     assert r.status_code == 422
     assert "already exists" in r.json()["detail"]

@@ -135,7 +135,7 @@ def test_materializing_a_template_gives_a_resource_scoped_to_the_instance():
         (resource,) = materialize_templates(integration, ["members"], [])
 
         assert resource.type == "member_source"
-        assert resource.name == "members"
+        assert resource.name == "demo-members"
         assert resource.value.type == "demo_members"
         # The value's type reads from the demo integration, so the ref to it is filled in.
         assert resource.value.integration.name == "demo"
@@ -159,8 +159,8 @@ def test_materializing_a_template_materializes_the_sibling_templates_it_declares
         integration = DemoIntegrationSettings.model_validate({"type": "demo"})
         created = materialize_templates(integration, ["prices"], [])
 
-        assert [resource.name for resource in created] == ["raw", "prices"]
-        assert created[1].value.sources[0].name == "raw"
+        assert [resource.name for resource in created] == ["demo-raw", "demo-prices"]
+        assert created[1].value.sources[0].name == "demo-raw"
     finally:
         DemoIntegration.resource_templates = original
 
@@ -182,8 +182,8 @@ def test_materializing_references_a_sibling_template_that_already_exists_instead
         existing = materialize_templates(integration, ["raw"], [])
         (created,) = materialize_templates(integration, ["prices"], existing)
 
-        assert created.name == "prices"
-        assert created.value.sources[0].name == "raw"
+        assert created.name == "demo-prices"
+        assert created.value.sources[0].name == "demo-raw"
     finally:
         DemoIntegration.resource_templates = original
 
@@ -215,7 +215,7 @@ def test_materializing_all_templates_skips_the_ones_already_there():
         (existing,) = materialize_templates(integration, ["members"], [])
         created = materialize_templates(integration, None, [existing])
 
-        assert [resource.name for resource in created] == ["raw"]
+        assert [resource.name for resource in created] == ["demo-raw"]
     finally:
         DemoIntegration.resource_templates = original
 

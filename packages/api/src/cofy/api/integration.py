@@ -63,7 +63,8 @@ def materialize_templates(
     created: list[ResourceSettings] = []
 
     def scoped(name: str) -> str:
-        return name if integration.name == integration.type else f"{integration.name}-{name}"
+        # Always prefixed with the integration's name, so two instances of one type never collide.
+        return f"{integration.name}-{name}"
 
     def add(template: ResourceTemplate) -> None:
         name = scoped(template.name)
