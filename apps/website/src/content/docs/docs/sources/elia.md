@@ -18,7 +18,7 @@ Fits: [`timeseries`](/docs/modules/timeseries/) and [`directive`](/docs/modules/
 | --- | --- |
 | `region` | The region. `Belgium` if left out. |
 | `cache` | How to [cache](/docs/sources/#caching) the forecast. Optional. |
-| `integration` | The `elia` [integration](/docs/sources/#integrations-and-credentials). It has no settings, so it can be left out. |
+| `integration` | The `elia` [integration](/docs/sources/#integrations-and-credentials). It has no settings, but list it once (`- type: elia`); left out, the source uses the integration named `elia`. |
 
 The regions are `Belgium`, `Brussel`, `Antwerpen`, `OostVlaanderen`, `VlaamsBrabant`, `Limburg`, `WestVlaanderen`, `Hainaut`, `Liege`, `Luxembourg`, `Namur` and `BrabantWallon`.
 

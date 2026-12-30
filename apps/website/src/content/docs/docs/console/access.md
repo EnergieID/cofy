@@ -22,7 +22,8 @@ The person needs an account at your COFY host, with a verified email address.
 
 | Role | May |
 | --- | --- |
-| Community admin | Everything in this community: its modules, resources, secrets, API tokens, and who else has access |
+| Community admin | Everything in this community: its modules, integrations, resources, API tokens, and who else has access. Not the community itself or which types it may use — ask a system admin for those. |
+| Community editor | Seeing the community and changing what is configured in it: its modules, integrations and resources. No API tokens, and no say over who has access. |
 
 ## Taking access away
 

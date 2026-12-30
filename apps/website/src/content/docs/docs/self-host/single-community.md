@@ -30,16 +30,16 @@ Create a `settings.yaml`. This one serves the Belgian day-ahead prices, and lets
 ```yaml
 type: cofy_api
 title: Our community
-secrets:
-  - name: entsoe_key
-    value: ${ENTSOE_API_KEY}
+
+integrations:
+  - type: entsoe
+    api_key: { value: ${ENTSOE_API_KEY} }
 
 modules:
   - type: tariff
     name: day-ahead
     source:
       type: entsoe_day_ahead
-      integration: { type: entsoe, api_key: { type: secret, name: entsoe_key } }
       country_code: BE
 
 auth:

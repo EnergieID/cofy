@@ -15,7 +15,7 @@ Every module and source page in these docs has YAML examples you can use as they
 
 1. On the Modules page, click **Add module**.
 2. Choose the **module type**, such as Tariff. Only the types your community may use are offered.
-3. Give it a **name**. The name becomes part of the module's address, such as `/tariff/dynamic/v1`, so keep it short: lowercase letters, digits, `-` and `_`. Leave it as `default` if your community has only one module of this type.
+3. Optionally, give it a **name**. The name becomes part of the module's address, such as `/tariff/dynamic/v1`, so keep it short: lowercase letters, digits, `-` and `_`. Left empty, one is filled in from the module's type and source.
 4. Optionally, give it a **display name** and a **description**, so others know what it is for.
 5. Fill in the rest of the form, such as the module's **source**: where its data comes from.
 6. Click **Create module**.
@@ -26,10 +26,10 @@ The module appears in the list, and the community's [status](/docs/console/#your
 
 To serve the Belgian day-ahead market price, with an API key from ENTSO-E:
 
-1. On the [Integrations](/docs/console/integrations-and-sources/#integrations) page, add an integration of type Entsoe, named `entsoe`. Under **Api Key**, create a new secret named `entsoe_key`, with your ENTSO-E API key as its value.
+1. On the [Integrations](/docs/console/integrations-and-sources/#integrations) page, add an integration of type Entsoe. Under **Api Key**, enter your ENTSO-E API key.
 2. Add a module of type Tariff, named `day-ahead`.
 3. Under **Source**, choose the type Entsoe Day Ahead.
-4. Under **Integration**, open the **⋮** menu, choose **Use a resource** and pick `entsoe`.
+4. Under **Integration**, pick `entsoe` — or leave it empty, since the integration is named after its type.
 5. Click **Create module**.
 
 The prices are now at `/tariff/day-ahead/v1`. The [ENTSO-E](/docs/sources/entsoe/) page lists what else you can set, such as the country.
@@ -45,8 +45,8 @@ A few things work the same everywhere:
 - **Optional parts** that aren't there yet show a **Create** button. Click it to add them; the **⋮** menu beside them removes them again.
 - **Lists**, such as a list of tariff versions, have an **Add** button, and each entry can be removed.
 - **Advanced options** are folded away at the end of a section. You rarely need them; each is explained on the page of its module or source.
-- **Integrations.** A source reads from one of your community's [integrations](/docs/console/integrations-and-sources/#integrations), which hold its credentials: pick it with **Use a resource** in the **⋮** menu of the source's **Integration**.
-- **Resources.** Where an integration, source or tariff fits, its **⋮** menu offers **Use a resource**, to pick one you configured on the [Integrations, Sources or Community data](/docs/console/integrations-and-sources/) page, and **Save as resource**, to turn what you filled in into one, so other modules can use it too.
+- **Integrations.** A source reads from one of your community's [integrations](/docs/console/integrations-and-sources/#integrations), which hold its credentials: its **Integration** field is a dropdown of the integrations of that type. Left empty, it uses the one named after its type.
+- **Resources.** Where a source or tariff fits, its **⋮** menu offers **Use a resource**, to pick one you configured earlier, and **Save as resource**, to turn what you filled in into one, so other modules can use it too.
 
 ## Changing a module
 

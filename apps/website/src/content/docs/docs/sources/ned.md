@@ -16,7 +16,7 @@ Fits: [`timeseries`](/docs/modules/timeseries/) and [`directive`](/docs/modules/
 
 | Field | What it is |
 | --- | --- |
-| `integration` | The `ned` [integration](/docs/sources/#integrations-and-credentials), below. Required. |
+| `integration` | The `ned` [integration](/docs/sources/#integrations-and-credentials), below. Left out, the source uses the integration named `ned`. |
 | `installations` | One or more installations, below. Required. |
 | `cache` | How to [cache](/docs/sources/#caching) the forecast. Optional. |
 
@@ -30,11 +30,11 @@ Each installation has:
 
 ### Integration
 
-The `ned` integration connects to the Nationaal Energie Dashboard:
+The `ned` integration connects to the Nationaal Energie Dashboard. List it once, with your API key; every `ned_production_forecast` source then reads from it:
 
 | Field | What it is |
 | --- | --- |
-| `api_key` | A [secret](/docs/concepts/#secret) holding a Nationaal Energie Dashboard API key. Required. |
+| `api_key` | A Nationaal Energie Dashboard API key. Required. |
 
 ## What you get
 
@@ -47,7 +47,6 @@ A 100 kW solar park in Utrecht and a 2 MW wind turbine in Zeeland:
 
 ```yaml
 type: ned_production_forecast
-integration: { type: resource, name: ned }
 installations:
   - { region: Utrecht, type: solar, peak_power: 100 }
   - { region: Zeeland, type: wind, peak_power: 2000 }

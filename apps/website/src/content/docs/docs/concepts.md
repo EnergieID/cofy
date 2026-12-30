@@ -26,7 +26,7 @@ Each module has [its own page](/docs/modules/).
 
 ## Integration
 
-An **integration** is a connection to an outside system, such as ENTSO-E or EnergyID. It is configured once with its credentials, and shared by every source reading from it.
+An **integration** is a connection to an outside system, such as ENTSO-E or EnergyID. It is configured once, with its credentials held on it, and shared by every source reading from it. Some integrations also offer ready-made resources and community data, such as a tariff or the community's EvO setup.
 
 ## Source
 
@@ -38,8 +38,8 @@ A **format** is the shape a module serves its data in. Most modules can offer th
 
 ## Resource
 
-A **resource** is something configured once and used in several places, such as an integration, or a source that several modules share. A shared source is fetched once, so every module using it shares its cache. The rest is **community data**: what the community keeps itself, such as its tariffs or members.
+A **resource** is a value configured once, under a name, and used in several places: a source that several modules share, or a tariff used by several sources. A shared source is fetched once, so every module using it shares its cache. Refer to a resource with `{ type: resource, name: ... }`. Integrations are not resources: they have their own list, and a source refers to one with its `integration` field.
 
 ## Secret
 
-A **secret** is a credential, such as an API key. It is stored once per community and referenced by name. The management API never sends a secret's value back.
+A **secret** is a credential, such as an API key. It is held by the integration that uses it, given as its value or in encrypted form. The management API never sends a secret's value back.

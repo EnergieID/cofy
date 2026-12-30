@@ -29,7 +29,7 @@ Each series source has realistic defaults, and these settings:
 | `period` | How long the pattern takes before it repeats, as an ISO 8601 duration. A day, `P1D`, if left out. |
 | `noise` | Random variation, as a fraction of each value, from 0 to 1. The same moment always gets the same variation. 0 if left out. |
 | `cache` | How to [cache](/docs/sources/#caching) the data. Optional; give it a `max_age`. |
-| `integration` | The `demo` [integration](/docs/sources/#integrations-and-credentials). It has no settings, so it can be left out. |
+| `integration` | The `demo` [integration](/docs/sources/#integrations-and-credentials). It has no settings, but list it once (`- type: demo`); left out, the source uses the integration named `demo`. |
 
 Patterns run in UTC, and a weekly pattern starts on a Monday. Any resolution works.
 

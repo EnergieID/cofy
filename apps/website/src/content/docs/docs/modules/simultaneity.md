@@ -49,7 +49,6 @@ source:
   type: simultaneity
   sources:
     - type: evo_forecast
-      integration: { type: resource, name: evo }
       ean: "541234567890123456"
       cache: { max_age: PT15M }
 ```
