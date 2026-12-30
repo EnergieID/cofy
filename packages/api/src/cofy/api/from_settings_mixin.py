@@ -192,6 +192,8 @@ def _reresolve_alias_fields(settings: type[BaseSettingsModel], aliases: dict[str
 
 
 class FromSettingsMixin:
+    _settings: ClassVar[Any]  # wired automatically on registration, the settings class building this class
+
     def __init_subclass__(
         cls: type[FromSettingsMixin],
         settings: type[BaseSettingsModel] | None = None,
@@ -213,6 +215,7 @@ class FromSettingsMixin:
             cls._registry = {}
 
         settings._model = cls  # wire settings -> class
+        cls._settings = settings  # wire class -> settings
 
         field = settings.model_fields["type"]
         type_name = field.default

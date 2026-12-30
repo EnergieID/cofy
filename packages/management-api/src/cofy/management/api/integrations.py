@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field
 from ..auth.access import Subject
 from ..domain.allowed import AllowedTypes
 from ..domain.in_use import impact_of
-from ..domain.requirements import provided_by_default
 from ..errors import ResourceInUseError, ResourceNotFoundError
 from ..persitance.integrations import IntegrationsPersistence
 from ..persitance.modules import ModulesPersistence
@@ -124,8 +123,12 @@ class IntegrationsRouter:
         disallowed = {type_.name for type_ in restrictions.disallowed if type_.group == "integration"}
         stored = self.persistence.all(slug)
         present = {integration.type for integration in stored}
-        for type_name in settings.requires - present - disallowed:
-            if not provided_by_default(type_name):
+        for required in settings.requires:
+            type_name = required.type_name()
+            if type_name in present or type_name in disallowed:
+                continue
+            default = required.default_settings()
+            if default is None:
                 continue
             # Created under its type's name, which a stored integration of another type may already hold.
             conflict = next((integration for integration in stored if integration.name == type_name), None)
@@ -135,7 +138,7 @@ class IntegrationsRouter:
                     f"{settings.model_fields['type'].default!r}, but that name is taken by an integration of type "
                     f"{conflict.type!r}; rename that one first"
                 )
-            self.persistence.create(slug, IntegrationSettings.registry()[type_name]())
+            self.persistence.create(slug, default)
 
     async def storing(self, slug: str, name: str | None = None) -> AsyncIterator[None]:
         """While the body is validated, store its secrets: values encrypted, and ids taken for the integration's own."""
@@ -149,9 +152,7 @@ class IntegrationsRouter:
     def add_resources(self, slug: str, name: str, payload: TemplateSelection) -> list[AnyResourceSettings]:
         """Add the resources the integration's type provides as templates, stored as real resources."""
         integration = self.persistence.get(slug, name)
-        created = materialize_templates(
-            integration, payload.templates, self.resources.all(slug), self.persistence.all(slug)
-        )
+        created = materialize_templates(integration, payload.templates, self.resources.all(slug))
         restrictions = self.allowed.restrictions(slug)
         for resource in created:
             restrictions.check(resource)
@@ -168,13 +169,12 @@ class IntegrationsRouter:
             users += [f"resource {resource.name}" for resource in impacted_resources]
             raise ResourceInUseError(f"Integration {name!r} is still used by {', '.join(users)}; delete those first")
         for integration in self.persistence.all(slug):
-            if (
-                integration.name != name
-                and stored.type in type(integration).requires
-                and provided_by_default(stored.type)
-            ):
-                raise ValueError(
-                    f"Integration {name!r} provides what {integration.name!r} references and is created "
-                    f"automatically while it exists; delete {integration.name!r} first"
-                )
+            if integration.name == name:
+                continue
+            for required in type(integration).requires:
+                if required.type_name() == stored.type and required.default_settings() is not None:
+                    raise ValueError(
+                        f"Integration {name!r} provides what {integration.name!r} references and is created "
+                        f"automatically while it exists; delete {integration.name!r} first"
+                    )
         self.persistence.delete(slug, name)

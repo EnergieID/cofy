@@ -7,14 +7,14 @@ is added on its page and stored as real resources of the community.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_validator
+from pydantic import BaseModel, Field, GetJsonSchemaHandler, ValidationError, model_validator
 from pydantic_core import core_schema
 
 from .from_settings_mixin import BaseSettingsModel, FromSettingsMixin
-from .references import Items, NamedRef, _a
+from .references import Items, NamedRef, _a, references_in
 from .resource import ResourceSettings, held_settings
 from .secret import NAME_PATTERN
 
@@ -48,18 +48,19 @@ def materialize_templates(
     integration: IntegrationSettings,
     names: Sequence[str] | None,
     resources: Sequence[ResourceSettings],
-    integrations: Sequence[IntegrationSettings] = (),
 ) -> list[ResourceSettings]:
     """The resources to store when templates of *integration* are added: *names*, or all of them when None.
 
-    References in a template's value are scoped to the instance - its `integration` ref, and refs to the sibling
-    templates declared in its `reads`, which are materialized first when missing and referenced when they exist. A
-    requested template whose scoped name is taken is refused; *None* for *names* skips the ones already there.
-    References to anything else must resolve against *resources* and *integrations*, or a ValueError is raised.
+    A template's value is validated as its resource kind's settings first, so structural errors surface with
+    pydantic's locations; reference names are still unscoped there, which validation accepts. The references
+    are then scoped over the validated model, where the existing model walk finds them: integration refs point
+    at the instance (injected where the value's type reads from it, and declared nowhere else), and refs to
+    sibling templates - declared in the template's `reads`, materialized first when missing - take their
+    scoped names. A requested template whose scoped name is taken is refused; *None* for *names* skips the
+    ones already there. References to anything else must resolve against *resources*, or a ValueError is raised.
     """
     available = {template.name: template for template in templates_of(integration.type)}
     taken = {resource.name for resource in resources}
-    integration_names = {item.name for item in integrations} | {integration.name}
     created: list[ResourceSettings] = []
 
     def scoped(name: str) -> str:
@@ -78,13 +79,13 @@ def materialize_templates(
                 )
             if scoped(dependency) not in taken:
                 add(available[dependency])
-        value = _scope_value(template.value, integration, available, scoped, template)
         settings = ResourceSettings.registry().get(template.type)
         if settings is None:
             raise ValueError(
                 f"Integration {integration.type!r} provides template {template.name!r} of unknown resource kind "
                 f"{template.type!r}"
             )
+        value = dict(template.value)
         held = held_settings(settings, value.get("type"))
         if held is not None:
             reads_from = integration_of(held)
@@ -95,12 +96,31 @@ def materialize_templates(
                 )
             if reads_from == integration.type and "integration" not in value:
                 # A value whose type reads from this integration refers to it by default; scoped to the instance.
-                value = {**value, "integration": {"type": "integration", "name": integration.name}}
-        _check_refs(value, template, taken, integration_names)
+                value["integration"] = {"type": "integration", "name": integration.name}
         data: dict[str, Any] = {"type": template.type, "name": name, "value": value}
         if template.description is not None:
             data["description"] = template.description
-        created.append(settings.model_validate(data))
+        resource = settings.model_validate(data)
+        for ref in references_in(resource.value, "integration"):
+            if ref.name != integration.name:
+                raise ValueError(
+                    f"Template {template.name!r} declares a reference to integration {ref.name!r}; "
+                    "a template's integration reference is injected, not declared"
+                )
+        for ref in references_in(resource.value):
+            if ref.name in available:
+                if ref.name not in template.reads:
+                    raise ValueError(
+                        f"Template {template.name!r} references the sibling template {ref.name!r} "
+                        "without declaring it in `reads`"
+                    )
+                ref.name = scoped(ref.name)
+        for ref in references_in(resource.value):
+            if ref.name not in taken:
+                raise ValueError(
+                    f"Template {template.name!r} references resource {ref.name!r}, which doesn't exist; add it first"
+                )
+        created.append(resource)
         taken.add(name)
 
     requested = list(available) if names is None else list(names)
@@ -111,64 +131,6 @@ def materialize_templates(
             continue  # adding all skips what is already there
         add(available[name])
     return created
-
-
-def _scope_value(
-    value: Any,
-    integration: IntegrationSettings,
-    available: dict[str, ResourceTemplate],
-    scoped: Callable[[str], str],
-    template: ResourceTemplate,
-) -> Any:
-    """*value* with its references scoped to the instance: integration refs to it, sibling template refs to their
-    scoped names. A ref to a sibling template must be declared in the template's `reads`."""
-    if isinstance(value, dict):
-        if value.get("type") == "integration":
-            return {**value, "name": integration.name}
-        if value.get("type") == "resource" and isinstance(value.get("name"), str):
-            name = value["name"]
-            if name in available:
-                if name not in template.reads:
-                    raise ValueError(
-                        f"Template {template.name!r} references the sibling template {name!r} "
-                        "without declaring it in `reads`"
-                    )
-                return {**value, "name": scoped(name)}
-            return value
-        return {key: _scope_value(item, integration, available, scoped, template) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_scope_value(item, integration, available, scoped, template) for item in value]
-    return value
-
-
-def _check_refs(
-    value: Any,
-    template: ResourceTemplate,
-    taken: set[str],
-    integration_names: set[str],
-) -> None:
-    """Refuse a materialized value whose references resolve to nothing that exists or is being created."""
-    missing = _missing_refs(value, taken, integration_names)
-    if missing:
-        raise ValueError(
-            f"Template {template.name!r} references {', '.join(missing)}, which doesn't exist; add it first"
-        )
-
-
-def _missing_refs(value: Any, taken: set[str], integration_names: set[str]) -> list[str]:
-    missing: list[str] = []
-    if isinstance(value, dict):
-        kind, name = value.get("type"), value.get("name")
-        if kind == "resource" and isinstance(name, str) and name not in taken:
-            missing.append(f"resource {name!r}")
-        elif kind == "integration" and isinstance(name, str) and name not in integration_names:
-            missing.append(f"integration {name!r}")
-        for item in value.values():
-            missing.extend(_missing_refs(item, taken, integration_names))
-    elif isinstance(value, list):
-        for item in value:
-            missing.extend(_missing_refs(item, taken, integration_names))
-    return missing
 
 
 class IntegrationSettings(BaseSettingsModel):
@@ -189,8 +151,9 @@ class IntegrationSettings(BaseSettingsModel):
         json_schema_extra={"x-advanced": True},
     )
 
-    requires: ClassVar[frozenset[str]] = frozenset()
-    """The types of integration this type's settings reference, provided automatically while they are missing."""
+    requires: ClassVar[tuple[type[Integration], ...]] = ()
+    """The integration types this type's settings reference, created automatically while they are missing and
+    need no configuration of their own."""
 
     _not_converted: ClassVar[frozenset[str]] = frozenset({"type", "name", "description"})
 
@@ -214,6 +177,8 @@ if TYPE_CHECKING:
 class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True):
     """A connection to an outside system, with what everything reading from it shares, such as its credentials."""
 
+    _settings: ClassVar[type[IntegrationSettings]]
+
     resource_templates: ClassVar[tuple[ResourceTemplate, ...]] = ()
     """The resources this integration type provides, as prefilled settings, in declaration order."""
 
@@ -221,6 +186,19 @@ class Integration(FromSettingsMixin, settings=IntegrationSettings, abstract=True
     def add_resource_templates(cls, *templates: ResourceTemplate) -> None:
         """Extend what this type provides - called from packages owning source types its own package doesn't know."""
         cls.resource_templates = (*cls.resource_templates, *templates)
+
+    @classmethod
+    def type_name(cls) -> str:
+        """The type tag this integration's settings are registered under."""
+        return cls._settings.model_fields["type"].default
+
+    @classmethod
+    def default_settings(cls) -> IntegrationSettings | None:
+        """The settings to create this integration with out of the box, or None when it needs configuration."""
+        try:
+            return cls._settings()
+        except ValidationError:
+            return None
 
     async def check(self) -> bool:
         """Whether the outside system was checked: raise a `SourceError` when it can't be used with these settings, and

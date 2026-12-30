@@ -14,8 +14,8 @@ from cofy.api import (
 )
 from cofy.api.cofy_api import CofyAPISettings
 from cofy.integrations.demo import DemoIntegration, DemoIntegrationSettings
-from cofy.integrations.energy_cost import TariffResourceSettings
-from cofy.integrations.entsoe import EntsoeDayAheadTariffSourceSettings, EntsoeIntegrationSettings
+from cofy.integrations.energy_cost import EnergyCostIntegration, TariffResourceSettings
+from cofy.integrations.entsoe import EntsoeDayAheadTariffSourceSettings, EntsoeIntegration, EntsoeIntegrationSettings
 from cofy.modules.discovery import discover_installed_types
 from cofy.modules.simultaneity import SimultaneitySourceSettings
 
@@ -108,6 +108,25 @@ def test_what_an_integration_offers_follows_from_its_field():
     assert integration_of(TariffResourceSettings) == "energy_cost"
     # Computed from other sources, it reads from no integration itself.
     assert integration_of(SimultaneitySourceSettings) is None
+
+
+def test_an_integration_declares_what_it_requires_on_its_settings_class():
+    assert DemoIntegrationSettings.requires == ()
+    original = DemoIntegrationSettings.requires
+    try:
+        DemoIntegrationSettings.requires = (EnergyCostIntegration,)
+        assert DemoIntegrationSettings.requires == (EnergyCostIntegration,)
+    finally:
+        DemoIntegrationSettings.requires = original
+
+
+def test_an_integration_types_name_and_when_it_provides_itself():
+    assert DemoIntegration.type_name() == "demo"
+    assert EnergyCostIntegration.type_name() == "energy_cost"
+    # No configuration of its own beyond its type: created automatically while it is referenced.
+    assert EnergyCostIntegration.default_settings() is not None
+    # Credentials are required: left to the person configuring the community.
+    assert EntsoeIntegration.default_settings() is None
 
 
 def test_templates_are_declared_on_the_integration_class_and_found_by_type():
@@ -268,6 +287,25 @@ def test_materializing_refuses_an_unknown_template_or_a_reference_to_nothing():
         # A ref to a sibling template must be declared in `reads`, not inferred from the value.
         with pytest.raises(ValueError, match="without declaring it in `reads`"):
             materialize_templates(integration, ["undeclared"], [])
+    finally:
+        DemoIntegration.resource_templates = original
+
+
+def test_materializing_refuses_a_template_that_declares_its_own_integration_reference():
+    """The integration ref is injected where the value's type reads from the integration, never declared."""
+    finalize()
+    original = DemoIntegration.resource_templates
+    try:
+        DemoIntegration.add_resource_templates(
+            ResourceTemplate(
+                type="member_source",
+                name="members",
+                value={"type": "demo_members", "integration": {"type": "integration", "name": "other"}},
+            )
+        )
+        integration = DemoIntegrationSettings.model_validate({"type": "demo"})
+        with pytest.raises(ValueError, match="injected, not declared"):
+            materialize_templates(integration, ["members"], [])
     finally:
         DemoIntegration.resource_templates = original
 
