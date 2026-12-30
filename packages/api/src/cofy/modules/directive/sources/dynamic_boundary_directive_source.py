@@ -1,11 +1,11 @@
 import asyncio
 import datetime as dt
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Literal
 
 import narwhals as nw
 from pydantic import Field
 
-from cofy.api import Referable, SourceError
+from cofy.api import SourceError
 from cofy.modules.timeseries import CacheSettings, ISODuration, NumericSource, NumericSourceSettings, Timeseries
 
 from ..formats.directive import DIRECTIVE_STEPS
@@ -21,10 +21,10 @@ BOUNDARY_COLUMNS = ("b0", "b1", "b2", "b3")
 
 class DynamicBoundaryDirectiveSourceSettings(DirectiveSeriesSourceSettings):
     type: Literal["dynamic_boundary_directive"] = "dynamic_boundary_directive"
-    signal_source: Annotated["AnyNumericSourceSettings", Referable("source", family=NumericSourceSettings)] = Field(
+    signal_source: "AnyNumericSourceSettings" = Field(
         description="The values to turn into directive steps, e.g. a price or a forecast."
     )
-    boundary_source: Annotated["AnyBoundarySourceSettings", Referable("source", family=BoundarySourceSettings)] = Field(
+    boundary_source: "AnyBoundarySourceSettings" = Field(
         description="The four values, in ascending order, above which the directive moves up a step, at each moment."
     )
     reverse: bool = Field(

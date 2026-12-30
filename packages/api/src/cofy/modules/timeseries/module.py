@@ -5,7 +5,7 @@ from fastapi import Depends, Query, Request, Response
 from isodate import ISO8601Error, parse_duration
 from pydantic import Field, create_model
 
-from cofy.api import Module, ModuleSettings, Referable, ValidationFailedError
+from cofy.api import Module, ModuleSettings, ValidationFailedError
 from cofy.api.errors import problem_response
 
 from .alignment import ceil_datetime, floor_datetime
@@ -26,9 +26,7 @@ S = TypeVar("S", bound=TimeseriesSource)
 class TimeseriesModuleSettings(ModuleSettings):
     type: Literal["timeseries"] = "timeseries"
     # Unresolved until cofy.api.finalize() publishes the discriminated unions - see there.
-    source: Annotated["AnyTimeseriesSourceSettings", Referable("source", family=TimeseriesSourceSettings)] = Field(
-        description="Where the data comes from."
-    )
+    source: "AnyTimeseriesSourceSettings" = Field(description="Where the data comes from.")
     formats: "list[AnyGenericTimeseriesFormatSettings] | None" = Field(
         None,
         description="The formats the data is offered in. Defaults to JSON and CSV.",

@@ -1,12 +1,11 @@
 import asyncio
 import datetime as dt
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Literal
 
 import narwhals as nw
 from pydantic import Field
 
-from cofy.api import Referable
 from cofy.modules.timeseries import (
     CONSUMPTION,
     INJECTION,
@@ -27,8 +26,8 @@ if TYPE_CHECKING:
 
 class SimultaneitySourceSettings(RatioSourceSettings):
     type: Literal["simultaneity"] = "simultaneity"
-    # Unresolved until cofy.api.finalize() publishes the discriminated unions; each source may be a reference.
-    sources: "list[Annotated[AnyEnergyBalanceSourceSettings, Referable('source', family=EnergyBalanceSourceSettings)]]" = Field(
+    # Unresolved until cofy.api.finalize() publishes the discriminated unions.
+    sources: "list[AnyEnergyBalanceSourceSettings]" = Field(
         min_length=1, description="The energy balances of the connections to total."
     )
 

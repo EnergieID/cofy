@@ -65,9 +65,13 @@ class Referable:
 
     def check(self, ref: RefSettings, items: Items) -> None:
         """Check that the resource *ref* refers to fits this field."""
-        resource = items["resource"][ref.name]
+        resources = items["resource"]
+        resource = resources[ref.name]
         if resource.type != self.kind:
             raise ValueError(f"Resource {ref.name!r} is {_a(resource.type)}, where {_a(self.kind)} is expected")
+        # A resource can itself just reference another one, so what it holds is at the end of that chain.
+        while isinstance(resource.value, RefSettings):
+            resource = resources[resource.value.name]
         held = getattr(resource.value, "type", None)
         types = self.types()
         if types is not None and held not in types:
